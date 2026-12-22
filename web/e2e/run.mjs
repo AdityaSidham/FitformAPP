@@ -104,7 +104,7 @@ const tests = {
       await t.page.click('[data-id=plank]'); check(`${name}: a plank is timed`, /seconds/.test((await dials())[1]));
       const out = await t.page.evaluate(() => [...document.querySelectorAll('button, input, h1, h2, p, output')].filter(e => e.checkVisibility() && !e.closest('#moves') && e.getClientRects().length).filter(e => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight + 1; }).map(e => e.id || e.textContent));
       check(`${name}: nothing runs off the screen`, !out.length, out.join(', ') || 'all inside');
-      await t.shot(name.replaceAll(' ', '-')); clean(name, t); await t.browser.close();
+      await t.page.waitForTimeout(2500); await t.shot(name.replaceAll(' ', '-')); clean(name, t); // once the room has changed await t.browser.close();
     }
   },
 

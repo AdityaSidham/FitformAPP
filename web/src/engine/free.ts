@@ -77,7 +77,7 @@ export type Tuning = typeof T;
 /** The way out and the way back, each as the pose at evenly spaced points along the movement, not in time. */
 type Path = Vec[];
 interface Sample { t: number; x: Vec; seen: Vec; c: { x: number; y: number }; size: number }
-export interface FreeRep { start: number; far: number; end: number; /** Against the learned rep. */ size: number; alike: number; path: Path }
+export interface FreeRep { start: number; far: number; end: number; /** The longest time between two frames. */ gap: number; /** The body at the start and at the far end, not averaged. */ ends: [Vec, Vec]; /** Against the learned rep. */ size: number; alike: number; path: Path }
 export interface Learned { way: Vec; middle: Vec; weight: Vec; rest: number; far: number; path: Path; reps: number; seconds: number; /** How closely the learned reps match each other. */ match: number }
 export type FreeEvent = { type: 'maybe'; reps: FreeRep[] } | { type: 'learned'; reps: FreeRep[]; same: boolean } | { type: 'rep'; rep: FreeRep } | { type: 'skipped'; why: 'different' | 'small' } | { type: 'lost' };
 
@@ -186,7 +186,7 @@ export class FreeCounter {
     go(a, b, path); go(b, c, path);
     let start = a; // skip the time spent standing still before the rep
     while (start < b && (u(start + 1) - u0) / (u1 - u0) < 0.08) start++;
-    return { start: this.past[start].t, far: this.past[b].t, end: this.past[c].t, size: Math.abs(u1 - u0), alike: model ? alike(path, model, weight) : 1, path };
+    return { start: this.past[start].t, far: this.past[b].t, end: this.past[c].t, gap: Math.max(...this.past.slice(start, c + 1).map((p, i, all) => (i ? p.t - all[i - 1].t : 0))), ends: [this.past[a].x, this.past[b].x], size: Math.abs(u1 - u0), alike: model ? alike(path, model, weight) : 1, path };
   }
 
   /** Looks for a movement that has just been repeated. */
