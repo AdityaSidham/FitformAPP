@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { EXERCISES, measure, type ExerciseId, type FaultId } from '../src/engine/exercises';
+import { EXERCISES, measure, type ExerciseId } from '../src/engine/exercises';
 import { DEMO, DrawnLifter } from '../src/engine/demo';
 import { PEAK, film, pose, still, type Camera, type ScriptedRep } from '../src/engine/figure';
-import { angleAt, trunkLean, turnedAway, type Frame, type Landmark } from '../src/engine/geometry';
+import { angleAt, trunkLean, turnedAway, type Frame } from '../src/engine/geometry';
 import { CuePicker } from '../src/engine/cues';
 import { Session, type Block, type SessionEvent } from '../src/engine/session';
-import squat45 from './fixtures/squat-45deg.json';
+import { VIEW, WRONG } from './wrong';
+import { squatClip } from './clip';
 
 const FPS = 25;
 /** Repeatable noise, about 1 cm, which is what a steady webcam gives. */
@@ -37,17 +38,6 @@ describe('geometry', () => {
   });
 });
 
-const VIEW = { side: 90, angle: 40, front: 0 };
-/** One way to get each fault wrong. */
-const WRONG: [ExerciseId, FaultId, Partial<ScriptedRep>][] = [
-  ['squat', 'shallow', { peak: 118 }], ['squat', 'knees', { cave: 0.45 }], ['squat', 'lean', { lean: 26 }], ['squat', 'dive', { down: 0.3 }],
-  ['deadlift', 'hinge', { peak: 122 }], ['deadlift', 'stand', { from: 161 }], ['deadlift', 'away', { drift: 38 }],
-  ['press', 'lockout', { peak: 140 }], ['press', 'arch', { lean: -30 }],
-  ['curl', 'short', { peak: 80 }], ['curl', 'swing', { swing: 24 }], ['curl', 'elbows', { drift: 48 }],
-  ['row', 'pull', { peak: 106 }], ['row', 'rise', { lean: -26 }], ['lunge', 'shallow', { peak: 116 }], ['lunge', 'lean', { lean: 34 }],
-  ['raise', 'raise', { peak: 63 }], ['raise', 'swing', { swing: 20 }], ['pushup', 'chest', { peak: 110 }], ['pushup', 'sag', { sag: 0.17 }], ['pushup', 'pike', { sag: -0.2 }],
-  ['jack', 'reach', { peak: 108 }], ['jack', 'wide', { cave: 0.9 }], ['situp', 'sit', { peak: 44 }], ['bridge', 'drive', { peak: 154 }],
-];
 const COUNTED = (Object.keys(EXERCISES) as ExerciseId[]).filter(e => !EXERCISES[e].timed);
 
 describe('every exercise', () => {
@@ -126,21 +116,11 @@ describe('counting', () => {
   });
   it('counts all 8 squats in a real phone clip', () => {
     const session = new Session(one('squat', 8)), said: string[] = [];
-    const blank: Landmark = { x: 0, y: 0, z: 0, visibility: 0 };
-    let last = 0;
-    const feed = (row: (number | number[])[], t: number) => {
-      const world = Array.from({ length: 33 }, () => blank);
-      squat45.joints.forEach((j, i) => { const [x, y, z, visibility] = row[i + 1] as number[]; world[j] = { x, y, z, visibility }; });
-      const f: Frame = { t, world, image: world };
-      for (const e of session.tick(t, f)) if (e.type === 'say') said.push(e.line);
-      last = t;
-    };
-    const rows = squat45.frames as unknown as (number | number[])[][];
+    const rows = [...squatClip()], first = rows[4], feed = (f: Frame, t: number) => { for (const e of session.tick(t, { ...f, t })) if (e.type === 'say') said.push(e.line); };
     // The clip starts mid-set, so hold its standing frame first while the coach sets up.
-    for (let t = 0; t < 2; t += 1 / 15) feed(rows[4], t);
-    for (const r of rows) feed(r, 2 + (r[0] as number));
-    const end = last;
-    for (let t = end; t < end + 1; t += 1 / 15) feed(rows[4], t + 1 / 15);
+    for (let t = 0; t < 2; t += 1 / 15) feed(first, t);
+    for (const f of rows) feed(f, 2 + f.t);
+    for (let t = 2 + rows[rows.length - 1].t, end = t + 1; t < end; t += 1 / 15) feed(first, t + 1 / 15);
     expect(said.filter(l => l.startsWith('count.'))).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map(n => `count.${n}`));
     expect(said.filter(l => l.startsWith('cue.'))).toEqual([]);
   });

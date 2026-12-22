@@ -36,7 +36,7 @@ export class RepCounter {
   update({ t, world: w }: Frame): RepEvent[] {
     const { ex } = this, out: RepEvent[] = [];
     if (confidence(ex, w) < MIN_CONFIDENCE) {
-      if (t - this.seen > LOST) this.reset();
+      if (t - this.seen > LOST) { this.close(out); this.reset(); }
       return out;
     }
     this.seen = t;

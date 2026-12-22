@@ -129,7 +129,7 @@ export const EXERCISES: Record<ExerciseId, Exercise> = {
   },
   lunge: {
     id: 'lunge', name: 'Lunge', weight: { hold: 'each', start: 10, most: 40, step: 1 }, free: true, stand: 'side', needs: LEGS,
-    drive: 'lead', dir: -1, rest: 146, begin: 138, attempt: 124, full: 108, depth: [120, 88], countAt: 'return', lowersFirst: true,
+    drive: 'lead', dir: -1, rest: 141, begin: 134, attempt: 124, full: 108, depth: [120, 88], countAt: 'return', lowersFirst: true,
     valid: m => m.lean < 70,
     faults: r => pick(!r.full && 'shallow', r.far.lean > 32 && 'lean'),
   },

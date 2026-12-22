@@ -1,0 +1,70 @@
+import { Quaternion, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { EXERCISES, measure, type ExerciseId, type Measures } from '../src/engine/exercises';
+import { toWorld } from '../src/engine/correct';
+import { PEAK, film, perform, still, type ScriptedRep } from '../src/engine/figure';
+import type { Frame } from '../src/engine/geometry';
+import { BONES } from '../src/engine/skeleton';
+import { Clean } from '../src/engine/clean';
+import { Mirror } from '../src/engine/track';
+import { VIEW } from './wrong';
+import { squatClip } from './clip';
+
+const FPS = 25;
+const BODY = BONES.filter(b => !b.startsWith('finger'));
+function noise(size: number) { let s = 7; return () => { s = (s * 48271) % 2147483647; return (s / 2147483647 - 0.5) * 2 * size; }; }
+function* lift(ex: ExerciseId, n: number, yaw: number, size = 0.008): Generator<Frame> { const reps: ScriptedRep[] = Array.from({ length: n }, () => ({ peak: PEAK[ex], down: 1.2, up: 1 })), c = { yaw, width: 640, height: 720, noise: noise(size) }; for (let t = 0; t < 1.5 + n * 2.9; t += 1 / FPS) yield film(t, (t > 1.5 ? perform(ex, reps, t - 1.5) : null) ?? still(ex), c); }
+/** Runs the athlete for real: camera frames in, a picture every 60th of a second out. */
+function copy(frames: Iterable<Frame>) {
+  const m = new Mirror(), clean = new Clean(), out: { want: Measures; got: Measures; feet: Vector3[]; low: number; hips: Vector3; turns: Quaternion[] }[] = []; let last = 0;
+  for (const raw of frames) {
+    const x = clean.apply(raw); m.update(x);
+    for (let i = 0; i < 2; i++) m.step(1 / 50);
+    if (raw.t - last > 0) last = raw.t;
+    out.push({ want: measure(x.world), got: measure(toWorld(m.sk.points(m.target!)).map((p, i) => ({ ...p, visibility: x.world[i ? (i % 2 ? i + 1 : i - 1) : 0].visibility }))), feet: [m.shown!.at['foot.L'].clone(), m.shown!.at['foot.R'].clone()], low: m.sk.lowest(m.shown!), hips: m.shown!.at.hips.clone(), turns: BODY.map(b => m.shown!.turn[b]) });
+  }
+  return { out, m, level: clean.level };
+}
+const usual = (v: number[]) => v.sort((a, b) => a - b)[Math.floor(v.length * 0.5)], worst = (v: number[]) => v.sort((a, b) => a - b)[Math.floor(v.length * 0.95)];
+
+describe('the athlete who copies you', () => {
+  it.each(Object.keys(EXERCISES) as ExerciseId[])('%s: joints within 5 degrees of the tracker', ex => {
+    const { out } = copy(lift(ex, 2, VIEW[EXERCISES[ex].stand])), use = out.slice(12);
+    for (const k of ['knee', 'elbow', 'arm', 'hip', 'lean'] as const) expect(usual(use.map(o => Math.abs(o.got[k] - o.want[k]))), k).toBeLessThan(ex === 'plank' || ex === 'bridge' ? 6 : 5); // the shoulder joint itself moves when the arms do
+  });
+  it('copies the real squat clip: within 5 degrees, feet planted, nothing jumps', () => {
+    const { out } = copy(squatClip()), use = out.slice(20), report = (['knee', 'hip', 'lean', 'elbow', 'arm'] as const).map(k => `${k} ${usual(use.map(o => Math.abs(o.got[k] - o.want[k]))).toFixed(1)}/${worst(use.map(o => Math.abs(o.got[k] - o.want[k]))).toFixed(1)}`).join(', ');
+    console.log('real clip, usual/worst degrees off:', report);
+    for (const k of ['knee', 'hip', 'lean', 'elbow', 'arm'] as const) expect(usual(use.map(o => Math.abs(o.got[k] - o.want[k]))), k).toBeLessThan(5);
+    const slides = [0, 1].flatMap(s => use.slice(1).map((o, i) => Math.hypot(o.feet[s].x - use[i].feet[s].x, o.feet[s].z - use[i].feet[s].z)));
+    console.log('feet move per frame, usual/worst mm:', (usual(slides) * 1000).toFixed(1), (worst(slides) * 1000).toFixed(1));
+    expect(worst(slides)).toBeLessThan(0.008);
+    expect(Math.max(...use.map(o => Math.abs(o.low)))).toBeLessThan(0.06);
+    const jump = use.slice(1).flatMap((o, i) => o.turns.map((q, b) => ({ bone: BODY[b], at: i, by: q.angleTo(use[i].turns[b]) }))).sort((a, b) => b.by - a.by);
+    console.log('biggest turns in one frame:', jump.slice(0, 6).map(j => `${j.bone}@${j.at} ${j.by.toFixed(2)}`).join(', '));
+    expect(jump[0].by).toBeLessThan(1.1);
+  });
+  it('stands on its feet through a set of squats', () => {
+    const { out } = copy(lift('squat', 4, 30)), use = out.slice(25), first = use[0].feet;
+    for (const o of use) for (const s of [0, 1]) expect(Math.hypot(o.feet[s].x - first[s].x, o.feet[s].z - first[s].z)).toBeLessThan(0.035);
+    expect(Math.max(...use.map(o => Math.abs(o.low)))).toBeLessThan(0.03);
+  });
+  it('moves like a reflection', () => {
+    const c = { yaw: 0, width: 640, height: 720 }, f = film(0, still('squat'), c), m = new Mirror();
+    f.world[15] = { ...f.world[11], y: f.world[11].y - 0.55 }; f.world[13] = { ...f.world[11], y: f.world[11].y - 0.29 }; // your left hand goes up
+    m.update(f); expect(m.target!.at['hand.R'].y).toBeGreaterThan(m.target!.at['head'].y); expect(m.target!.at['hand.L'].y).toBeLessThan(m.target!.at['head'].y);
+  });
+  it('straightens a tipped camera', () => {
+    const tip = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 0.26), frames = function* () { for (const f of lift('squat', 3, 0, 0.005)) yield { ...f, world: f.world.map(p => { const v = new Vector3(p.x, -p.y, -p.z).applyQuaternion(tip); return { x: v.x, y: -v.y, z: -v.z, visibility: p.visibility }; }) }; };
+    const { level, out } = copy(frames()), plain = copy(lift('squat', 3, 0, 0.005)).out;
+    expect(level.tilt).toBeGreaterThan(11); expect(Math.max(...plain.map(o => o.want.lean)) - Math.max(...out.slice(30).map(o => o.want.lean))).toBeLessThan(5);
+    expect(copy(lift('squat', 3, 40)).level.tilt).toBeLessThan(5);
+  });
+  it('fades what the camera can\'t see', () => {
+    const m = new Mirror(); for (const f of lift('squat', 1, 0)) { for (const i of [13, 15]) f.world[i].visibility = 0.1; m.update(f); m.step(1 / 25); }
+    expect(m.sure['foreArm.R']).toBeLessThan(0.05); expect(m.sure['foreArm.L']).toBeGreaterThan(0.95); expect(m.sure['shin.R']).toBeGreaterThan(0.95);
+  });
+  it('is quick enough for a phone', () => {
+    const frames = [...lift('squat', 6, 40)], t0 = performance.now(); copy(frames); expect((performance.now() - t0) / frames.length).toBeLessThan(6);
+  });
+});

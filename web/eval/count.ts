@@ -1,7 +1,7 @@
 // Scores the free counter on recorded body positions. See eval/README.md.
 import { readFileSync, readdirSync } from 'node:fs';
 import { FreeCounter, type Tuning } from '../src/engine/free';
-import { PoseFilter } from '../src/engine/filter';
+import { Clean } from '../src/engine/clean';
 import type { Frame } from '../src/engine/geometry';
 
 export interface Clip { id: string; action: string; count: number; frames: Frame[] }
@@ -17,7 +17,7 @@ export function clips(folder: string): Clip[] {
   });
 }
 export function count(clip: Clip, tuning?: Tuning): number {
-  const c = new FreeCounter(tuning), f = new PoseFilter();
+  const c = new FreeCounter(tuning), f = new Clean();
   for (const frame of clip.frames) c.update(f.apply(frame));
   return c.count + c.maybe; // what the screen would show
 }

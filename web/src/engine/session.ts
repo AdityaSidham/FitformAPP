@@ -1,7 +1,7 @@
 // Runs the workout: set up, count, coach, rest, repeat. Takes poses in, gives out things to say and show.
 import { CuePicker } from './cues';
 import { EXERCISES, confidence, measure, withDepth, type ExerciseId, type FaultId, type Rep } from './exercises';
-import { PoseFilter } from './filter';
+import { Clean } from './clean';
 import { J, type Frame } from './geometry';
 import { RepCounter } from './reps';
 
@@ -50,7 +50,6 @@ export class Session {
   counter!: RepCounter;
   readonly summaries: SetSummary[] = [];
 
-  private filter = new PoseFilter();
   private cues!: CuePicker;
   private log: { rep: Rep; faults: FaultId[] }[] = [];
   private clearSince: number | null = null;
@@ -60,7 +59,8 @@ export class Session {
   private started = false;
   private held = 0; private before = 0; private brokeAt: number | null = null; private calls = new Set<string>(); private wrong: { fault: FaultId; since: number; told: number } | null = null;
 
-  constructor(readonly plan: Block[]) { this.prepare(); }
+  /** Pass `clean: null` when the frames have been cleaned already. */
+  constructor(readonly plan: Block[], private clean: Clean | null = new Clean()) { this.prepare(); }
 
   get current(): Block { return this.plan[this.block]; }
   exercise = EXERCISES.squat;
@@ -82,7 +82,7 @@ export class Session {
       this.lastNudge = t + 3; // give the welcome time to finish
       out.push({ type: 'phase', phase: 'framing' }, { type: 'say', line: `intro.${this.current.exercise}` });
     }
-    const f = frame && this.filter.apply(frame);
+    const f = frame && (this.clean?.apply(frame) ?? frame);
     if (this.phase === 'framing') this.framing(t, f, out);
     else if (this.phase === 'ready' || this.phase === 'set') this.lifting(t, f, out);
     else this.resting(t, out);
