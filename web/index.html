@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FitForm voice coach</title>
+<meta name="description" content="A coach in your browser that watches your reps through the camera, counts them and corrects you out loud.">
+<meta name="theme-color" content="#0d1424">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1424'/%3E%3Cpath d='M9 8h15v5H14v3h9v5h-9v5H9z' fill='%237c93ff'/%3E%3C/svg%3E">
+</head>
+<body data-view="setup">
+<main class="stage">
+  <video id="video" playsinline muted></video>
+  <canvas id="canvas" width="900" height="1000" role="img" aria-label="Your body as the coach sees it"></canvas>
+
+  <header class="top">
+    <p class="mark">FitForm</p>
+    <ol id="progress" class="progress" aria-label="Sets"></ol>
+    <div class="tools">
+      <button id="mute" class="quiet" type="button" aria-pressed="false">Mute</button>
+      <button id="end" class="quiet" type="button">End workout</button>
+    </div>
+  </header>
+
+  <section class="intro">
+    <h1>A coach that sees every rep and talks you through it</h1>
+    <p>Prop up your laptop or phone about three steps away. It counts each rep, tells you what to fix, and keeps time while you rest.</p>
+    <div class="go">
+      <button id="start" class="main" type="button">Start with my camera</button>
+      <button id="demo" type="button">Watch a demo</button>
+    </div>
+    <p class="note">Your video stays on this device.</p>
+  </section>
+
+  <section class="live" aria-label="Workout">
+    <p id="what" class="what"></p>
+    <p id="number" class="number" data-state="done">0</p>
+    <ul id="facts" class="facts"></ul>
+    <p id="words" class="words"></p>
+    <button id="skip" type="button">Start next set</button>
+  </section>
+
+  <p id="status" class="status" role="status"></p>
+  <p id="timing" class="timing"></p>
+</main>
+
+<aside class="plan">
+  <h2>Your workout</h2>
+  <form id="plan"></form>
+  <details>
+    <summary>Live coaching</summary>
+    <p>Between sets, the coach can word a new line about the set you just did. It needs the site's passcode. Only the set's numbers are sent, never your video.</p>
+    <label for="passcode">Passcode</label>
+    <input id="passcode" type="password" autocomplete="off">
+  </details>
+</aside>
+
+<section class="results" aria-labelledby="results-title">
+  <h2 id="results-title" tabindex="-1">Your workout</h2>
+  <div id="table"></div>
+  <div class="go">
+    <button id="again" class="main" type="button">Go again</button>
+    <button id="back" type="button">Change the plan</button>
+  </div>
+</section>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

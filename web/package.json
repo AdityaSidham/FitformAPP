@@ -3,17 +3,22 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "assets": "node tools/assets.mjs",
+    "dev": "npm run -s assets && vite",
+    "build": "npm run -s assets && tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "node tools/assets.mjs && node e2e/run.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
     "@mediapipe/tasks-vision": "^1.5.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "playwright": "^1.63.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

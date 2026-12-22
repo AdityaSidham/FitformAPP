@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Records the coach's short lines with Gemini TTS, so the browser can play them with no wait.
 
-    GEMINI_API_KEY=... python voice/record.py              record whatever is new or changed
-    GEMINI_API_KEY=... python voice/record.py --list       show what would be recorded
-    GEMINI_API_KEY=... python voice/record.py --try Kore   hear one line in another voice first
+    python3 voice/record.py              record whatever is new or changed
+    python3 voice/record.py --list       show what would be recorded
+    python3 voice/record.py --try Kore   hear one line in another voice first
 
-Edit lines.json to change the words, the voice or the mood. Needs ffmpeg, and nothing from pip.
+Reads GEMINI_API_KEY from the environment, or from web/.env.local. Edit lines.json to change the words,
+the voice or the mood. Needs ffmpeg, and nothing from pip.
 """
 import argparse, base64, hashlib, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.request
 from pathlib import Path
@@ -13,6 +14,14 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "web" / "public" / "voice"
 API = os.environ.get("GEMINI_API_URL", "https://generativelanguage.googleapis.com") + "/v1beta/interactions"
+
+
+def api_key():
+    if os.environ.get("GEMINI_API_KEY"):
+        return os.environ["GEMINI_API_KEY"]
+    env = HERE.parent / "web" / ".env.local"
+    found = re.search(r"^GEMINI_API_KEY=[\"']?([^\"'\s]+)", env.read_text(), re.M) if env.exists() else None
+    return found and found[1]
 
 
 def request_body(text, model, voice, style):
@@ -90,7 +99,7 @@ def main():
             print(f"{key:14} {text}")
         print(f"{len(missing)} of {len(clips)} clips to record, {sum(len(c[1]) for c in missing)} characters")
         return
-    key = os.environ.get("GEMINI_API_KEY") or sys.exit("Set GEMINI_API_KEY first. Get one at https://aistudio.google.com/apikey")
+    key = api_key() or sys.exit("Put GEMINI_API_KEY in web/.env.local first. Get a key at https://aistudio.google.com/apikey")
     if args.audition:
         path = HERE / f"try-{re.sub(r'[^A-Za-z0-9_-]', '', args.audition)}.mp3"
         save_mp3(speak(args.line, script["model"], args.audition, script["style"], key), path)
