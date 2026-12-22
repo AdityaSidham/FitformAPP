@@ -9,7 +9,7 @@
 ![Patent application](https://img.shields.io/badge/patent%20application-202421099595-7C93FF?style=flat-square&labelColor=0D1424)
 ![TypeScript](https://img.shields.io/badge/TypeScript-browser-3178C6?style=flat-square&logo=typescript&logoColor=white&labelColor=0D1424)
 ![MediaPipe](https://img.shields.io/badge/MediaPipe-Pose-0097A7?style=flat-square&logo=google&logoColor=white&labelColor=0D1424)
-![Gemini](https://img.shields.io/badge/Gemini%203.8-TTS-8E75F0?style=flat-square&logo=googlegemini&logoColor=white&labelColor=0D1424)
+![Kokoro](https://img.shields.io/badge/Kokoro-TTS-ECE9E1?style=flat-square&labelColor=0D1424)
 ![Python](https://img.shields.io/badge/Python-prototype-3776AB?style=flat-square&logo=python&logoColor=white&labelColor=0D1424)
 
 **[Case study](https://adityasidham.site/fitform)** &nbsp;|&nbsp; **[Run it](#run-it)** &nbsp;|&nbsp; **[How it works](#how-it-works)** &nbsp;|&nbsp; **[Test results](#test-results)** &nbsp;|&nbsp; **[2023 prototype](#the-2023-prototype)** &nbsp;|&nbsp; **[Patent](#patent-application)**
@@ -18,14 +18,14 @@
 
 <br>
 
-Prop up a laptop or phone, step back, and train. FitForm watches through the camera, counts your reps, and talks to you while you lift.
+Prop up a laptop or phone, step back, and train. FitForm watches through the camera, counts your reps, and talks to you while you lift. It's free, needs no account, and your video never leaves your device.
 
 > **Coach:** Let's start with your squats. Step back until I can see your feet.<br>
-> **Coach:** One... *Little deeper*... Two. There it is... Three. Last one. Drive!<br>
-> **Coach, while you rest:** A few of those stopped high. Next set, sit down until your thighs are level.
+> **Coach:** One... *A little deeper*... Two. There it is... Three. Last one. Drive!<br>
+> **Coach, while you rest:** That's all four reps. Two more didn't count, because you stopped above full depth. Next set, sit down until your thighs are level.
 
 <p align="center">
-  <img src=".github/readme/coach.jpg" alt="The workout screen in the middle of a half squat. A huge number 2 is filled about two thirds of the way up. Under it are the words Little deeper. On the right, a drawn lifter with a barbell, hips and knees lit up in amber" width="100%">
+  <img src=".github/readme/coach.jpg" alt="The workout screen in the middle of a half squat. A huge number 2 is filled about two thirds of the way up. Under it are the words A little deeper. On the right, a drawn lifter with a barbell, hips and knees lit up in amber" width="100%">
 </p>
 
 <p align="center"><sub>The built-in demo. The number fills as you near full depth, and turns solid only when the rep counts.</sub></p>
@@ -52,21 +52,19 @@ npm run dev
 
 Open the address it prints. **Watch a demo** needs no camera. **Start with my camera** runs the workout you set up on the right.
 
-This works without any key. Until you record the coach's voice, your browser's built-in voice reads the lines.
+### Change the voice or the words
 
-### Give it a real voice
+The coach's 330 lines are already recorded, in the Heart voice from [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), an open speech model. To change them, edit [`voice/lines.json`](voice/lines.json) and record again. That's free too, and runs on your computer with Python 3.11 to 3.13.
 
-The voice is [Gemini 3.8 TTS](https://ai.google.dev/gemini-api/docs/speech-generation). Get a key from [Google AI Studio](https://aistudio.google.com/apikey), copy `web/.env.example` to `web/.env.local` and put the key in it. Git ignores that file.
-
-Then record the 97 short lines, from the repository's main folder. You need [ffmpeg](https://ffmpeg.org).
+```bash
+pip install -r voice/requirements.txt
+```
 
 ```bash
 python3 voice/record.py
 ```
 
-To change what the coach says, or its voice or mood, edit [`voice/lines.json`](voice/lines.json) and run it again. Only the changed lines are recorded. To hear a voice first, add `--try Kore`.
-
-With the key in place, the coach also makes up a fresh line about each set while you rest.
+Only changed lines are recorded. The first run downloads two models (about 840 MB). To hear another voice first, add `--try am_michael`.
 
 ## How it works
 
@@ -74,25 +72,27 @@ With the key in place, the coach also makes up a fresh line about each set while
 flowchart LR
     C["Camera"] --> P["MediaPipe Pose<br>33 points in 3D"]
     P --> R["Rep and form rules"]
-    R -->|"counts and cues"| I["Recorded clips"]
-    R -->|"numbers from the set"| S["Server: Gemini words a line,<br>every number is checked"]
-    S --> T["Gemini speaks it,<br>streamed"]
+    R -->|"counts and cues"| V["Recorded clips"]
+    R -->|"the set's numbers"| T["Talk between sets,<br>built from clips"]
+    T --> V
 ```
 
-**Two ways of speaking.** A cue is useless if it arrives a rep late, and a speech model takes a moment to start. So counts and cues are recorded ahead of time and already loaded. Rest is long enough for a new line about the set you just did.
+Everything runs in the browser. There is no server.
 
-**It can't make numbers up.** The server compares every number in a new line with what was measured. If one doesn't match, or the line makes a health claim, you hear a line built from the facts instead. If the server is down, you hear a recorded one.
+**No waiting for speech.** A cue is useless if it arrives a rep late. So every line is recorded ahead of time, and the ones you hear mid-set are loaded before you start.
+
+**It can't make numbers up.** The talk between sets is put together from recorded sentences, one for each rep count and each fault. The numbers come straight from the set. A test goes through every combination.
+
+**A second model checks the voice.** Speech models can garble very short lines: one take of "Six." came out as a different word. So a speech recogniser listens to each take while recording, and picks one it hears as written.
 
 **3D angles, not flat ones.** In a squat filmed at 45 degrees, the two knees should bend about the same. In the flat picture they read 21 degrees apart at the bottom. With the 3D points it was 4 (median of 125 frames).
-
-**Your video stays on your device.** The pose model runs in the browser. Only the set's numbers go to the server, and only with live coaching on.
 
 ## Test results
 
 | What | Result | Tested on |
 |---|---|---|
 | Reps counted in a real phone clip | 8 of 8, no false cues | One bodyweight squat set, filmed at 45 degrees, played as the camera |
-| From the coach's decision to its voice | 42 ms (median) | Headless Chromium on Linux, tones in place of speech |
+| From the coach's decision to its voice | 42 ms (median) | Headless Chromium on Linux |
 | From the camera frame to the voice | about 200 ms (median) | The same machine, with no graphics card, at 6 frames a second |
 
 One clip is a check that it works, not a measure of accuracy. Presses, curls and most form cues have only been tested with the drawn lifter so far.
@@ -172,11 +172,11 @@ Versions are pinned on purpose. MediaPipe 1.x removed the `mp.solutions` API thi
 FitformAPP/
 ├── voice/
 │   ├── lines.json         everything the coach can say
-│   └── record.py          turns the lines into clips with Gemini TTS
+│   └── record.py          records the lines with Kokoro and checks each one
 ├── web/
 │   ├── src/engine/        rep counting, form faults, cues, workout flow
-│   ├── src/voice/         plays clips, streams and the fallback voice
-│   ├── server/            the live line: facts, Gemini, number check
+│   ├── src/voice/         plays the clips
+│   ├── public/voice/      the recorded clips
 │   ├── tests/             unit tests, with landmarks from a real clip
 │   └── e2e/               whole workouts in a real browser
 └── prototype/             the 2023 Streamlit app and its tests
@@ -186,7 +186,7 @@ FitformAPP/
 
 ## Credits
 
-Pose tracking is [MediaPipe](https://github.com/google-ai-edge/mediapipe) (Apache 2.0). The test landmarks come from a squat clip in [phone2humanoid](https://github.com/samuelogundipe/phone2humanoid) (MIT). Type is [Archivo](https://github.com/Omnibus-Type/Archivo) and [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) (OFL).
+Pose tracking is [MediaPipe](https://github.com/google-ai-edge/mediapipe) and the voice is [Kokoro](https://github.com/hexgrad/kokoro) (both Apache 2.0). The recordings are checked with NVIDIA's [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) (CC BY 4.0), run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0). The test landmarks come from a squat clip in [phone2humanoid](https://github.com/samuelogundipe/phone2humanoid) (MIT). Type is [Archivo](https://github.com/Omnibus-Type/Archivo) and [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) (OFL).
 
 ## Author
 
