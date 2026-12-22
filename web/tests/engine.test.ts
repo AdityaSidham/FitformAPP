@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { EXERCISES, type ExerciseId } from '../src/engine/exercises';
+import { EXERCISES, measure, type ExerciseId, type FaultId } from '../src/engine/exercises';
 import { DEMO, DrawnLifter } from '../src/engine/demo';
-import { film, still, type Camera, type ScriptedRep } from '../src/engine/figure';
+import { PEAK, film, pose, still, type Camera, type ScriptedRep } from '../src/engine/figure';
 import { angleAt, trunkLean, turnedAway, type Frame, type Landmark } from '../src/engine/geometry';
 import { CuePicker } from '../src/engine/cues';
 import { Session, type Block, type SessionEvent } from '../src/engine/session';
@@ -31,9 +31,75 @@ describe('geometry', () => {
     expect(turnedAway(film(0, still('squat'), cam(90, clean)).world)).toBeGreaterThan(88);
   });
   it('reads the same knee angle from any camera angle', () => {
-    const [front, ...rest] = [0, 30, 60, 90].map(yaw => EXERCISES.squat.angle(film(0, { exercise: 'squat', angle: 90, lean: 40 }, cam(yaw, clean)).world));
+    const [front, ...rest] = [0, 30, 60, 90].map(yaw => measure(film(0, { exercise: 'squat', angle: 90, lean: 40 }, cam(yaw, clean)).world).knee);
     for (const angle of rest) expect(angle).toBeCloseTo(front, 6);
     expect(Math.abs(front - 90)).toBeLessThan(7); // knees wider than hips close the 3D angle a little
+  });
+});
+
+const VIEW = { side: 90, angle: 40, front: 0 };
+/** One way to get each fault wrong. */
+const WRONG: [ExerciseId, FaultId, Partial<ScriptedRep>][] = [
+  ['squat', 'shallow', { peak: 118 }], ['squat', 'knees', { cave: 0.45 }], ['squat', 'lean', { lean: 26 }], ['squat', 'dive', { down: 0.3 }],
+  ['deadlift', 'hinge', { peak: 122 }], ['deadlift', 'stand', { from: 161 }], ['deadlift', 'away', { drift: 38 }],
+  ['press', 'lockout', { peak: 140 }], ['press', 'arch', { lean: -30 }],
+  ['curl', 'short', { peak: 80 }], ['curl', 'swing', { swing: 24 }], ['curl', 'elbows', { drift: 48 }],
+  ['row', 'pull', { peak: 106 }], ['row', 'rise', { lean: -26 }], ['lunge', 'shallow', { peak: 116 }], ['lunge', 'lean', { lean: 34 }],
+  ['raise', 'raise', { peak: 63 }], ['raise', 'swing', { swing: 20 }], ['pushup', 'chest', { peak: 110 }], ['pushup', 'sag', { sag: 0.17 }], ['pushup', 'pike', { sag: -0.2 }],
+  ['jack', 'reach', { peak: 108 }], ['jack', 'wide', { cave: 0.9 }], ['situp', 'sit', { peak: 44 }], ['bridge', 'drive', { peak: 154 }],
+];
+const COUNTED = (Object.keys(EXERCISES) as ExerciseId[]).filter(e => !EXERCISES[e].timed);
+
+describe('every exercise', () => {
+  it('is drawn at the angles it says it is', () => {
+    for (const ex of COUNTED) for (const k of [0.1, 0.5, 1]) {
+      const angle = still(ex).angle + (PEAK[ex] - still(ex).angle) * k, m = { ...still(ex), angle }, got = measure(film(0, m, cam(0, clean)).world)[EXERCISES[ex].drive];
+      expect(Math.abs(got - angle), `${ex} at ${angle}: ${got}`).toBeLessThan(11);
+      for (const p of pose(m)) expect(p.every(Number.isFinite)).toBe(true);
+    }
+  });
+  it.each(COUNTED)('counts clean %s reps and finds nothing wrong', ex => {
+    const { session, log } = run(one(ex, 6), [good(PEAK[ex], 6)], cam(VIEW[EXERCISES[ex].stand]));
+    expect(session.summaries[0]).toMatchObject({ reps: 6, notCounted: 0 });
+    expect(log.flatMap(e => (e.type === 'rep' ? e.faults : []))).toEqual([]);
+  });
+  it.each(WRONG)('%s: catches %s', (ex, fault, how) => {
+    const { log, said } = run(one(ex, 9), [[...good(PEAK[ex], 3), ...good(PEAK[ex], 3, how)]], cam(fault === 'knees' ? 15 : VIEW[EXERCISES[ex].stand])), faults = log.flatMap(e => (e.type === 'rep' ? [e.faults] : []));
+    expect(faults.slice(0, 3).flat()).toEqual([]);
+    expect(faults.slice(3)).toHaveLength(3);
+    for (const f of faults.slice(3)) expect(f).toContain(fault);
+    expect(said).toContain(`cue.${fault}`);
+  });
+  it('has a scripted mistake for every fault it can report', () => {
+    const tried = new Set(WRONG.map(([e, f]) => `${e} ${f}`)), code = (Object.keys(EXERCISES) as ExerciseId[]).flatMap(e => [...String(EXERCISES[e].faults).matchAll(/["'](\w+)["']/g)].map(m => `${e} ${m[1]}`));
+    expect(code.filter(c => !tried.has(c) && !c.startsWith('plank'))).toEqual([]);
+  });
+  it('uses your own depth as the target', () => {
+    const at = (depth: number) => run([{ ...one('squat', 3)[0], depth }], [good(100, 3)]).session.summaries[0];
+    expect(at(110)).toMatchObject({ reps: 3, notCounted: 0 });
+    expect(at(85)).toMatchObject({ reps: 0, notCounted: 3 });
+  });
+});
+
+describe('the plank', () => {
+  const hold = (seconds: number, at: (t: number) => { sag?: number; up?: boolean }) => {
+    const session = new Session(one('plank', seconds)), log: SessionEvent[] = [], n = noise();
+    for (let t = 0; t < 120 && session.phase !== 'done'; t += 1 / FPS) { const a = at(t); log.push(...session.tick(t, film(t, a.up ? still('squat') : { ...still('plank'), sag: a.sag }, cam(90, n)))); }
+    return { s: session.summaries[0], said: log.flatMap(e => (e.type === 'say' ? [e.line] : [])) };
+  };
+  it('times a good one', () => {
+    const { s, said } = hold(30, () => ({}));
+    expect(s).toMatchObject({ reps: 30, timed: true, faults: {} });
+    expect(said).toEqual(expect.arrayContaining(['hold.half', 'hold.ten', 'set.done']));
+  });
+  it('hears about sagging and high hips', () => {
+    expect(hold(20, t => ({ sag: t > 8 && t < 12 ? 0.18 : 0 }))).toMatchObject({ s: { mainFault: 'sag' }, said: expect.arrayContaining(['cue.sag']) });
+    expect(hold(20, t => ({ sag: t > 8 && t < 12 ? -0.22 : 0 }))).toMatchObject({ s: { mainFault: 'pike' }, said: expect.arrayContaining(['cue.pike']) });
+  });
+  it('stops the clock when you drop out', () => {
+    const { s, said } = hold(30, t => ({ up: t > 12 }));
+    expect(said).toContain('hold.lost');
+    expect(s.reps).toBeLessThan(12);
   });
 });
 

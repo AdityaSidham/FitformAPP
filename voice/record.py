@@ -24,6 +24,7 @@ DOWNLOADS = {
     ASR + ".tar.bz2": (f"https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/{ASR}.tar.bz2", "6fc4426b54aa549a0019b8a75b8dea59164e71790a37ac56a045ad57f915f714"),
 }
 WORDS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split()
+WORDS += [f"{tens}{f'-{one}' if one != 'zero' else ''}" for tens in ("twenty", "thirty", "forty") for one in WORDS[:10]][1:] + ["fifty"]
 
 
 def script():
