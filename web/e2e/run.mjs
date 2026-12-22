@@ -2,15 +2,18 @@
 //   npm run e2e                                   everything that needs no camera
 //   npm run e2e -- --only demo,free               just those
 //   npm run e2e -- --clip set.mjpeg --reps 8      a filmed squat set, played as the camera
+//                  --tracker page                 with the tracker on the page, as in browsers that can't run it in the background
+//                  --keep file.json.gz            keeps the movement file it saves
 // A clip has to be .mjpeg or .y4m: ffmpeg -i set.mp4 -r 30 -c:v mjpeg -q:v 4 set.mjpeg
 import { createServer } from 'node:http';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { parseArgs } from 'node:util';
+import { gunzipSync } from 'node:zlib';
 import { chromium } from 'playwright';
 import { build } from 'vite';
 
-const { values: opt } = parseArgs({ options: { clip: { type: 'string' }, reps: { type: 'string', default: '8' }, shots: { type: 'string', default: 'test-results' }, only: { type: 'string' }, built: { type: 'boolean' } } });
+const { values: opt } = parseArgs({ options: { clip: { type: 'string' }, reps: { type: 'string', default: '8' }, shots: { type: 'string', default: 'test-results' }, only: { type: 'string' }, built: { type: 'boolean' }, tracker: { type: 'string' }, keep: { type: 'string' } } });
 const root = new URL('..', import.meta.url).pathname, HOME = '/FitformAPP/';
 mkdirSync(opt.shots, { recursive: true });
 if (!opt.built) await build({ root, logLevel: 'error' });
@@ -43,6 +46,8 @@ async function open({ args = [], context = big, search = '?still', quiet = /$^/,
   await page.addInitScript(() => {
     const G = WebGL2RenderingContext.prototype; window.pen = true;
     for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear']) { const keep = G[k]; G[k] = function (...a) { if (window.pen || this.canvas?.id !== 'stage') return keep.apply(this, a); }; }
+    window.freeze = { on: false, worst: 0, after: '', ours: 0, what: '' }; { let was = performance.now(); (function f() { const n = performance.now(); if (freeze.on && n - was > freeze.worst) { freeze.worst = n - was; const e = window.heard?.at(-1); freeze.after = e ? `${e.type} ${e.line ?? e.phase ?? ''}`.trim() : 'loading'; } was = n; requestAnimationFrame(f); })();
+      new PerformanceObserver(l => { for (const e of l.getEntries()) for (const s of e.scripts) if (freeze.on && s.duration > freeze.ours) { freeze.ours = s.duration; freeze.what = `${s.invoker} after ${window.heard?.at(-1)?.type}`; } }).observe({ type: 'long-animation-frame' }); }
     window.heard = []; document.addEventListener('coach', e => window.heard.push({ ...e.detail, at: performance.now() }));
   });
   if (init) await page.addInitScript(init);
@@ -147,6 +152,18 @@ const tests = {
     clean('no camera', t); await t.browser.close();
   },
 
+  /** The browser's own test camera has nobody in it, which is enough to see where the tracker runs. */
+  async tracker() {
+    const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'], context = { ...big, permissions: ['camera'] };
+    for (const [name, want, before] of [['tracker', 'in the background'], ['tracker without background workers', 'on the page', p => p.route('**/pose.worker*', r => r.abort())]]) {
+      const t = await open({ args, context, search: '?still&test', before, quiet: /pose\.worker/ }); await t.ready();
+      await t.page.click('#to-build'); await t.page.click('#start');
+      await t.until(() => / ms each/.test(document.querySelector('#readout p + p').textContent), null, 40000).catch(() => {});
+      const got = await t.page.textContent('#readout p + p'); check(`${name}: runs ${want}`, got.includes(want) && / ms each/.test(got), got);
+      clean(name, t); await t.browser.close();
+    }
+  },
+
   async keys() {
     const t = await open(); await t.ready();
     const at = () => t.page.evaluate(() => { const e = document.activeElement, s = getComputedStyle(e), n = e.getAttribute('aria-label') ?? e.textContent.trim(); return { n, seen: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 || !!e.closest('.dial, .scrub')?.matches(':has(:focus-visible)') }; });
@@ -217,21 +234,27 @@ async function contrast(t, room, view) {
 
 /** A filmed set, played as the camera, through the real body tracker. */
 async function camera() {
-  const reps = Number(opt.reps), t = await open({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${opt.clip}`], context: { ...big, permissions: ['camera'] } });
-  await t.ready(); await t.page.click('#to-build'); await t.page.click('[data-to=studio]');
+  const reps = Number(opt.reps), t = await open({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${opt.clip}`], context: { ...big, permissions: ['camera'] }, search: `?still&test${opt.tracker ? `&tracker=${opt.tracker}` : ''}` });
+  await t.ready(); await t.page.waitForTimeout(700); await t.page.evaluate(() => { freeze.on = true; }); await t.page.click('#to-build'); // opening the builder loads the tracker
+  await t.page.click('[data-to=studio]');
   await t.page.locator('input[aria-label=Reps]').fill(String(reps)); await t.page.locator('input[aria-label=Sets]').fill('2');
   await t.page.click('#start');
-  await t.until(() => heard.some(e => e.type === 'summary'), null, 75000).catch(() => {}); await t.page.waitForTimeout(3000); await t.shot('camera-rest');
+  await t.until(() => heard.some(e => e.type === 'summary'), null, 75000).catch(() => {}); const froze = await t.page.evaluate(() => { freeze.on = false; return freeze; }); await t.page.waitForTimeout(3000); await t.shot('camera-rest');
   const said = await t.said(), d = delays(said), seen = delays(said, 'fromFrame'), set = await t.page.evaluate(() => heard.find(e => e.type === 'summary')?.summary), each = await t.page.evaluate(() => heard.filter(e => e.type === 'rep').map(({ rep: r, faults }) => `${r.extreme.toFixed(0)}° deep, ${r.far.lean.toFixed(0)}° lean${faults.length ? ` (${faults.join()})` : ''}, unseen ${r.missed.toFixed(0)}, gap ${r.gap.toFixed(2)}`));
   console.log(`     heard: ${said.map(s => s.text).join(' ')}`);
   console.log(`     each rep: ${each.join('; ')}`);
   check('real clip: counts every rep', set?.reps === reps && set.notCounted === 0, `${set?.reps} of ${reps}, ${set?.notCounted} not counted`);
+  check('real clip: nothing holds up the page, from loading the tracker to the end of the set', froze.ours < 50 || opt.tracker === 'page', `our code never held it longer than ${Math.round(froze.ours)} ms${froze.what && ` (${froze.what})`}. Longest gap from anything on this machine: ${Math.round(froze.worst)} ms, after ${froze.after}`);
   // Expects a clean set. Film one, or read the list above to see whether a correction was fair.
   check('real clip: corrects nothing', !Object.keys(set?.faults ?? { none: 1 }).length, JSON.stringify(set?.faults));
   check('real clip: cues start within 200 ms', d.length > 0 && d.at(-1) <= 200, `median ${Math.round(d[d.length >> 1])} ms, slowest ${Math.round(d.at(-1))} ms (${said.filter(s => !s.waited).sort((a, b) => b.delay - a.delay)[0]?.line})`);
   console.log(`     from camera frame to sound: median ${Math.round(seen[seen.length >> 1])} ms on this machine`);
   // A picture freezes a machine without a graphics card for a second, so it waits for the second set, which isn't measured.
   await t.page.click('#skip'); await t.until(n => heard.filter(e => e.type === 'rep').length >= n, each.length + 2, 20000).catch(() => {}); await t.shot('camera-set');
+  const [file] = await Promise.all([t.page.waitForEvent('download'), t.page.click('#readout button')]), saved = JSON.parse(gunzipSync(readFileSync(await file.path())).toString()), run = saved.runs[0];
+  check('real clip: saves the movement, and only that', run.frames.length > 100 && run.events.some(e => e.type === 'summary') && saved.speed.length > 10 && Object.keys(run).join() === 'kind,demo,plan,size,frames,events', `${run.frames.length} frames, ${(statSync(await file.path()).size / 1e6).toFixed(1)} MB, tracker ${saved.tracker}, ${file.suggestedFilename()}`);
+  if (opt.keep) copyFileSync(await file.path(), opt.keep);
+  console.log(`     on the test page: ${await t.page.$$eval('#readout p', l => l.map(p => p.textContent).join('; '))}`);
   clean('real clip', t); await t.browser.close();
 }
 

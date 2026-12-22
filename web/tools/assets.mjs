@@ -6,7 +6,8 @@ const from = new URL('../node_modules/@mediapipe/tasks-vision/wasm/', import.met
 const size = url => stat(url).then(s => s.size, () => 0);
 
 await mkdir(to, { recursive: true });
-for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) if ((await size(new URL(f, from))) !== (await size(new URL(f, to)))) await copyFile(new URL(f, from), new URL(f, to));
+// The background worker needs the module build, and the page itself needs the other one. A browser only downloads the one it uses.
+for (const f of ['vision_wasm_module_internal.js', 'vision_wasm_module_internal.wasm', 'vision_wasm_internal.js', 'vision_wasm_internal.wasm']) if ((await size(new URL(f, from))) !== (await size(new URL(f, to)))) await copyFile(new URL(f, from), new URL(f, to));
 const model = new URL('pose_landmarker_full.task', to);
 if (!(await size(model))) {
   console.log('Downloading the pose model (9 MB)');
