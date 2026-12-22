@@ -21,7 +21,7 @@ import type { Room, View } from './scene/stage';
 import { Builder } from './ui/builder';
 import { picture } from './ui/picture';
 import type { Readout } from './ui/readout';
-import { clock, FAULTS, PLACE, plural } from './ui/words';
+import { clock, FAULTS, NEEDS, PLACE, plural } from './ui/words';
 import { Player, type Said } from './voice/player';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T, all = (q: string) => [...document.querySelectorAll<HTMLElement>(q)], body = document.body;
@@ -160,6 +160,7 @@ function onFrame(raw: Frame | null, now: number, shot?: Shot, took = 0) {
   if (!session && !free) return;
   if (lastFrame) fps += (1000 / Math.max(1, now - lastFrame) - fps) * 0.05;
   lastFrame = now;
+  if (raw && shot) raw.size = [shot.width, shot.height];
   const f = raw && clean.apply(raw), t = clockAt(now), ex = session ? withDepth(EXERCISES[session.current.exercise], session.current.depth) : null, clear = !!f && (!ex || confidence(ex, f.world) >= MIN_CONFIDENCE);
   if (f && mirror) { mirror.update(f); const m = Show.moment(mirror, t); if (m && session?.phase === 'set') { moments.push(m); if (moments.length > 5400) moments.shift(); } }
   if (session) handle(session.tick(t, f), now); else if (free) played(free.tick(f), now);
@@ -181,9 +182,11 @@ function handle(events: SessionEvent[], since: number) {
     tell(e);
     if (e.type === 'say') { say(e.line, e.urgent, since); if (e.urgent) spring(); }
     if (e.type === 'rep') {
-      log.push({ rep: e.rep, faults: e.faults, usual: s.usual }); call(e.rep.full);
-      amiss(e.faults[0] ? { fault: e.faults[0], exercise: s.current.exercise, rep: { ...e.rep }, usual: s.usual } : null);
+      log.push({ rep: e.rep, faults: e.sure, usual: s.usual }); call(e.rep.full);
+      amiss(e.sure[0] ? { fault: e.sure[0], exercise: s.current.exercise, rep: { ...e.rep }, usual: s.usual } : null);
     }
+    if (e.type === 'tip') { $('hint').textContent = 'Good reps. Take a little longer on the way down.'; setTimeout(() => { if (session === s && s.phase === 'set') $('hint').textContent = ''; }, 4500); }
+    if (e.type === 'view' && s.phase === 'framing') $('hint').textContent = e.needs === 'still' || e.needs === 'nobody' ? `${PLACE[EXERCISES[s.current.exercise].stand]}. ${NEEDS[e.needs]}` : e.needs ? NEEDS[e.needs] : '';
     if (e.type === 'form') amiss(e.faults[0] ? { fault: e.faults[0], exercise: s.current.exercise, rep: {} as Rep, usual: Infinity } : null);
     if (e.type === 'summary' && s.phase === 'rest') { for (const line of talk(e.summary, e.previous)) say(line); if (replayed) say('replay'); }
     if (e.type === 'phase') {
@@ -290,7 +293,7 @@ function finish() {
   $('done-title').textContent = reps ? plural(reps, 'rep') : 'Held it';
   $('sets').replaceChildren(...(wasFree
     ? moved.map(m => row(m.name, plural(m.reps.length, 'rep'), `${m.reps.filter(r => r.range > 0.9).length} of ${m.reps.length} went as far as your best. ${(m.reps.reduce((n, r) => n + r.seconds, 0) / m.reps.length).toFixed(1)} seconds a rep.`))
-    : sets.map(s => { const bad = (Object.entries(s.faults) as [FaultId, number][]).sort((a, b) => b[1] - a[1]); return row(`${s.name}, set ${s.set}`, s.timed ? `${s.reps} of ${s.target} s` : `${s.reps} of ${s.target}`, bad.length ? bad.slice(0, 2).map(([f, n]) => `${FAULTS[f][0]} ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}.`).join(' ') : 'Nothing to fix.'); })));
+    : sets.map(s => { const bad = (Object.entries(s.faults) as [FaultId, number][]).sort((a, b) => b[1] - a[1]); return row(`${s.name}, set ${s.set}`, s.timed ? `${s.reps} of ${s.target} s` : `${s.reps} of ${s.target}`, bad.length ? bad.slice(0, 2).map(([f, n]) => `${FAULTS[f][0]} ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}.`).join(' ') : EXERCISES[s.exercise].trust === 'counts' ? 'Counted only.' : 'Nothing to fix.'); })));
   $('change').textContent = wasFree ? 'Set up a workout' : 'Change the workout';
   delete body.dataset.phase; go('done'); $('done-title').focus(); tell({ type: 'finished' });
   const last = wasFree ? moved[moved.length - 1]?.exercise ?? 'squat' : sets[sets.length - 1].exercise; show?.perform(last, carried);

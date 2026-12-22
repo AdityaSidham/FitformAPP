@@ -1,6 +1,7 @@
 // Free mode: counts whatever you do, names it when it can, and compares every rep with your best one.
 import { EXERCISES, type ExerciseId } from './exercises';
-import { FreeCounter, N, type FreeRep, type Learned } from './free';
+import { N } from './features';
+import { FreeCounter, type FreeRep, type Learned } from './free';
 import type { Frame } from './geometry';
 import { recognise } from './recognise';
 
@@ -20,6 +21,8 @@ export type PlayEvent =
   | { type: 'rep'; reps: number; compared: Compared }
   | { type: 'rest'; set: FreeSet };
 
+/** Exercises the network knows that the coach has no rules for. They get a name and a count. */
+const ALSO = { raise: 'Front raise', pullup: 'Pull-up', bench: 'Bench press' };
 const MOST = 50; // the highest number there's a recording for
 const SHORT = 0.8, UNEVEN = 0.78;
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1];
@@ -66,8 +69,8 @@ export class FreePlay {
   private learn(reps: FreeRep[], same: boolean, out: PlayEvent[]) {
     const L = this.counter.learned!, fresh = !this.set || !same;
     if (fresh) {
-      const id = recognise(L);
-      this.set = { exercise: id, name: id ? EXERCISES[id].name : 'Your movement', reps: [] };
+      const known = this.counter.known, also = known && known in ALSO ? known as keyof typeof ALSO : null, id = also ? null : known ? known as ExerciseId : recognise(L);
+      this.set = { exercise: id, name: also ? ALSO[also] : id ? EXERCISES[id].name : 'Your movement', reps: [] };
       this.sets.push(this.set); this.far = []; this.told = -9;
       const start = sides(reps[0], L);
       this.twoSided = !!start && Math.min(start.left, start.right) > 0.6; // a one-armed curl isn't uneven, it's one-armed
@@ -77,10 +80,11 @@ export class FreePlay {
     const n = this.reps;
     out.push({ type: 'rep', reps: n, compared: this.set!.reps[n - 1] });
     // Fast reps leave little time to talk, so a new movement gets one short introduction: its name, or that it's new.
-    if (fresh && this.sets.length > 1 && !this.set!.exercise) out.push({ type: 'say', line: 'free.new' });
+    const called = this.set!.exercise ?? (this.counter.known && this.counter.known in ALSO ? { raise: 'front', pullup: 'pullup', bench: 'bench' }[this.counter.known as keyof typeof ALSO] : null);
+    if (fresh && this.sets.length > 1 && !called) out.push({ type: 'say', line: 'free.new' });
     else if (fresh && reps.length <= 4) out.push({ type: 'say', line: `free.got.${reps.length}` });
     else if (n <= MOST) out.push({ type: 'say', line: `count.${n}`, urgent: true });
-    if (fresh && this.set!.exercise) out.push({ type: 'say', line: `free.name.${this.set!.exercise}` });
+    if (fresh && called) out.push({ type: 'say', line: `free.name.${called}` });
   }
 
   private log(r: FreeRep, L: Learned): Compared {

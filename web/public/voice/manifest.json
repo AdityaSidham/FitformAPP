@@ -117,18 +117,14 @@
     "text": "Proud chest."
    }
   ],
-  "cue.dive": [
+  "tip.slower": [
    {
-    "file": "cue.dive-e5869a9b.mp3",
-    "text": "Slow it down."
+    "file": "tip.slower-e33f3de7.mp3",
+    "text": "Good reps. Take a little longer on the way down."
    },
    {
-    "file": "cue.dive-3ea803cf.mp3",
-    "text": "Control the way down."
-   },
-   {
-    "file": "cue.dive-03172ff2.mp3",
-    "text": "Easy on the way down."
+    "file": "tip.slower-cd9772b5.mp3",
+    "text": "Try going down a little slower."
    }
   ],
   "cue.lockout": [
@@ -381,12 +377,6 @@
     "text": "And your chest stayed up this time. That's the fix."
    }
   ],
-  "talk.fixed.dive": [
-   {
-    "file": "talk.fixed.dive-ecfa784b.mp3",
-    "text": "And you controlled the way down this time. That's the fix."
-   }
-  ],
   "talk.fixed.lockout": [
    {
     "file": "talk.fixed.lockout-a24d7310.mp3",
@@ -435,12 +425,6 @@
     "text": "Next set, keep your chest up as you stand."
    }
   ],
-  "talk.next.dive": [
-   {
-    "file": "talk.next.dive-d5049388.mp3",
-    "text": "Next set, take a slow count of two on the way down."
-   }
-  ],
   "talk.next.lockout": [
    {
     "file": "talk.next.lockout-0445476e.mp3",
@@ -487,12 +471,6 @@
    {
     "file": "talk.later.lean-a8d74eba.mp3",
     "text": "Next time, keep your chest up as you stand."
-   }
-  ],
-  "talk.later.dive": [
-   {
-    "file": "talk.later.dive-341b0e81.mp3",
-    "text": "Next time, take a slow count of two on the way down."
    }
   ],
   "talk.later.lockout": [
@@ -623,6 +601,46 @@
    {
     "file": "frame.body-e8e81d7d.mp3",
     "text": "Move back a bit, so I can see your whole body."
+   }
+  ],
+  "frame.left": [
+   {
+    "file": "frame.left-a1b311f3.mp3",
+    "text": "Step to your left a little, so I can see all of you."
+   },
+   {
+    "file": "frame.left-e710573d.mp3",
+    "text": "A bit more to your left."
+   }
+  ],
+  "frame.right": [
+   {
+    "file": "frame.right-b9b667cf.mp3",
+    "text": "Step to your right a little, so I can see all of you."
+   },
+   {
+    "file": "frame.right-6c476449.mp3",
+    "text": "A bit more to your right."
+   }
+  ],
+  "frame.back": [
+   {
+    "file": "frame.back-97344bcd.mp3",
+    "text": "You're too close. Take a big step back."
+   },
+   {
+    "file": "frame.back-aa4e20a9.mp3",
+    "text": "Step back until your whole body is in the picture."
+   }
+  ],
+  "frame.still": [
+   {
+    "file": "frame.still-c2ceed84.mp3",
+    "text": "I can see you. Get into your start position and hold still for a moment."
+   },
+   {
+    "file": "frame.still-d54efc31.mp3",
+    "text": "Hold your start position for a second."
    }
   ],
   "cue.hinge": [
@@ -963,6 +981,24 @@
    {
     "file": "free.name.bridge-f7079939.mp3",
     "text": "Those are glute bridges."
+   }
+  ],
+  "free.name.front": [
+   {
+    "file": "free.name.front-8825b3cf.mp3",
+    "text": "Those are front raises."
+   }
+  ],
+  "free.name.pullup": [
+   {
+    "file": "free.name.pullup-530c2d0c.mp3",
+    "text": "Those are pull-ups."
+   }
+  ],
+  "free.name.bench": [
+   {
+    "file": "free.name.bench-80ea52aa.mp3",
+    "text": "Those are bench presses."
    }
   ],
   "free.new": [
@@ -2715,120 +2751,6 @@
    {
     "file": "talk.saw.lean.20-241561e7.mp3",
     "text": "You tipped forward on twenty reps."
-   }
-  ],
-  "talk.saw.dive.2": [
-   {
-    "file": "talk.saw.dive.2-d103ef8b.mp3",
-    "text": "You went down too fast on two reps."
-   }
-  ],
-  "talk.saw.dive.3": [
-   {
-    "file": "talk.saw.dive.3-2f3d7968.mp3",
-    "text": "You went down too fast on three reps."
-   }
-  ],
-  "talk.saw.dive.4": [
-   {
-    "file": "talk.saw.dive.4-28e46364.mp3",
-    "text": "You went down too fast on four reps."
-   }
-  ],
-  "talk.saw.dive.5": [
-   {
-    "file": "talk.saw.dive.5-05ef7fb2.mp3",
-    "text": "You went down too fast on five reps."
-   }
-  ],
-  "talk.saw.dive.6": [
-   {
-    "file": "talk.saw.dive.6-67f061b0.mp3",
-    "text": "You went down too fast on six reps."
-   }
-  ],
-  "talk.saw.dive.7": [
-   {
-    "file": "talk.saw.dive.7-bb165cf8.mp3",
-    "text": "You went down too fast on seven reps."
-   }
-  ],
-  "talk.saw.dive.8": [
-   {
-    "file": "talk.saw.dive.8-0e2c64f0.mp3",
-    "text": "You went down too fast on eight reps."
-   }
-  ],
-  "talk.saw.dive.9": [
-   {
-    "file": "talk.saw.dive.9-0070a324.mp3",
-    "text": "You went down too fast on nine reps."
-   }
-  ],
-  "talk.saw.dive.10": [
-   {
-    "file": "talk.saw.dive.10-466cc38d.mp3",
-    "text": "You went down too fast on ten reps."
-   }
-  ],
-  "talk.saw.dive.11": [
-   {
-    "file": "talk.saw.dive.11-569d8021.mp3",
-    "text": "You went down too fast on eleven reps."
-   }
-  ],
-  "talk.saw.dive.12": [
-   {
-    "file": "talk.saw.dive.12-fb48cc3b.mp3",
-    "text": "You went down too fast on twelve reps."
-   }
-  ],
-  "talk.saw.dive.13": [
-   {
-    "file": "talk.saw.dive.13-f587c1f6.mp3",
-    "text": "You went down too fast on thirteen reps."
-   }
-  ],
-  "talk.saw.dive.14": [
-   {
-    "file": "talk.saw.dive.14-b33fe2f3.mp3",
-    "text": "You went down too fast on fourteen reps."
-   }
-  ],
-  "talk.saw.dive.15": [
-   {
-    "file": "talk.saw.dive.15-c3745ed2.mp3",
-    "text": "You went down too fast on fifteen reps."
-   }
-  ],
-  "talk.saw.dive.16": [
-   {
-    "file": "talk.saw.dive.16-7c6f854a.mp3",
-    "text": "You went down too fast on sixteen reps."
-   }
-  ],
-  "talk.saw.dive.17": [
-   {
-    "file": "talk.saw.dive.17-fd55bd6b.mp3",
-    "text": "You went down too fast on seventeen reps."
-   }
-  ],
-  "talk.saw.dive.18": [
-   {
-    "file": "talk.saw.dive.18-fe303a95.mp3",
-    "text": "You went down too fast on eighteen reps."
-   }
-  ],
-  "talk.saw.dive.19": [
-   {
-    "file": "talk.saw.dive.19-b6bc80a7.mp3",
-    "text": "You went down too fast on nineteen reps."
-   }
-  ],
-  "talk.saw.dive.20": [
-   {
-    "file": "talk.saw.dive.20-b0f03ee5.mp3",
-    "text": "You went down too fast on twenty reps."
    }
   ],
   "talk.saw.arch.2": [

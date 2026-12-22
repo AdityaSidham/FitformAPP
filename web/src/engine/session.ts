@@ -1,8 +1,8 @@
 // Runs the workout: set up, count, coach, rest, repeat. Takes poses in, gives out things to say and show.
 import { CuePicker } from './cues';
-import { BLUR, EXERCISES, confidence, measure, withDepth, type ExerciseId, type FaultId, type Rep } from './exercises';
+import { BLUR, EXERCISES, confidence, measure, rushed, withDepth, type Exercise, type ExerciseId, type FaultId, type Rep } from './exercises';
 import { Clean } from './clean';
-import { J, type Frame } from './geometry';
+import { J, type Frame, type Landmark } from './geometry';
 import { RepCounter } from './reps';
 
 /** `reps` is seconds for a timed exercise. `depth` is the target angle and `weight` is in kilograms. */
@@ -29,13 +29,21 @@ export type Phase = 'framing' | 'ready' | 'set' | 'rest' | 'done';
 export type SessionEvent =
   | { type: 'say'; line: string; urgent?: boolean }
   | { type: 'phase'; phase: Phase }
-  | { type: 'rep'; rep: Rep; faults: FaultId[]; reps: number }
+  /** `faults` is everything this rep may have got wrong. `sure` is what's clear enough to show and talk about. */
+  | { type: 'rep'; rep: Rep; faults: FaultId[]; sure: FaultId[]; reps: number }
+  /** A good rep that was a little hurried: advice, not a mistake. */
+  | { type: 'tip'; tip: 'slower' }
+  /** What the camera still needs before you can start. Null once it sees everything. */
+  | { type: 'view'; needs: Need | null }
   /** A timed exercise going wrong, or coming right again. */
   | { type: 'form'; faults: FaultId[] }
   | { type: 'summary'; summary: SetSummary; previous?: SetSummary };
 
-const HOLD = 1; // seconds of clear view before we call you ready
+/** Which part of you is missing, or which way to go. */
+export type Need = 'nobody' | 'feet' | 'knees' | 'hips' | 'arms' | 'back' | 'left' | 'right' | 'still';
+const CLEAR = 0.5; // how sure the tracker has to be of a joint before you can start
 const NUDGE = 7; // seconds between "step back" reminders
+const EARLY = 1.5; // seconds between two good reps that mean you've started without waiting
 const IDLE = 9; // seconds without moving that end a set early
 
 const mean = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0);
@@ -52,7 +60,7 @@ export class Session {
 
   private cues!: CuePicker;
   private log: { rep: Rep; faults: FaultId[] }[] = [];
-  private clearSince: number | null = null;
+  private view: Need | null | undefined; private wants: { needs?: Need | null; t: number } = { t: 0 }; private early: number[] = []; private tipped = false; private hurried = 0;
   private lastNudge = 0;
   private lastMove = 0;
   private warned = false;
@@ -70,7 +78,7 @@ export class Session {
     this.held = 0; this.brokeAt = null; this.calls.clear(); this.wrong = null;
     this.counter = new RepCounter(this.exercise);
     this.cues = new CuePicker();
-    this.log = []; this.reps = 0; this.clearSince = null; this.warned = false;
+    this.log = []; this.reps = 0; this.view = undefined; this.early = []; this.tipped = false; this.hurried = 0; this.warned = false;
   }
 
   /** Feed one camera frame. `frame` is null when nobody is in view. */
@@ -99,22 +107,34 @@ export class Session {
 
   private to(phase: Phase, out: SessionEvent[]) { this.phase = phase; out.push({ type: 'phase', phase }); }
 
+  /** Counting starts once you've held the start position for a moment, so walking into place and bending down never count.
+   *  Somebody who just gets going is let in after two good reps. */
   private framing(t: number, f: Frame | null, out: SessionEvent[]) {
-    const clear = f !== null && confidence(this.exercise, f.world) >= 0.65;
-    if (clear) {
-      this.clearSince ??= t;
-      if (t - this.clearSince >= HOLD) {
-        out.push({ type: 'say', line: 'ready' });
-        this.lastMove = t;
-        this.to('ready', out);
-      }
+    const { exercise: ex } = this, needs = f ? missing(ex, f) : 'nobody', events = f && !ex.timed ? this.counter.update(f) : [];
+    const still = !!f && (ex.timed ? confidence(ex, f.world) >= CLEAR && ex.valid(measure(f.world), f.world) : this.counter.still);
+    if (needs === null || needs === 'still') for (const e of events) { if (e.type === 'start') this.early = this.early.filter(x => t - x < EARLY); if (e.type === 'count') this.early.push(t); }
+    if (this.early.length >= 2) {
+      this.reps = this.early.length; this.lastMove = t;
+      this.look(null, out); this.to('ready', out); this.to('set', out);
+      out.push({ type: 'say', line: `count.${this.reps}`, urgent: true });
       return;
     }
-    this.clearSince = null;
-    if (t - this.lastNudge > NUDGE) {
-      this.lastNudge = t;
-      out.push({ type: 'say', line: f ? `frame.${this.exercise.needs.includes(J.ankle) ? 'feet' : this.exercise.needs.includes(J.knee) ? 'body' : 'arms'}` : 'frame.nobody' });
+    if (needs === null && still) {
+      this.look(null, out);
+      out.push({ type: 'say', line: 'ready' });
+      this.lastMove = t;
+      this.to('ready', out);
+      return;
     }
+    const now = needs ?? 'still';
+    this.look(now, out, t);
+    if (t - this.lastNudge > NUDGE) { this.lastNudge = t; out.push({ type: 'say', line: `frame.${LINES[now] ?? now}` }); }
+  }
+  /** Tells the screen what's missing. Something has to stay missing for a moment first, or the words would flicker. */
+  private look(needs: Need | null, out: SessionEvent[], t = Infinity) {
+    if (needs !== this.wants.needs) this.wants = { needs, t };
+    if (needs === this.view || (this.view !== undefined && t - this.wants.t < 0.4)) return;
+    this.view = needs; out.push({ type: 'view', needs });
   }
 
   private lifting(t: number, f: Frame | null, out: SessionEvent[]) {
@@ -167,14 +187,18 @@ export class Session {
   }
 
   private judge(t: number, rep: Rep, out: SessionEvent[]) {
-    const faults = this.exercise.faults(rep, this.expect(rep));
+    const faults = this.exercise.trust === 'counts' ? [] : this.exercise.faults(rep, this.expect(rep));
     this.log.push({ rep, faults });
-    out.push({ type: 'rep', rep, faults, reps: this.reps });
+    const said = this.cues.next(faults, rep.full);
+    out.push({ type: 'rep', rep, faults, sure: said.sure, reps: this.reps });
     if (this.reps >= this.current.reps) return this.finishSet(t, out, 'set.done');
-    const cue = this.cues.next(faults, rep.full);
+    const { line: cue } = said;
     if (rep.full && this.reps === this.current.reps - 1) out.push({ type: 'say', line: 'last' });
     else if (cue) out.push({ type: 'say', line: cue });
     else if (rep.full && this.grinding()) out.push({ type: 'say', line: 'grind' });
+    // Going down fast is worth one tip in a set, and only when it keeps happening.
+    this.hurried = rushed(this.exercise, rep) ? this.hurried + 1 : 0;
+    if (this.hurried >= 2 && !this.tipped && !cue && this.reps < this.current.reps - 1) { this.tipped = true; out.push({ type: 'tip', tip: 'slower' }, { type: 'say', line: 'tip.slower' }); }
   }
 
   private liftTime(r: Rep) { return this.exercise.lowersFirst ? r.end - r.peak : r.peak - r.start; }
@@ -191,6 +215,8 @@ export class Session {
     const ex = this.exercise, full = this.log.filter(l => l.rep.full).map(l => l.rep), all = this.log.map(l => l.rep);
     const lifts = full.map(r => this.liftTime(r)).filter(s => s < PAUSED), lowers = all.map(r => this.lowerTime(r)).filter(s => s < PAUSED), faults: SetSummary['faults'] = {};
     for (const l of this.log) for (const id of l.faults) faults[id] = (faults[id] ?? 0) + 1;
+    // A mistake seen once, in a rep that counted, may have been the camera's.
+    for (const id of Object.keys(faults) as FaultId[]) if (faults[id] === 1 && !this.log.some(l => !l.rep.full && l.faults.includes(id))) delete faults[id];
     if (ex.timed) for (const id of this.slips) faults[id] = (faults[id] ?? 0) + 1;
     const slipped = this.slips.length > 0; this.slips = [];
     const worst = (Object.entries(faults) as [FaultId, number][]).sort((a, b) => b[1] - a[1])[0];
@@ -230,4 +256,22 @@ export class Session {
     this.lastNudge = t;
     this.to('framing', out);
   }
+}
+
+const LINES: Partial<Record<Need, string>> = { knees: 'body', hips: 'body' };
+/** The part of the body the camera can't see well enough to start, or which way to step. Only the joints this exercise uses matter. */
+export function missing(ex: Exercise, { world: w, image: p, size }: Frame): Need | null {
+  const seen = (pair: readonly number[]) => Math.max(w[pair[0]].visibility, w[pair[1]].visibility), out = (l: Landmark, k: number) => (size ? (l[k ? 'y' : 'x'] - (k ? size[1] : size[0]) / 2) / (k ? size[1] : size[0]) : 0);
+  if (confidence(ex, w) >= CLEAR) return null;
+  if (size) {
+    // The body is half out of the picture. The picture isn't mirrored, so its left edge is on your right.
+    const x = [11, 12, 23, 24].map(i => out(p[i], 0)), mean = x.reduce((a, b) => a + b, 0) / 4;
+    if (mean < -0.36) return 'left'; if (mean > 0.36) return 'right';
+    if (out(p[J.nose], 1) < -0.5 && ex.needs.includes(J.shoulder) && seen(J.ankle) < CLEAR) return 'back';
+  }
+  const weak = ex.needs.filter(pair => seen(pair) < CLEAR);
+  if (weak.includes(J.hip)) return 'hips';
+  if (weak.includes(J.knee)) return 'knees';
+  if (weak.includes(J.ankle)) return 'feet';
+  return weak.length ? 'arms' : 'still';
 }

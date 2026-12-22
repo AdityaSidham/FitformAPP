@@ -9,7 +9,7 @@ import { joint, type BoneName, type Points } from './skeleton';
 export type View = 'front' | 'side';
 /** Where the mistake shows: the joints to mark, and the side to look from. */
 export const SHOW: Record<FaultId, { marks: BoneName[]; view: View }> = {
-  shallow: { marks: ['thigh.L', 'thigh.R'], view: 'side' }, knees: { marks: ['shin.L', 'shin.R'], view: 'front' }, lean: { marks: ['spine', 'chest'], view: 'side' }, dive: { marks: ['shin.L', 'shin.R'], view: 'side' },
+  shallow: { marks: ['thigh.L', 'thigh.R'], view: 'side' }, knees: { marks: ['shin.L', 'shin.R'], view: 'front' }, lean: { marks: ['spine', 'chest'], view: 'side' },
   hinge: { marks: ['thigh.L', 'thigh.R'], view: 'side' }, stand: { marks: ['thigh.L', 'thigh.R'], view: 'side' }, away: { marks: ['hand.L', 'hand.R'], view: 'side' },
   lockout: { marks: ['foreArm.L', 'foreArm.R'], view: 'front' }, arch: { marks: ['spine', 'hips'], view: 'side' }, short: { marks: ['foreArm.L', 'foreArm.R'], view: 'side' }, swing: { marks: ['spine', 'hips'], view: 'side' }, elbows: { marks: ['foreArm.L', 'foreArm.R'], view: 'side' },
   pull: { marks: ['foreArm.L', 'foreArm.R'], view: 'side' }, rise: { marks: ['spine', 'chest'], view: 'side' }, raise: { marks: ['foreArm.L', 'foreArm.R'], view: 'front' },
@@ -101,7 +101,6 @@ export function right(points: Points, fault: FaultId, { ex, rep, usual }: About)
     }
     case 'knees': b.carry(new Vector3(), s => { const out = s ? -1 : 1, toe = b.p[31 + s].clone().sub(b.p[29 + s]).setY(0).normalize(), least = b.ahead.addScaledVector(b.left, out * 0.36).normalize(); return toe.dot(b.left) * out > least.dot(b.left) * out && toe.dot(b.ahead) > 0.5 ? toe : least; }); break;
     case 'lean': if (b.lean > limit) b.tip(limit); break;
-    case 'dive': break; // the pose was fine, only too fast
     case 'hinge': {
       const want = further();
       b = until(b, 1, want, (c, x) => c.carry(c.ahead.multiplyScalar(-0.22 * x).addScaledVector(UP, -0.1 * x)).tip(c.lean + 60 * x, true), c => c.read.hip);

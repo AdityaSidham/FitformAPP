@@ -194,7 +194,7 @@ async function workout(name, options, short = false, also) {
     await t.page.click('[data-look=top]'); await t.page.locator('#scrub').focus(); await t.page.keyboard.press('ArrowRight');
     check(`${name}: scrubbing pauses the replay`, (await t.text('play')) === 'Play');
   }
-  if (!short) { await t.page.waitForTimeout(900); await t.shot(`${name.replaceAll(' ', '-')}-rest`); await t.until(() => heard.some(e => e.type === 'said' && e.line.startsWith('talk.mostly')), null, 20000).catch(() => {}); }
+  if (!short) { await t.page.waitForTimeout(900); await t.shot(`${name.replaceAll(' ', '-')}-rest`); await t.until(() => heard.some(e => e.type === 'said' && e.line.startsWith('talk.next')), null, 20000).catch(() => {}); }
   await t.page.click('#skip'); // straight to the next set
   if (short) { await t.page.click('#end'); }
   else {
@@ -202,10 +202,10 @@ async function workout(name, options, short = false, also) {
     await t.until(() => document.body.dataset.view === 'done');
   }
   const rows = await t.page.$$eval('#sets li', l => l.map(x => x.textContent)), title = await t.text('done-title');
-  check(`${name}: ends with the results`, short ? title === '5 reps' : title === '14 reps' && rows.length === 3, `${title}: ${rows.join(' | ')}`);
+  check(`${name}: ends with the results`, short ? title === '6 reps' : title === '17 reps' && rows.length === 3, `${title}: ${rows.join(' | ')}`);
   if (!short) {
     await t.shot(`${name.replaceAll(' ', '-')}-done`);
-    const said = await t.said(), keys = said.map(s => s.line), d = delays(said), lost = inOrder(keys, ['intro.squat', 'ready', 'count.1', 'cue.shallow', 'count.2', 'praise.fixed', 'count.3', 'cue.knees', 'last', 'count.5', 'set.done', 'talk.all.5', 'next.last', 'count.5', 'intro.curl', 'cue.swing', 'count.4', 'finish']);
+    const said = await t.said(), keys = said.map(s => s.line), d = delays(said), lost = inOrder(keys, ['intro.squat', 'ready', 'count.1', 'cue.shallow', 'count.2', 'praise.fixed', 'count.3', 'cue.knees', 'last', 'count.6', 'set.done', 'talk.all.6', 'next.last', 'count.6', 'intro.curl', 'cue.swing', 'last', 'finish']);
     check(`${name}: says the right things in order`, !lost, lost ? `no ${lost} in ${keys.join(' ')}` : `${keys.length} lines`);
     check(`${name}: cues start within 200 ms`, d.length > 10 && d.at(-1) <= 200, `median ${Math.round(d[d.length >> 1])} ms, slowest ${Math.round(d.at(-1))} ms, ${d.length} cues`);
   }

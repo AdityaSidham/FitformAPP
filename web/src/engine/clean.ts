@@ -2,7 +2,7 @@
 // camera that isn't level.
 import { Quaternion, Vector3 } from 'three';
 import { PoseFilter } from './filter';
-import { scaleOf } from './free';
+import { scaleOf } from './features';
 import { angleAt, mid, type Frame, type Landmark } from './geometry';
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
@@ -81,5 +81,5 @@ const UP = new Vector3(0, 1, 0);
 export class Clean {
   readonly level = new Level();
   private legs = new Untangle(); private steady = new PoseFilter();
-  apply(f: Frame): Frame { return this.level.apply(this.steady.apply(this.legs.apply(f))); }
+  apply(f: Frame): Frame { const out = this.level.apply(this.steady.apply(this.legs.apply(f))); return f.size ? { ...out, size: f.size } : out; }
 }

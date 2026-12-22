@@ -9,14 +9,14 @@ import { WRONG, VIEW } from './wrong';
 
 const good = (ex: ExerciseId, how: Partial<ScriptedRep> = {}): ScriptedRep => ({ peak: PEAK[ex], down: 1.1, up: 0.9, ...how });
 function rep(ex: ExerciseId, how: Partial<ScriptedRep>, yaw: number, change = (p: Points) => p) {
-  const c = new RepCounter(EXERCISES[ex]), frames: Points[] = [], out = [];
+  const c = new RepCounter({ ...EXERCISES[ex], trust: 'checked' }), frames: Points[] = [], out = [];
   for (let t = 0; t < 5; t += 1 / 25) { const w = film(t, (t > 1 ? perform(ex, [good(ex, how)], t - 1) : null) ?? { ...still(ex) }, { yaw, width: 640, height: 720 }), p = toPoints(w.world, true); frames.push(p); out.push(...c.update({ ...w, world: toWorld(change(p)) })); }
   const r = out.find(e => e.type === 'rep'); return { rep: r?.type === 'rep' ? r.rep : null, frames };
 }
 const far = (a: Points, b: Points) => Math.max(...a.map((p, i) => p.distanceTo(b[i])));
 
 describe('the right way', () => {
-  it.each(WRONG.filter(([, f]) => f !== 'dive'))('%s: puts %s right all the way through the rep', (ex, fault, how) => {
+  it.each(WRONG)('%s: puts %s right all the way through the rep', (ex, fault, how) => {
     const yaw = fault === 'knees' ? 15 : VIEW[EXERCISES[ex].stand], bad = rep(ex, how, yaw), usual = rep(ex, {}, yaw).rep!.far.lean, about = { ex: EXERCISES[ex], rep: bad.rep!, usual };
     expect(EXERCISES[ex].faults(bad.rep!, usual)).toContain(fault);
     const fixed = rep(ex, how, yaw, p => right(p, fault, about));
