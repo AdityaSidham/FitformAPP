@@ -28,6 +28,16 @@ describe('free mode', () => {
     expect(p.set!.reps[4].range).toBeLessThan(0.8);
     expect(Math.min(...p.set!.reps.filter((_, i) => i !== 4).map(r => r.range))).toBeGreaterThan(0.92);
   });
+  it('hardly ever calls fast, full reps short on a slow machine', () => {
+    let seed = 5, judged = 0, wrong = 0; const lost = () => (seed = (seed * 48271) % 2147483647) / 2147483647 < 0.2;
+    for (let k = 0; k < 12; k++) {
+      const at = set('jack', Array(12).fill({ down: 0.45, up: 0.45, pause: 0.12 })), p = new FreePlay(), clean = new Clean(), said: string[] = [];
+      for (let t = k / 72; t < 16; t += 1 / 6) if (!lost()) for (const e of p.tick(clean.apply(at(t)))) if (e.type === 'say') said.push(e.line);
+      judged += p.reps; wrong += said.filter(l => l === 'free.short').length;
+    }
+    expect(wrong).toBeLessThanOrEqual(1);
+    expect(judged).toBeGreaterThan(100);
+  });
   it('says nothing about steady reps until the end', () => {
     const { said, p } = play(set('press', Array(7).fill({})), 32);
     expect(said.filter(l => /short|left|right|faded/.test(l))).toEqual([]);

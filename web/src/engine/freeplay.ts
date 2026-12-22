@@ -1,6 +1,6 @@
 // Free mode: counts whatever you do, names it when it can, and compares every rep with your best one.
 import { EXERCISES, type ExerciseId } from './exercises';
-import { FreeCounter, LEVELS, N, type FreeRep, type Learned } from './free';
+import { FreeCounter, N, type FreeRep, type Learned } from './free';
 import type { Frame } from './geometry';
 import { recognise } from './recognise';
 
@@ -25,7 +25,10 @@ const SHORT = 0.8, UNEVEN = 0.78;
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1];
 
 /** How far a rep travelled along the learned movement. */
-function reach(r: FreeRep, L: Learned): number { let s = 0; for (let i = 0; i < N; i++) s += L.way[i] * L.weight[i] * (r.path[LEVELS][i] - r.path[0][i]); return Math.abs(s); }
+function reach(r: FreeRep, L: Learned): number { let s = 0; for (let i = 0; i < N; i++) s += L.way[i] * L.weight[i] * (r.ends[1][i] - r.ends[0][i]); return Math.abs(s); }
+
+/** How much of a rep is certain to show when frames are this far apart. A slow machine misses the far end of a fast rep. */
+const shown = (r: FreeRep) => Math.max(0.05, Math.cos(Math.PI * Math.min(0.5, r.gap / (r.end - r.start))));
 
 /** How much each side moved. Left and right joints sit next to each other in the list. */
 function sides(r: FreeRep, L: Learned): { left: number; right: number } | null {
@@ -84,7 +87,7 @@ export class FreePlay {
     this.far.push(reach(r, L));
     // One wild rep shouldn't become the best that every other rep is held to.
     const top = [...this.far].sort((a, b) => b - a), best = top.length > 3 && top[0] > top[1] * 1.15 ? top[1] : top[0], seconds = r.end - r.start;
-    const c: Compared = { range: Math.min(1, this.far[this.far.length - 1] / best), seconds, usual: median([...this.set!.reps.map(x => x.seconds), seconds]), sides: this.twoSided ? sides(r, L) : null };
+    const c: Compared = { range: Math.min(1, this.far[this.far.length - 1] / best / shown(r)), seconds, usual: median([...this.set!.reps.map(x => x.seconds), seconds]), sides: this.twoSided ? sides(r, L) : null };
     this.set!.reps.push(c);
     return c;
   }
