@@ -1,0 +1,45 @@
+/* Chalk, rubber, steel. Red only ever means wrong, blue only ever means the right way, yellow is the one button. */
+:root { --chalk: #e9edec; --rubber: #20262a; --steel: #98a2a6; --red: #d6202e; --blue: #1d5fd1; --yellow: #f5b91a; --green: #1f8f4e; --pad: clamp(18px, 3.2vw, 48px); --show: 'Anybody Variable', 'Arial Black', sans-serif; --read: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif; }
+body[data-room='hall'] { --ink: var(--chalk); --soft: #aab4b7; --line: rgb(233 237 236 / 0.26); --veil: rgb(26 32 36 / 0.86); }
+body[data-room='studio'] { --ink: var(--rubber); --soft: #4d575c; --line: rgb(32 38 42 / 0.28); --veil: rgb(222 227 226 / 0.9); }
+* { box-sizing: border-box; margin: 0; }
+body { font: 400 17px/1.45 var(--read); color: var(--ink); background: var(--rubber); overflow: hidden; }
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+
+.top { position: fixed; inset: 0 0 auto; padding: calc(var(--pad) * 0.7) var(--pad); display: flex; justify-content: space-between; align-items: center; z-index: 2; }
+.brand { font: 850 22px/1 var(--show); font-stretch: 125%; letter-spacing: -0.01em; }
+.rooms { display: flex; position: relative; border-bottom: 2px solid var(--line); }
+.rooms button { padding: 10px 14px 11px; min-height: 44px; white-space: nowrap; color: var(--soft); }
+.rooms [aria-checked='true'] { color: var(--ink); font-weight: 650; box-shadow: 0 2px 0 var(--ink); }
+
+.build { position: fixed; left: var(--pad); bottom: var(--pad); width: min(430px, 100% - 2 * var(--pad)); }
+.moves { list-style: none; padding: 0; margin: 0 0 26px -3px; }
+.moves button { display: block; text-align: left; font: 600 21px/1 var(--show); font-stretch: 100%; padding: 6px 3px; color: var(--soft); white-space: nowrap; }
+.moves [aria-checked='true'] { font-size: clamp(54px, 7.4vw, 112px); font-weight: 900; font-stretch: calc(150% - var(--squash, 0) * 60%); color: var(--ink); letter-spacing: -0.035em; line-height: 0.86; padding: 8px 0 12px; transform: scaleY(calc(1 - var(--squash, 0) * 0.42)); transform-origin: 0 100%; }
+
+.dial { display: grid; grid-template-columns: 84px 1fr 92px; align-items: center; gap: 0 16px; min-height: 48px; }
+.dial output { font: 800 27px/1 var(--show); font-stretch: 110%; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.dial small { font: 500 15px/1 var(--read); }
+.rail { position: relative; height: 48px; }
+.rail::before { content: ''; position: absolute; inset: 21px 0; background: var(--line); border-radius: 3px; }
+.rail i { position: absolute; left: 0; top: 21px; height: 6px; width: calc(var(--at) * 100%); background: var(--ink); border-radius: 3px; }
+.rail b { position: absolute; top: 7px; left: calc(var(--at) * 100%); width: 14px; height: 34px; margin-left: -7px; border-radius: 4px; background: var(--ink); }
+.rail .plates { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--at) * 100%); display: flex; justify-content: flex-end; align-items: center; gap: 2px; padding-right: 9px; }
+.rail .plates span { width: 11px; height: 42px; border-radius: 3px; background: var(--c); }
+.go { margin-top: 22px; background: var(--yellow); color: var(--rubber); font: 850 21px/1 var(--show); font-stretch: 120%; padding: 19px 30px 20px; border-radius: 6px; }
+
+.hello { position: fixed; left: var(--pad); bottom: calc(var(--pad) * 1.3); width: min(620px, 100% - 2 * var(--pad)); }
+.hello h1 { font: 900 clamp(50px, 8.1vw, 124px) / 0.84 var(--show); font-stretch: 118%; letter-spacing: -0.04em; margin-left: -0.04em; }
+.hello p { max-width: 34ch; font-size: 20px; margin-top: 22px; }
+
+@media (max-width: 760px) {
+  body { font-size: 16px; }
+  .build { left: 0; right: 0; bottom: 0; width: auto; padding: 46px var(--pad) 20px; background: linear-gradient(transparent, var(--veil) 22%); }
+  .moves { display: flex; gap: 18px; align-items: baseline; margin-bottom: 6px; overflow: hidden; }
+  .dial { grid-template-columns: 62px 1fr 84px; }
+  .go { width: 100%; margin-top: 12px; }
+  .rooms button { font-size: 15px; padding: 10px 8px 11px; }
+  .hello p { font-size: 18px; }
+}

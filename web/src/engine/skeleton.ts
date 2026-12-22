@@ -1,0 +1,243 @@
+// Turns tracked points into a whole body: every bone's place and rotation, with limb lengths that never change and
+// feet that stay on the floor. Pure maths, so the tests can run it without a screen.
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import { type Landmark } from './geometry';
+import rigs from './rig.json';
+
+export type Build = keyof typeof rigs;
+export type Side = 'L' | 'R';
+export type BoneName = keyof (typeof rigs)['man'];
+export const BONES = Object.keys(rigs.man) as BoneName[];
+
+/** x to the lifter's left, y up, z the way they face. Metres. */
+export type Points = Vector3[];
+
+export interface Shape { trunk: number; shoulders: number; upperArm: number; foreArm: number; thigh: number; shin: number }
+export const AVERAGE: Shape = { trunk: 1, shoulders: 1, upperArm: 1, foreArm: 1, thigh: 1, shin: 1 };
+
+/** Where every bone is and how it is turned from its starting pose. `stretch` makes a limb longer or shorter along itself. */
+export interface Posture { at: Record<BoneName, Vector3>; turn: Record<BoneName, Quaternion>; stretch: Record<BoneName, number> }
+
+const v = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
+const UP = v(0, 1, 0), FRONT = v(0, 0, 1), LEFT = v(1, 0, 0);
+export const REST = Object.fromEntries(Object.entries(rigs).map(([build, bones]) => [build, Object.fromEntries(Object.entries(bones).map(([b, p]) => [b, v(...(p as [number, number, number]))]))])) as Record<Build, Record<BoneName, Vector3>>;
+
+const between = (a: Vector3, b: Vector3) => b.clone().sub(a);
+const middle = (a: Vector3, b: Vector3) => a.clone().add(b).multiplyScalar(0.5);
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
+const smooth = (x: number, lo: number, hi: number) => { const k = clamp((x - lo) / (hi - lo), 0, 1); return k * k * (3 - 2 * k); };
+
+/** The rotation whose first axis is `main`, with `hint` as close as possible to its second. */
+function frame(main: Vector3, hint: Vector3): Quaternion {
+  const a = main.clone().normalize(), b = hint.clone().addScaledVector(a, -hint.dot(a));
+  if (b.lengthSq() < 1e-8) b.copy(Math.abs(a.y) < 0.9 ? UP : FRONT).addScaledVector(a, -(Math.abs(a.y) < 0.9 ? a.y : a.z));
+  b.normalize();
+  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(a, b, a.clone().cross(b)));
+}
+/** Turns `main0` onto `main` and `hint0` as near to `hint` as it can go. */
+const aim = (main0: Vector3, hint0: Vector3, main: Vector3, hint: Vector3) => frame(main, hint).multiply(frame(main0, hint0).invert());
+const blend = (a: Quaternion, b: Quaternion, k: number) => a.clone().slerp(b, k);
+
+/** Which way the middle joint of a limb points: out from the straight line between its ends. */
+function pole(a: Vector3, b: Vector3, c: Vector3): { way: Vector3; bend: number } {
+  const line = between(a, c), way = between(a, b).addScaledVector(line, -between(a, b).dot(line) / Math.max(1e-9, line.lengthSq()));
+  const bend = Math.PI - between(b, a).angleTo(between(b, c));
+  return { way: way.lengthSq() < 1e-10 ? v() : way.normalize(), bend };
+}
+
+/** The middle joint of a limb with ends `a` and `c` and lengths `l1` and `l2`, bent towards `way`. */
+export function joint(a: Vector3, c: Vector3, l1: number, l2: number, way: Vector3): Vector3 {
+  const line = between(a, c), d = clamp(line.length(), Math.abs(l1 - l2) + 1e-4, l1 + l2 - 1e-4), u = line.normalize(), k = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+  const side = way.clone().addScaledVector(u, -way.dot(u));
+  return a.clone().addScaledVector(u, k).addScaledVector(side.lengthSq() < 1e-9 ? v(0, 0, 1) : side.normalize(), Math.sqrt(Math.max(0, l1 * l1 - k * k)));
+}
+
+/** Reads camera landmarks into lifter space. `mirror` flips them, so the figure moves like your reflection. */
+export function toPoints(world: Landmark[], mirror = false): Points {
+  const swap = (i: number) => (i === 0 ? 0 : i <= 3 ? i + 3 : i <= 6 ? i - 3 : i % 2 ? i + 1 : i - 1);
+  return world.map((_, i) => { const p = world[mirror ? swap(i) : i]; return v(mirror ? -p.x : p.x, -p.y, -p.z); });
+}
+
+/** How a hand holds something: `along` is the direction of the bar through it, and `under` turns the palm the other way (a curl). */
+export interface Grip { along: Vector3; under?: boolean }
+
+export class Skeleton {
+  readonly rest: Record<BoneName, Vector3>;
+  shape: Shape = { ...AVERAGE };
+  /** How thick the body is around each joint, for resting on the floor. */
+  private sole: number;
+  constructor(readonly build: Build = 'man') {
+    this.rest = REST[build];
+    this.sole = this.rest['foot.L'].y;
+  }
+
+  /** The angles come from `p`. The lengths come from this body, adjusted by `shape`. */
+  solve(p: Points, grip?: Partial<Record<Side, Grip>>): Posture {
+    const { shape } = this, turn = {} as Posture['turn'], at = {} as Posture['at'], stretch = Object.fromEntries(BONES.map(b => [b, 1])) as Posture['stretch'];
+    const [sl, sr, hl, hr] = [p[11], p[12], p[23], p[24]], hips = middle(hl, hr), chestTop = middle(sl, sr), up = between(hips, chestTop).normalize();
+
+    // Trunk. The camera only sees shoulders and hips, so the spine shares out the difference between them.
+    const chest = aim(LEFT, UP, between(sr, sl), up), thighs = between(hl, p[25]).normalize().add(between(hr, p[26]).normalize());
+    const facing = between(hr, hl).cross(up).normalize(); // the way the hips face
+    const tuck = clamp(up.clone().multiplyScalar(-1).angleTo(thighs.lengthSq() > 1e-6 ? thighs.clone() : up.clone().negate()), 0, 2.4);
+    const pelvisUp = up.clone().addScaledVector(facing, -0.16 * smooth(tuck, 1.3, 2.4)); // the pelvis rolls under a little at the bottom of a squat
+    turn.hips = aim(UP, LEFT, pelvisUp, between(hr, hl));
+    turn.chest = blend(turn.hips, chest, 1);
+    turn.spine = blend(turn.hips, turn.chest, 0.5);
+
+    // Head: the ears give its tilt and the nose its direction, kept within what a neck can do.
+    const ears = between(p[8], p[7]), ear = middle(p[7], p[8]), nose = between(ear, p[0]);
+    const look = ears.lengthSq() > 1e-6 && nose.lengthSq() > 1e-6 ? frame(ears, ears.clone().cross(nose).negate()).multiply(frame(LEFT, v(0, 0.96, -0.28)).invert()) : turn.chest.clone();
+    const twist = turn.chest.angleTo(look);
+    turn.head = twist > 0.9 ? blend(turn.chest, look, 0.9 / twist) : look;
+    turn.neck = blend(turn.chest, turn.head, 0.45);
+
+    for (const [i, s] of (['L', 'R'] as Side[]).entries()) {
+      this.leg(p, i, s, turn, facing);
+      this.arm(p, i, s, turn, grip?.[s]);
+    }
+
+    this.place(at, turn, stretch, shape);
+    return { at, turn, stretch };
+  }
+
+  private arm(p: Points, i: number, s: Side, turn: Posture['turn'], hold?: Grip) {
+      const { rest } = this, out = i === 0 ? 1 : -1, b = (n: string) => `${n}.${s}` as BoneName;
+      // The collarbone rises with the arm, as a real shoulder blade does.
+      const [shoulder, elbow, wrist] = [p[11 + i], p[13 + i], p[15 + i]], upper = between(shoulder, elbow).normalize(), fore = between(elbow, wrist).normalize();
+      const local = upper.clone().applyQuaternion(turn.chest.clone().invert()), lift = Math.acos(clamp(-local.y, -1, 1));
+      const shrug = new Quaternion().setFromAxisAngle(FRONT, out * 0.5 * smooth(lift, 0.9, 2.9)).multiply(new Quaternion().setFromAxisAngle(UP, -out * 0.35 * clamp(local.z, -0.6, 1) * smooth(lift, 0.6, 1.6)));
+      turn[b('clavicle')] = turn.chest.clone().multiply(shrug);
+      const r0 = [rest[b('upperArm')], rest[b('foreArm')], rest[b('hand')]], p0 = pole(r0[0], r0[1], r0[2]), now = pole(shoulder, elbow, wrist);
+      // A straight arm has no elbow direction of its own: use where an elbow would naturally point.
+      const natural = v(out * 0.35, -0.25 - 0.5 * smooth(lift, 1.2, 2.6), -1).applyQuaternion(turn.chest);
+      const way = natural.normalize().lerp(now.way, smooth(now.bend, 0.2, 0.7));
+      const full = aim(between(r0[0], r0[1]), p0.way, upper, way), lazy = new Quaternion().setFromUnitVectors(between(r0[0], r0[1]).normalize().applyQuaternion(turn[b('clavicle')]), upper).multiply(turn[b('clavicle')]);
+      turn[b('upperArm')] = blend(lazy, full, 0.55);
+      turn[b('upperArm2')] = full;
+      turn[b('foreArm')] = aim(between(r0[1], r0[2]), p0.way, fore, way);
+
+      // Hand: around the bar when there is one, otherwise from the knuckles.
+      const knuckles0 = between(rest[b('finger51')], rest[b('finger21')]), reach0 = between(rest[b('hand')], middle(rest[b('finger21')], rest[b('finger51')]));
+      let hand = turn[b('foreArm')].clone();
+      if (hold) {
+        const palm0 = this.palm(s), across = hold.along, palm = fore.clone().cross(across).multiplyScalar(hold.under ? 1 : -1);
+        const reach = fore.clone().addScaledVector(across, -fore.dot(across)).normalize();
+        const a = frame(knuckles0, reach0), c1 = frame(across, reach), c2 = frame(across.clone().negate(), reach);
+        const o1 = c1.multiply(a.clone().invert()), o2 = c2.multiply(a.invert());
+        hand = palm0.clone().applyQuaternion(o1).dot(palm) > palm0.applyQuaternion(o2).dot(palm) ? o1 : o2;
+      } else {
+        const knuckles = between(p[17 + i], p[19 + i]), reach = between(wrist, middle(p[17 + i], p[19 + i]));
+        if (knuckles.lengthSq() > 1e-5 && reach.lengthSq() > 1e-5) {
+          const seen = aim(reach0, knuckles0, reach, knuckles), bent = hand.angleTo(seen);
+          hand = blend(hand, seen, Math.min(1, 1.2 / Math.max(bent, 1e-3)));
+        }
+      }
+      turn[b('hand')] = hand;
+      // The forearm twists gradually, from none at the elbow to all of it at the wrist.
+      const plain = turn[b('foreArm')], back = new Quaternion().setFromUnitVectors(reach0.clone().normalize().applyQuaternion(hand), reach0.clone().normalize().applyQuaternion(plain));
+      turn[b('foreArm2')] = blend(plain, back.multiply(hand), 0.55);
+  }
+
+  private leg(p: Points, i: number, s: Side, turn: Posture['turn'], facing: Vector3) {
+    const { rest } = this, b = (n: string) => `${n}.${s}` as BoneName, [hip, knee, ankle, heel, toe] = [p[23 + i], p[25 + i], p[27 + i], p[29 + i], p[31 + i]];
+    const foot = between(heel, toe), now = pole(hip, knee, ankle);
+    const flat = foot.clone().normalize();
+    const natural = facing.clone().addScaledVector(flat.lengthSq() ? flat : facing, 0.8).normalize();
+    const way = natural.lerp(now.way, smooth(now.bend, 0.25, 0.8));
+    const thigh0 = between(rest[b('thigh')], rest[b('shin')]), shin0 = between(rest[b('shin')], rest[b('foot')]), thigh = between(hip, knee), shin = between(knee, ankle);
+    const full = aim(thigh0, FRONT, thigh, way), lazy = new Quaternion().setFromUnitVectors(thigh0.clone().normalize().applyQuaternion(turn.hips), thigh.clone().normalize()).multiply(turn.hips);
+    turn[b('thigh')] = blend(lazy, full, 0.6);
+    turn[b('thigh2')] = full;
+    turn[b('shin')] = aim(shin0, FRONT, shin, way);
+    // The ankle can only bend so far from the shin.
+    const f = foot.lengthSq() > 1e-6 ? aim(FRONT, UP, foot, shin.clone().negate()) : turn[b('shin')].clone(), bent = turn[b('shin')].angleTo(f);
+    turn[b('foot')] = bent > 1.1 ? blend(turn[b('shin')], f, 1.1 / bent) : f;
+    turn[b('shin2')] = blend(turn[b('shin')], new Quaternion().setFromUnitVectors(shin0.clone().normalize().applyQuaternion(turn[b('foot')]), shin.clone().normalize()).multiply(turn[b('foot')]), 0.35);
+    turn[b('toes')] = turn[b('foot')].clone();
+  }
+
+  /** Walks out from the hips, one bone at a time, using this body's own lengths. The hips start at the origin. */
+  place(at: Posture['at'], turn: Posture['turn'], stretch: Posture['stretch'], shape = this.shape, from = v()) {
+    const { rest } = this, step = (to: BoneName, by: BoneName, size = 1) => { at[to] = between(rest[by], rest[to]).multiplyScalar(size).applyQuaternion(turn[by]).add(at[by]); };
+    at.hips = from.clone();
+    step('spine', 'hips', shape.trunk); step('chest', 'spine', shape.trunk); step('neck', 'chest', shape.trunk); step('head', 'neck');
+    stretch.hips = stretch.spine = stretch.chest = shape.trunk;
+    for (const s of ['L', 'R'] as Side[]) {
+      const b = (n: string) => `${n}.${s}` as BoneName;
+      step(b('clavicle'), 'chest', shape.shoulders); step(b('upperArm'), b('clavicle'), shape.shoulders);
+      step(b('upperArm2'), b('upperArm'), shape.upperArm);
+      // Both halves of a limb lie on one line, so the joint after them is measured from the first half.
+      at[b('foreArm')] = between(rest[b('upperArm')], rest[b('foreArm')]).multiplyScalar(shape.upperArm).applyQuaternion(turn[b('upperArm2')]).add(at[b('upperArm')]);
+      step(b('foreArm2'), b('foreArm'), shape.foreArm);
+      at[b('hand')] = between(rest[b('foreArm')], rest[b('hand')]).multiplyScalar(shape.foreArm).applyQuaternion(turn[b('foreArm')]).add(at[b('foreArm')]);
+      step(b('thigh'), 'hips'); step(b('thigh2'), b('thigh'), shape.thigh);
+      at[b('shin')] = between(rest[b('thigh')], rest[b('shin')]).multiplyScalar(shape.thigh).applyQuaternion(turn[b('thigh2')]).add(at[b('thigh')]);
+      step(b('shin2'), b('shin'), shape.shin);
+      at[b('foot')] = between(rest[b('shin')], rest[b('foot')]).multiplyScalar(shape.shin).applyQuaternion(turn[b('shin')]).add(at[b('shin')]);
+      step(b('toes'), b('foot'));
+      stretch[b('upperArm')] = stretch[b('upperArm2')] = shape.upperArm; stretch[b('foreArm')] = stretch[b('foreArm2')] = shape.foreArm;
+      stretch[b('thigh')] = stretch[b('thigh2')] = shape.thigh; stretch[b('shin')] = stretch[b('shin2')] = shape.shin;
+    }
+  }
+
+  /** Out of the palm, in the starting pose. */
+  private palm(s: Side): Vector3 {
+    const r = (n: string) => this.rest[`${n}.${s}` as BoneName];
+    return middle(r('finger21'), r('finger51')).sub(r('hand')).cross(between(r('finger51'), r('finger21'))).multiplyScalar(s === 'L' ? 1 : -1).normalize();
+  }
+  /** Where a held bar's centre sits, measured from the wrist in the starting pose. */
+  private hollow(s: Side): Vector3 {
+    const r = (n: string) => this.rest[`${n}.${s}` as BoneName];
+    return middle(r('finger21'), r('finger51')).sub(r('hand')).multiplyScalar(0.92).addScaledVector(this.palm(s), 0.03);
+  }
+  /** The middle of each closed hand. */
+  held({ at, turn }: Posture, s: Side): Vector3 { return this.hollow(s).applyQuaternion(turn[`hand.${s}` as BoneName]).add(at[`hand.${s}` as BoneName]); }
+
+  /** Moves the hands to exact spots by re-bending the arms. With a grip, the spot is where the bar runs through the hand. */
+  reach(posture: Posture, to: Partial<Record<Side, Vector3>>, grip?: Partial<Record<Side, Grip>>) {
+    const { at, turn, stretch } = posture, { rest, shape } = this;
+    for (const [i, s] of (['L', 'R'] as Side[]).entries()) if (to[s]) {
+      const b = (n: string) => `${n}.${s}` as BoneName, p: Points = Array.from({ length: 33 }, () => v());
+      const l1 = between(rest[b('upperArm')], rest[b('foreArm')]).length() * shape.upperArm, l2 = between(rest[b('foreArm')], rest[b('hand')]).length() * shape.foreArm;
+      const way = pole(at[b('upperArm')], at[b('foreArm')], at[b('hand')]).way;
+      for (let pass = 0; pass < 4; pass++) { // the collarbone and wrist move with the arm, so each pass lands closer
+        const from = at[b('upperArm')], wrist = to[s]!.clone();
+        if (grip?.[s]) wrist.sub(this.hollow(s).applyQuaternion(turn[b('hand')]));
+        p[11 + i] = from.clone(); p[15 + i] = wrist; p[13 + i] = joint(from, wrist, l1, l2, way);
+        this.arm(p, i, s, turn, grip?.[s]);
+        this.place(at, turn, stretch, shape, at.hips);
+      }
+    }
+  }
+
+  /** The lowest point of the body, allowing for how thick it is there. */
+  lowest({ at, turn }: Posture): number {
+    let low = Infinity;
+    const see = (p: Vector3, thick: number) => { low = Math.min(low, p.y - thick); };
+    for (const s of ['L', 'R'] as Side[]) {
+      const b = (n: string) => `${n}.${s}` as BoneName, foot = turn[b('foot')];
+      for (const z of [-0.055, 0.16]) see(v(0, -this.sole, z).applyQuaternion(foot).add(at[b('foot')]), 0);
+      see(at[b('shin')], 0.055); see(at[b('hand')], 0.03); see(at[b('foreArm')], 0.04); see(at[b('upperArm')], 0.085);
+    }
+    see(at.hips, 0.12); see(at.chest, 0.12); see(at.head, 0.08);
+    return low;
+  }
+}
+
+/** Curls the fingers. 0 is an open hand and 1 is closed around a bar. */
+export function fingers(sk: Skeleton, { at, turn }: Posture, s: Side, close: number, spread = 1) {
+  const { rest } = sk, hand = turn[`hand.${s}` as BoneName], out = s === 'L' ? 1 : -1;
+  const knuckles = between(rest[`finger51.${s}` as BoneName], rest[`finger21.${s}` as BoneName]).normalize();
+  for (let f = 1; f <= 5; f++) {
+    let before = hand, was = `hand.${s}` as BoneName;
+    for (let k = 1; k <= 3; k++) {
+      const name = `finger${f}${k}.${s}` as BoneName;
+      at[name] = between(rest[was], rest[name]).applyQuaternion(before).add(at[was]);
+      const bend = f === 1 ? (k === 1 ? 0.35 : 0.55) * close : ([1.15, 1.45, 0.9][k - 1] * close + 0.12 * spread);
+      const axis = f === 1 ? between(rest[`finger11.${s}` as BoneName], rest[`finger13.${s}` as BoneName]).cross(knuckles).normalize().multiplyScalar(-out) : knuckles;
+      turn[name] = before.clone().multiply(new Quaternion().setFromAxisAngle(axis, f === 1 ? bend : -out * bend));
+      before = turn[name]; was = name;
+    }
+  }
+}
