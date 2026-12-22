@@ -52,7 +52,8 @@ export function pose(m: Move): P[] {
     void side;
   };
   const each = (f: (s: number, side: number) => void) => { f(0, 1); f(1, -1); };
-  const arm = (s: number, elbow: P, wrist: P, knuckle: P = [0, 0.05, 0]) => { pts[13 + s] = elbow; pts[15 + s] = wrist; for (const h of [17, 19, 21]) pts[h + s] = add(wrist, knuckle); };
+  /** `across` runs from the index finger to the little one. Without it the hand follows the forearm. */
+  const arm = (s: number, elbow: P, wrist: P, knuckle: P = [0, 0.05, 0], across: P = [0, 0, 0]) => { pts[13 + s] = elbow; pts[15 + s] = wrist; [0.5, -0.5, -0.7].forEach((k, h) => { pts[17 + 2 * h + s] = add(add(wrist, knuckle), across, k); }); };
   const torso = () => each((s, side) => { pts[23 + s] = add(hip, [side * L.hips, 0, 0]); pts[11 + s] = add(chest, [side * L.shoulders, 0, 0]); });
 
   if (ex === 'pushup' || ex === 'plank') { // face down, head towards +z
@@ -64,8 +65,8 @@ export function pose(m: Move): P[] {
       const a: P = [side * 0.09, 0.11, ankle[2]], k = pts[23 + s];
       pts[27 + s] = a; pts[25 + s] = add(k, add(a, k, -1), L.thigh / (L.thigh + L.shin)); pts[29 + s] = add(a, [0, 0.06, -0.06]); pts[31 + s] = [a[0], 0, a[2] + 0.04];
       const sh = pts[11 + s];
-      if (ex === 'plank') arm(s, [sh[0], 0.05, sh[2]], [sh[0] * 0.75, 0.04, sh[2] + L.fore], [0, 0, 0.07]);
-      else { const hand: P = [side * 0.27, 0.04, chest[2] - 0.03]; arm(s, bend(sh, hand, L.upper, L.fore, [side * 0.75, 0, -1]), hand, [0, -0.02, 0.07]); }
+      if (ex === 'plank') arm(s, [sh[0], 0.05, sh[2]], [sh[0] * 0.75, 0.04, sh[2] + L.fore], [0, 0, 0.07], [side * 0.06, 0, 0]);
+      else { const hand: P = [side * 0.27, 0.04, chest[2] - 0.03]; arm(s, bend(sh, hand, L.upper, L.fore, [side * 0.75, 0, -1]), hand, [0, -0.015, 0.08], [side * 0.06, 0, 0]); }
     });
   } else if (ex === 'situp' || ex === 'bridge') { // face up, head towards -z
     const ankle = (side: number): P => [side * 0.13, 0.07, 0.42];
@@ -81,7 +82,7 @@ export function pose(m: Move): P[] {
     each((s, side) => {
       legs(s, side, ankle(side), [0, 1, 0.6]);
       const sh = pts[11 + s];
-      if (ex === 'bridge') arm(s, [side * 0.27, 0.05, sh[2] + 0.27], [side * 0.3, 0.04, sh[2] + 0.52], [0, 0, 0.07]);
+      if (ex === 'bridge') arm(s, [side * 0.27, 0.05, sh[2] + 0.27], [side * 0.3, 0.04, sh[2] + 0.52], [0, 0, 0.07], [side * 0.06, 0, 0]);
       else { const hand = add(add(chest, [-side * 0.1, 0, 0]), add(front, spine, -0.35), 0.12); arm(s, bend(sh, hand, L.upper, L.fore, add([side * 0.4, 0, 0], add(front, spine, -1.4))), hand, [-side * 0.06, 0, 0]); }
     });
   } else { // on your feet

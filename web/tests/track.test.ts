@@ -30,7 +30,7 @@ const usual = (v: number[]) => v.sort((a, b) => a - b)[Math.floor(v.length * 0.5
 describe('the athlete who copies you', () => {
   it.each(Object.keys(EXERCISES) as ExerciseId[])('%s: joints within 5 degrees of the tracker', ex => {
     const { out } = copy(lift(ex, 2, VIEW[EXERCISES[ex].stand])), use = out.slice(12);
-    for (const k of ['knee', 'elbow', 'arm', 'hip', 'lean'] as const) expect(usual(use.map(o => Math.abs(o.got[k] - o.want[k]))), k).toBeLessThan(ex === 'plank' || ex === 'bridge' ? 6 : 5); // the shoulder joint itself moves when the arms do
+    for (const k of ['knee', 'elbow', 'arm', 'hip', 'lean'] as const) expect(usual(use.map(o => Math.abs(o.got[k] - o.want[k]))), k).toBeLessThan(5);
   });
   it('copies the real squat clip: within 5 degrees, feet planted, nothing jumps', () => {
     const { out } = copy(squatClip()), use = out.slice(20), report = (['knee', 'hip', 'lean', 'elbow', 'arm'] as const).map(k => `${k} ${usual(use.map(o => Math.abs(o.got[k] - o.want[k]))).toFixed(1)}/${worst(use.map(o => Math.abs(o.got[k] - o.want[k]))).toFixed(1)}`).join(', ');

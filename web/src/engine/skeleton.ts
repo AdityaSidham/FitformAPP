@@ -99,8 +99,17 @@ export class Skeleton {
       this.leg(p, i, s, turn, facing);
       this.arm(p, i, s, turn, grip?.[s]);
     }
-
     this.place(at, turn, stretch, shape);
+
+    // The collarbones carry the shoulders along with the arms, and the camera saw them where they ended up. Turn the spine so both agree.
+    for (let pass = 0; pass < 2; pass++) {
+      const line = between(middle(at['thigh.L'], at['thigh.R']), middle(at['upperArm.L'], at['upperArm.R'])).normalize(), off = line.angleTo(up);
+      if (off < 0.01) break;
+      const fix = new Quaternion().slerp(new Quaternion().setFromUnitVectors(line, up), Math.min(1, 0.2 / off));
+      turn.chest = fix.clone().multiply(turn.chest); turn.spine = fix.multiply(turn.spine); turn.neck = blend(turn.chest, turn.head, 0.45);
+      for (const [i, s] of (['L', 'R'] as Side[]).entries()) this.arm(p, i, s, turn, grip?.[s]);
+      this.place(at, turn, stretch, shape);
+    }
     return { at, turn, stretch };
   }
 
@@ -133,7 +142,7 @@ export class Skeleton {
         const knuckles = between(p[17 + i], p[19 + i]), reach = between(wrist, middle(p[17 + i], p[19 + i]));
         if (knuckles.lengthSq() > 1e-5 && reach.lengthSq() > 1e-5) {
           const seen = aim(reach0, knuckles0, reach, knuckles), bent = hand.angleTo(seen);
-          hand = blend(hand, seen, Math.min(1, 1.2 / Math.max(bent, 1e-3)));
+          hand = blend(hand, seen, Math.min(1, 1.5 / Math.max(bent, 1e-3)));
         }
       }
       turn[b('hand')] = hand;
@@ -244,16 +253,37 @@ export class Skeleton {
   }
 
   /** The lowest point of the body, allowing for how thick it is there. */
-  lowest({ at, turn }: Posture): number {
-    let low = Infinity;
-    const see = (p: Vector3, thick: number) => { low = Math.min(low, p.y - thick); };
-    for (const s of ['L', 'R'] as Side[]) {
-      const b = (n: string) => `${n}.${s}` as BoneName, foot = turn[b('foot')];
-      for (const z of [-0.055, 0.16]) see(v(0, -this.sole, z).applyQuaternion(foot).add(at[b('foot')]), 0);
-      see(at[b('shin')], 0.055); see(at[b('hand')], 0.03); see(at[b('foreArm')], 0.04); see(at[b('upperArm')], 0.085);
+  lowest(p: Posture): number { return Math.min(this.trunkLow(p), this.limbsLow(p)); }
+  private trunkLow({ at, turn }: Posture): number {
+    // The body is thicker in front than behind, so it matters which way it faces.
+    const thick = (b: BoneName, back: number, front: number, round = 0) => { const up = FRONT.clone().applyQuaternion(turn[b]).y; return at[b].y - Math.max(round, up > 0 ? up * back : -up * front); };
+    const skull = v(0, 0.12, 0.01).applyQuaternion(turn.head).add(at.head);
+    return Math.min(thick('hips', 0.095, 0.13, 0.09), thick('chest', 0.07, 0.17), at['upperArm.L'].y - 0.09, at['upperArm.R'].y - 0.09, skull.y - 0.095);
+  }
+  private limbsLow({ at, turn }: Posture): number {
+    return Math.min(...(['L', 'R'] as Side[]).flatMap(s => {
+      const b = (n: string) => `${n}.${s}` as BoneName, foot = [-0.055, 0.16].map(z => v(0, -this.sole, z).applyQuaternion(turn[b('foot')]).add(at[b('foot')]).y);
+      return [...foot, at[b('shin')].y - 0.055, at[b('hand')].y - 0.035, at[b('foreArm')].y - 0.045];
+    }));
+  }
+
+  /** Brings a body that's lying down onto the floor: the back when it faces up, the hands or elbows when it faces down. */
+  lie(p: Posture, feet: Partial<Record<Side, Vector3>> = {}) {
+    const { at, turn, stretch } = p, front = FRONT.clone().applyQuaternion(turn.chest).y, ankles = middle(at['foot.L'], at['foot.R']), away = Math.hypot(at.hips.x - ankles.x, at.hips.z - ankles.z);
+    const back = Math.max(smooth(front, 0.35, 0.7), smooth(away, 0.24, 0.38) * (1 - smooth(at.hips.y, 0.28, 0.42)) * smooth(front, -0.3, 0)), down = smooth(-front, 0.45, 0.75) * (1 - smooth(at.hips.y, 0.6, 0.8));
+    if (back > 0) {
+      const gap = this.trunkLow(p), by = gap * back * (1 - smooth(Math.abs(gap), 0.18, 0.3));
+      if (Math.abs(by) < 1e-4) return;
+      const spots = { L: feet.L ?? at['foot.L'].clone(), R: feet.R ?? at['foot.R'].clone() };
+      at.hips.y -= by; this.place(at, turn, stretch, this.shape, at.hips.clone()); this.stand(p, spots);
+    } else if (down > 0) {
+      const gap = Math.min(...(['L', 'R'] as Side[]).flatMap(s => [at[`hand.${s}`].y - 0.035, at[`foreArm.${s}`].y - 0.045])), tips = middle(at['toes.L'], at['toes.R']), reach = middle(at['hand.L'], at['hand.R']).sub(tips).setY(0), long = reach.length();
+      if (long < 0.5) return;
+      const by = 0.5 * gap * down * (1 - smooth(Math.abs(gap), 0.2, 0.35)), q = new Quaternion().setFromAxisAngle(v(0, 1, 0).cross(reach.normalize()), Math.asin(clamp(by / long, -0.4, 0.4)));
+      const hips = at.hips.clone().sub(tips).applyQuaternion(q).add(tips);
+      for (const b of BONES) if (turn[b] && !/^(foot|toes)/.test(b)) turn[b] = q.clone().multiply(turn[b]);
+      this.place(at, turn, stretch, this.shape, hips);
     }
-    see(at.hips, 0.12); see(at.chest, 0.12); see(at.head, 0.08);
-    return low;
   }
 }
 

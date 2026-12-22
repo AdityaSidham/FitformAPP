@@ -1,0 +1,83 @@
+// Setting up a workout. The sliders move the athlete and the bar, so you see what you're choosing.
+import { ALL, EXERCISES, type ExerciseId } from '../engine/exercises';
+import type { Block } from '../engine/session';
+import type { Room } from '../scene/stage';
+import { dial } from './dial';
+import { depthWord, PLACE, plural } from './words';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+export interface Setting { sets: number; reps: number; rest: number; weight?: number; depth?: number }
+type Saved = Record<string, Setting>;
+export const MOVES: Record<Room, ExerciseId[]> = { hall: ALL.filter(e => e.weight).map(e => e.id), studio: ALL.filter(e => e.free).map(e => e.id) };
+const read = <T>(key: string, other: T): T => { try { return (JSON.parse(localStorage.getItem(key) ?? 'null') as T) ?? other; } catch { return other; } };
+const keep = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window */ } };
+const clamp = (x: unknown, a: number, b: number, or: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : or);
+
+export function normal(room: Room, id: ExerciseId): Setting {
+  const e = EXERCISES[id], heavy = room === 'hall' && !!e.weight;
+  return { sets: 3, reps: e.timed ? 30 : heavy ? 8 : id === 'jack' ? 20 : 12, rest: heavy ? 90 : 45, ...(heavy ? { weight: e.weight!.start } : {}), ...(e.depth ? { depth: e.full } : {}) };
+}
+
+export class Builder {
+  room: Room = 'studio'; chosen: ExerciseId = 'squat';
+  readonly plan: Block[] = [];
+  private saved = read<Saved>('fitform', {});
+  /** The scene listens here. `held` is true while the depth slider moves. */
+  onChange: (held: 'depth' | 'weight' | 'move' | 'room') => void = () => {};
+
+  enter(room: Room) { this.room = room; this.plan.length = 0; if (!MOVES[room].includes(this.chosen)) this.chosen = 'squat'; this.draw(); this.onChange('room'); }
+  get setting(): Setting {
+    const key = `${this.room}.${this.chosen}`, base = normal(this.room, this.chosen), old = (this.saved[key] ?? {}) as Partial<Setting>, e = EXERCISES[this.chosen];
+    return { sets: clamp(old.sets, 1, 8, base.sets), reps: clamp(old.reps, e.timed ? 15 : 1, e.timed ? 120 : 30, base.reps), rest: clamp(old.rest, 15, 240, base.rest), ...(base.weight !== undefined ? { weight: clamp(old.weight, e.weight!.hold === 'each' ? 1 : 20, e.weight!.most, base.weight) } : {}), ...(e.depth ? { depth: clamp(old.depth, e.depth[1], e.depth[0], base.depth!) } : {}) };
+  }
+  get block(): Block { return { exercise: this.chosen, ...this.setting }; }
+  /** What Start will run: the list if there is one, otherwise the exercise on screen. */
+  get workout(): Block[] { return this.plan.length ? this.plan.map(b => ({ ...b })) : [this.block]; }
+
+  private change(part: Partial<Setting>) { this.saved[`${this.room}.${this.chosen}`] = { ...this.setting, ...part }; keep('fitform', this.saved); this.label(); }
+
+  draw() { this.moves(); this.dials(); this.label(); }
+
+  private moves() {
+    const list = $('moves');
+    list.replaceChildren(...MOVES[this.room].map(id => {
+      const li = document.createElement('li'), b = document.createElement('button');
+      b.type = 'button'; b.textContent = EXERCISES[id].name; b.dataset.id = id; b.style.setProperty('--fit', Math.min(1, 8.6 / EXERCISES[id].name.length).toFixed(3));
+      b.setAttribute('aria-pressed', String(id === this.chosen));
+      b.onclick = () => {
+        if (id === this.chosen) return;
+        this.chosen = id; for (const x of list.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+        this.reveal(b);
+        this.dials(); this.label(); this.onChange('move');
+      };
+      li.append(b); return li;
+    }));
+    list.scrollLeft = 0; this.reveal(list.querySelector<HTMLElement>('[aria-pressed=true]'));
+  }
+  /** On a phone the list scrolls sideways. The name grows as it's picked, so line it up once it has. */
+  private reveal(b: HTMLElement | null) { setTimeout(() => { const list = $('moves'); if (b?.isConnected && list.scrollWidth > list.clientWidth) list.scrollTo({ left: b.offsetLeft - list.offsetLeft, behavior: 'smooth' }); }, 380); }
+
+  private dials() {
+    const s = this.setting, e = EXERCISES[this.chosen], w = e.weight, out: HTMLElement[] = [];
+    if (s.weight !== undefined && w) out.push(dial({ name: 'Weight', min: w.hold === 'each' ? 1 : 20, max: w.most, step: w.step, value: s.weight, plates: w.hold !== 'each', read: v => [String(v), w.hold === 'each' ? 'kg each' : 'kg'], on: v => { this.change({ weight: v }); this.onChange('weight'); } }).el);
+    if (s.depth !== undefined && e.depth) out.push(dial({ name: 'Depth', min: e.depth[1], max: e.depth[0], step: 1, value: s.depth, flip: true, read: v => [depthWord(this.chosen, v)], on: v => { this.change({ depth: v }); this.onChange('depth'); } }).el);
+    out.push(dial({ name: 'Sets', min: 1, max: 8, step: 1, value: s.sets, read: v => [String(v)], on: v => this.change({ sets: v }) }).el);
+    out.push(e.timed ? dial({ name: 'Hold', min: 15, max: 120, step: 5, value: s.reps, read: v => [String(v), 'seconds'], on: v => this.change({ reps: v }) }).el : dial({ name: 'Reps', min: 1, max: 30, step: 1, value: s.reps, read: v => [String(v)], on: v => this.change({ reps: v }) }).el);
+    out.push(dial({ name: 'Rest', min: 15, max: 240, step: 15, value: s.rest, read: v => [String(v), 'seconds'], on: v => this.change({ rest: v }) }).el);
+    $('dials').replaceChildren(...out);
+  }
+
+  private label() {
+    const has = this.plan.some(b => b.exercise === this.chosen);
+    $('start').textContent = this.plan.length ? 'Start workout' : `Start ${EXERCISES[this.chosen].name.toLowerCase()}`;
+    $('add').textContent = has ? `Update ${EXERCISES[this.chosen].name.toLowerCase()}` : this.plan.length ? `Add ${EXERCISES[this.chosen].name.toLowerCase()}` : 'Add more exercises';
+    $('stand').textContent = `${PLACE[EXERCISES[this.chosen].stand]}, about three steps back.`;
+    $('plan-box').hidden = !this.plan.length;
+    $('plan').replaceChildren(...this.plan.map((b, i) => {
+      const li = document.createElement('li'), x = document.createElement('button'), e = EXERCISES[b.exercise];
+      li.append(`${e.name}, ${plural(b.sets, 'set')} of ${b.reps}${e.timed ? ' s' : ''}`); x.type = 'button'; x.textContent = 'Remove'; x.setAttribute('aria-label', `Remove ${e.name}`);
+      x.onclick = () => { this.plan.splice(i, 1); this.label(); $('add').focus(); }; li.append(x); return li;
+    }));
+  }
+  add() { const at = this.plan.findIndex(b => b.exercise === this.chosen); if (at < 0) this.plan.push(this.block); else this.plan[at] = this.block; this.label(); }
+}

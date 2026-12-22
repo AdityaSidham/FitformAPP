@@ -5,6 +5,7 @@ interface Clip { file: string; text: string; sound?: Promise<{ audio: AudioBuffe
 interface Item { line: string; expires: number; play(): Promise<void> }
 
 const HOME = `${import.meta.env.BASE_URL}voice/`;
+const FIRST = /^(count\.\d$|count\.1\d$|ready|frame\.|last)/, LATE = /^(talk\.|intro\.|free\.name|count\.[2-5]\d)/;
 const SHORT = /^(cue\.|praise|grind|last)/; // worthless a moment later, so never kept waiting for long
 
 /** Where the sound really begins. mp3 files start with a little silence, and that would add to the delay. */
@@ -38,7 +39,10 @@ export class Player {
     const r = await fetch(`${HOME}manifest.json`);
     if (!r.ok) throw new Error(`voice list: ${r.status}`);
     this.clips = new Map(Object.entries(((await r.json()) as { clips: Record<string, Clip[]> }).clips));
-    await Promise.all([...this.clips].filter(([line]) => !line.startsWith('talk.')).flatMap(([, list]) => list.map(c => this.fetch(c))));
+    // Wait only for what's needed first. The rest arrives while you get into position.
+    const all = [...this.clips].flatMap(([line, list]) => list.map(c => ({ line, c }))), first = all.filter(x => FIRST.test(x.line)), later = all.filter(x => !FIRST.test(x.line) && !LATE.test(x.line));
+    await Promise.all(first.map(x => this.fetch(x.c)));
+    void Promise.all(Array.from({ length: 6 }, async () => { for (let x; (x = later.shift()); ) await this.fetch(x.c); }));
   }
   /** Null when a clip won't load. Its words still show on screen. */
   private fetch(c: Clip) {
