@@ -2,83 +2,676 @@
   "voice": "af_heart",
   "speed": 1.05,
   "lines": {
-    "intro.squat": ["Let's start with your squats. Step back until I can see your feet.", "Alright, squats. Step back until I can see your feet."],
-    "intro.press": ["Time for shoulder press. Weights up at your shoulders, and stand so I can see both arms.", "Shoulder press. Get the weights to your shoulders and face me."],
-    "intro.curl": ["Let's do curls. Arms long, elbows by your sides.", "Curls next. Stand tall and let your arms hang."],
-    "frame.feet": ["I can't see your feet yet. Take a step back.", "A little further back, so I can see your feet."],
-    "frame.arms": ["I've lost your arms. Step back a little.", "Move back a bit. I need to see your hands."],
-    "frame.nobody": ["I can't see you. Step into the picture.", "Where did you go? Step in front of the camera."],
-    "ready": ["Good. Whenever you're ready.", "I've got you. Start when you like.", "That's it. Go when you're ready."],
-    "cue.shallow": ["A little deeper.", "Sit down into it.", "Too high. Go lower."],
-    "cue.knees": ["Knees out.", "Push your knees out.", "Spread the floor."],
-    "cue.lean": ["Chest up.", "Stay tall.", "Proud chest."],
-    "cue.dive": ["Slow it down.", "Control the way down.", "Easy on the way down."],
-    "cue.lockout": ["All the way up.", "Straighten your arms.", "Lock it out."],
-    "cue.arch": ["Stand tall. Squeeze your glutes.", "Ribs down.", "Don't lean. Stand tall."],
-    "cue.short": ["All the way up.", "Squeeze higher.", "Finish the curl."],
-    "cue.swing": ["No swinging.", "Keep your body still.", "Just the arms."],
-    "cue.elbows": ["Elbows back.", "Pin your elbows.", "Elbows by your sides."],
-    "praise.fixed": ["There it is.", "Yes! Like that.", "Much better.", "That's the one."],
-    "last": ["Last one. Drive!", "One more. Make it good.", "Last one, come on!"],
-    "grind": ["Keep pushing!", "Come on, up!", "Stay with it!", "You've got this!"],
-    "set.done": ["Nice set. Rest up.", "And done. Good work.", "That's your set. Shake it out."],
-    "set.early": ["Okay, we'll call it there. Good effort.", "That's enough for this set. Take a breather."],
-    "rest.ten": ["Ten seconds. Get set.", "Ten seconds left. Back into position."],
-    "next.set": ["Here we go again. Step in.", "Next set. Let's go."],
-    "next.last": ["Last set of these. Make it count.", "Final set. Let's go."],
-    "finish": ["And that's the workout. Nicely done.", "All done. Great work today."],
-
-    "talk.none": ["None of those reached full range."],
-    "talk.got.1": ["That's one rep."],
-    "talk.all.1": ["That's your one rep."],
-    "talk.clean": ["Nothing to fix there."],
-    "talk.again": ["Do exactly that again."],
-    "talk.mostly": ["Mostly clean. Keep it up."],
-    "talk.fewer": ["That's fewer than last set."],
-    "talk.hard": ["You were slowing down by the end, so that was a hard set."],
-
-    "talk.fixed.shallow": ["And you hit full depth every time. That's the fix."],
-    "talk.fixed.knees": ["And your knees stayed out this time. That's the fix."],
-    "talk.fixed.lean": ["And your chest stayed up this time. That's the fix."],
-    "talk.fixed.dive": ["And you controlled the way down this time. That's the fix."],
-    "talk.fixed.lockout": ["And you locked out every rep this time. That's the fix."],
-    "talk.fixed.arch": ["And you stayed tall this time. That's the fix."],
-    "talk.fixed.short": ["And you finished every curl this time. That's the fix."],
-    "talk.fixed.swing": ["And you kept your body still this time. That's the fix."],
-    "talk.fixed.elbows": ["And your elbows stayed put this time. That's the fix."],
-
-    "talk.next.shallow": ["Next set, sit down until your thighs are level."],
-    "talk.next.knees": ["Next set, push your knees out over your toes."],
-    "talk.next.lean": ["Next set, keep your chest up as you stand."],
-    "talk.next.dive": ["Next set, take a slow count of two on the way down."],
-    "talk.next.lockout": ["Next set, finish with your arms straight."],
-    "talk.next.arch": ["Next set, squeeze your glutes and stand tall."],
-    "talk.next.short": ["Next set, bring your hands right up to your shoulders."],
-    "talk.next.swing": ["Next set, keep your body still, and go lighter if you need to."],
-    "talk.next.elbows": ["Next set, keep your elbows by your sides."],
-
-    "talk.later.shallow": ["Next time, sit down until your thighs are level."],
-    "talk.later.knees": ["Next time, push your knees out over your toes."],
-    "talk.later.lean": ["Next time, keep your chest up as you stand."],
-    "talk.later.dive": ["Next time, take a slow count of two on the way down."],
-    "talk.later.lockout": ["Next time, finish with your arms straight."],
-    "talk.later.arch": ["Next time, squeeze your glutes and stand tall."],
-    "talk.later.short": ["Next time, bring your hands right up to your shoulders."],
-    "talk.later.swing": ["Next time, keep your body still, and go lighter if you need to."],
-    "talk.later.elbows": ["Next time, keep your elbows by your sides."]
+    "intro.squat": [
+      "Let's start with your squats. Step back until I can see your feet.",
+      "Alright, squats. Step back until I can see your feet."
+    ],
+    "intro.press": [
+      "Time for shoulder press. Weights up at your shoulders, and stand so I can see both arms.",
+      "Shoulder press. Get the weights to your shoulders and face me."
+    ],
+    "intro.curl": [
+      "Let's do curls. Arms long, elbows by your sides.",
+      "Curls next. Stand tall and let your arms hang."
+    ],
+    "frame.feet": [
+      "I can't see your feet yet. Take a step back.",
+      "A little further back, so I can see your feet."
+    ],
+    "frame.arms": [
+      "I've lost your arms. Step back a little.",
+      "Move back a bit. I need to see your hands."
+    ],
+    "frame.nobody": [
+      "I can't see you. Step into the picture.",
+      "Where did you go? Step in front of the camera."
+    ],
+    "ready": [
+      "Good. Whenever you're ready.",
+      "I've got you. Start when you like.",
+      "That's it. Go when you're ready."
+    ],
+    "cue.shallow": [
+      "A little deeper.",
+      "Sit down into it.",
+      "Too high. Go lower."
+    ],
+    "cue.knees": [
+      "Knees out.",
+      "Push your knees out.",
+      "Spread the floor."
+    ],
+    "cue.lean": [
+      "Chest up.",
+      "Stay tall.",
+      "Proud chest."
+    ],
+    "cue.dive": [
+      "Slow it down.",
+      "Control the way down.",
+      "Easy on the way down."
+    ],
+    "cue.lockout": [
+      "All the way up.",
+      "Straighten your arms.",
+      "Lock it out."
+    ],
+    "cue.arch": [
+      "Stand tall. Squeeze your glutes.",
+      "Ribs down.",
+      "Don't lean. Stand tall."
+    ],
+    "cue.short": [
+      "All the way up.",
+      "Squeeze higher.",
+      "Finish the curl."
+    ],
+    "cue.swing": [
+      "No swinging.",
+      "Keep your body still.",
+      "Just the arms."
+    ],
+    "cue.elbows": [
+      "Elbows back.",
+      "Pin your elbows.",
+      "Elbows by your sides."
+    ],
+    "praise.fixed": [
+      "There it is.",
+      "Yes! Like that.",
+      "Much better.",
+      "That's the one."
+    ],
+    "last": [
+      "Last one. Drive!",
+      "One more. Make it good.",
+      "Last one, come on!"
+    ],
+    "grind": [
+      "Keep pushing!",
+      "Come on, up!",
+      "Stay with it!",
+      "You've got this!"
+    ],
+    "set.done": [
+      "Nice set. Rest up.",
+      "And done. Good work.",
+      "That's your set. Shake it out."
+    ],
+    "set.early": [
+      "Okay, we'll call it there. Good effort.",
+      "That's enough for this set. Take a breather."
+    ],
+    "rest.ten": [
+      "Ten seconds. Get set.",
+      "Ten seconds left. Back into position."
+    ],
+    "next.set": [
+      "Here we go again. Step in.",
+      "Next set. Let's go."
+    ],
+    "next.last": [
+      "Last set of these. Make it count.",
+      "Final set. Let's go."
+    ],
+    "finish": [
+      "And that's the workout. Nicely done.",
+      "All done. Great work today."
+    ],
+    "talk.none": [
+      "None of those reached full range."
+    ],
+    "talk.got.1": [
+      "That's one rep."
+    ],
+    "talk.all.1": [
+      "That's your one rep."
+    ],
+    "talk.clean": [
+      "Nothing to fix there."
+    ],
+    "talk.again": [
+      "Do exactly that again."
+    ],
+    "talk.mostly": [
+      "Mostly clean. Keep it up."
+    ],
+    "talk.fewer": [
+      "That's fewer than last set."
+    ],
+    "talk.hard": [
+      "You were slowing down by the end, so that was a hard set."
+    ],
+    "talk.fixed.shallow": [
+      "And you hit full depth every time. That's the fix."
+    ],
+    "talk.fixed.knees": [
+      "And your knees stayed out this time. That's the fix."
+    ],
+    "talk.fixed.lean": [
+      "And your chest stayed up this time. That's the fix."
+    ],
+    "talk.fixed.dive": [
+      "And you controlled the way down this time. That's the fix."
+    ],
+    "talk.fixed.lockout": [
+      "And you locked out every rep this time. That's the fix."
+    ],
+    "talk.fixed.arch": [
+      "And you stayed tall this time. That's the fix."
+    ],
+    "talk.fixed.short": [
+      "And you finished every curl this time. That's the fix."
+    ],
+    "talk.fixed.swing": [
+      "And you kept your body still this time. That's the fix."
+    ],
+    "talk.fixed.elbows": [
+      "And your elbows stayed put this time. That's the fix."
+    ],
+    "talk.next.shallow": [
+      "Next set, sit down until your thighs are level."
+    ],
+    "talk.next.knees": [
+      "Next set, push your knees out over your toes."
+    ],
+    "talk.next.lean": [
+      "Next set, keep your chest up as you stand."
+    ],
+    "talk.next.dive": [
+      "Next set, take a slow count of two on the way down."
+    ],
+    "talk.next.lockout": [
+      "Next set, finish with your arms straight."
+    ],
+    "talk.next.arch": [
+      "Next set, squeeze your glutes and stand tall."
+    ],
+    "talk.next.short": [
+      "Next set, bring your hands right up to your shoulders."
+    ],
+    "talk.next.swing": [
+      "Next set, keep your body still, and go lighter if you need to."
+    ],
+    "talk.next.elbows": [
+      "Next set, keep your elbows by your sides."
+    ],
+    "talk.later.shallow": [
+      "Next time, sit down until your thighs are level."
+    ],
+    "talk.later.knees": [
+      "Next time, push your knees out over your toes."
+    ],
+    "talk.later.lean": [
+      "Next time, keep your chest up as you stand."
+    ],
+    "talk.later.dive": [
+      "Next time, take a slow count of two on the way down."
+    ],
+    "talk.later.lockout": [
+      "Next time, finish with your arms straight."
+    ],
+    "talk.later.arch": [
+      "Next time, squeeze your glutes and stand tall."
+    ],
+    "talk.later.short": [
+      "Next time, bring your hands right up to your shoulders."
+    ],
+    "talk.later.swing": [
+      "Next time, keep your body still, and go lighter if you need to."
+    ],
+    "talk.later.elbows": [
+      "Next time, keep your elbows by your sides."
+    ],
+    "intro.deadlift": [
+      "Deadlifts. Turn side-on, and stand tall with the bar in your hands.",
+      "Time to deadlift. Turn side-on to me and stand tall with the bar."
+    ],
+    "intro.row": [
+      "Bent-over rows. Turn side-on, hinge forward, and let your arms hang.",
+      "Rows next. Turn side-on and hinge forward at the hips."
+    ],
+    "intro.lunge": [
+      "Lunges. Turn side-on, and step back until I can see your feet.",
+      "Lunges next. Side-on to me, with room to step."
+    ],
+    "intro.raise": [
+      "Lateral raises. Face me, with your arms by your sides.",
+      "Raises next. Face me and let your arms hang."
+    ],
+    "intro.pushup": [
+      "Push-ups. Get down side-on to me, with your arms straight.",
+      "Push-ups next. Side-on to me, arms straight, body in a line."
+    ],
+    "intro.jack": [
+      "Jumping jacks. Face me, and step back until I can see your hands and feet.",
+      "Jumping jacks next. Face me, with room above your head."
+    ],
+    "intro.situp": [
+      "Sit-ups. Lie down side-on to me, with your knees bent.",
+      "Sit-ups next. On your back, side-on to me, knees bent."
+    ],
+    "intro.bridge": [
+      "Glute bridges. Lie on your back, side-on to me, with your feet flat.",
+      "Bridges next. On your back, side-on to me, feet flat on the floor."
+    ],
+    "intro.plank": [
+      "Plank. Get down side-on to me, and hold a straight line.",
+      "Plank next. Side-on to me, on your forearms, body straight."
+    ],
+    "frame.body": [
+      "I can't see all of you yet. Move back a little.",
+      "Move back a bit, so I can see your whole body."
+    ],
+    "cue.hinge": [
+      "Push your hips back further.",
+      "Hips back. Reach lower.",
+      "A little lower each time."
+    ],
+    "cue.stand": [
+      "Stand all the way up.",
+      "Finish tall.",
+      "Push your hips through."
+    ],
+    "cue.away": [
+      "Keep the bar close.",
+      "Drag it up your legs.",
+      "Bring the bar closer."
+    ],
+    "cue.pull": [
+      "Pull higher.",
+      "Elbows up higher.",
+      "Pull it to your stomach."
+    ],
+    "cue.rise": [
+      "Stay bent over.",
+      "Keep your chest down.",
+      "Hold your back still."
+    ],
+    "cue.raise": [
+      "Up to shoulder height.",
+      "A little higher.",
+      "Raise them higher."
+    ],
+    "cue.chest": [
+      "Chest closer to the floor.",
+      "Go lower.",
+      "Get your chest down."
+    ],
+    "cue.sag": [
+      "Lift your hips.",
+      "Hips up. Straight line.",
+      "Tighten your stomach."
+    ],
+    "cue.pike": [
+      "Bring your hips down.",
+      "Hips lower. Straight line.",
+      "Flatten your back."
+    ],
+    "cue.reach": [
+      "Hands all the way up.",
+      "Reach higher.",
+      "Arms right overhead."
+    ],
+    "cue.wide": [
+      "Feet wider.",
+      "Jump your feet wider.",
+      "Wider with your feet."
+    ],
+    "cue.sit": [
+      "Come all the way up.",
+      "Sit up higher.",
+      "Chest to your knees."
+    ],
+    "cue.drive": [
+      "Hips higher.",
+      "Push your hips up.",
+      "Squeeze your glutes at the top."
+    ],
+    "hold.half": [
+      "You're halfway there.",
+      "That's half of it. Stay strong."
+    ],
+    "hold.ten": [
+      "Ten more seconds.",
+      "Just ten seconds left."
+    ],
+    "hold.lost": [
+      "The clock's paused. Get back into position.",
+      "I've paused the clock. Back into your plank."
+    ],
+    "talk.held": [
+      "You held it the whole way."
+    ],
+    "talk.broke": [
+      "You came out of it early this time."
+    ],
+    "talk.hold.sag": [
+      "Your hips sagged for part of that."
+    ],
+    "talk.hold.pike": [
+      "Your hips were too high for part of that."
+    ],
+    "replay": [
+      "Here's the one to fix. The blue one is the right way.",
+      "Watch this rep. The blue body shows the right way."
+    ],
+    "free.intro": [
+      "Free mode. Do any exercise you like. I'll learn it from your first two reps, then count out loud.",
+      "Pick any exercise and start moving. Give me two reps to learn it."
+    ],
+    "free.got.2": [
+      "Got it. That's two."
+    ],
+    "free.got.3": [
+      "Got it. That's three."
+    ],
+    "free.got.4": [
+      "Got it. That's four."
+    ],
+    "free.name.squat": [
+      "Those are squats."
+    ],
+    "free.name.deadlift": [
+      "Those are deadlifts."
+    ],
+    "free.name.press": [
+      "Those are shoulder presses."
+    ],
+    "free.name.curl": [
+      "Those are curls."
+    ],
+    "free.name.row": [
+      "Those are rows."
+    ],
+    "free.name.lunge": [
+      "Those are lunges."
+    ],
+    "free.name.raise": [
+      "Those are lateral raises."
+    ],
+    "free.name.pushup": [
+      "Those are push-ups."
+    ],
+    "free.name.jack": [
+      "Those are jumping jacks."
+    ],
+    "free.name.situp": [
+      "Those are sit-ups."
+    ],
+    "free.name.bridge": [
+      "Those are glute bridges."
+    ],
+    "free.new": [
+      "That's a new movement. I'll start a fresh count."
+    ],
+    "free.short": [
+      "That one was shorter than your best.",
+      "Go as far as your best rep."
+    ],
+    "free.left": [
+      "Your left side is doing less.",
+      "Bring your left side up to match."
+    ],
+    "free.right": [
+      "Your right side is doing less.",
+      "Bring your right side up to match."
+    ],
+    "free.even": [
+      "Both sides stayed even."
+    ],
+    "free.faded": [
+      "Your reps got shorter by the end."
+    ],
+    "free.steady": [
+      "Every rep went about as far as your best one."
+    ],
+    "free.none": [
+      "I didn't see any movement repeat, so there's nothing to count."
+    ],
+    "talk.fixed.hinge": [
+      "And you hinged low enough every time. That's the fix."
+    ],
+    "talk.next.hinge": [
+      "Next set, push your hips back until the weight passes your knees."
+    ],
+    "talk.later.hinge": [
+      "Next time, push your hips back until the weight passes your knees."
+    ],
+    "talk.fixed.stand": [
+      "And you stood all the way up this time. That's the fix."
+    ],
+    "talk.next.stand": [
+      "Next set, finish each rep standing tall."
+    ],
+    "talk.later.stand": [
+      "Next time, finish each rep standing tall."
+    ],
+    "talk.fixed.away": [
+      "And the bar stayed close this time. That's the fix."
+    ],
+    "talk.next.away": [
+      "Next set, keep the bar against your legs the whole way."
+    ],
+    "talk.later.away": [
+      "Next time, keep the bar against your legs the whole way."
+    ],
+    "talk.fixed.pull": [
+      "And you pulled high enough every time. That's the fix."
+    ],
+    "talk.next.pull": [
+      "Next set, pull until your elbows pass your back."
+    ],
+    "talk.later.pull": [
+      "Next time, pull until your elbows pass your back."
+    ],
+    "talk.fixed.rise": [
+      "And your back stayed still this time. That's the fix."
+    ],
+    "talk.next.rise": [
+      "Next set, keep your chest down while you pull."
+    ],
+    "talk.later.rise": [
+      "Next time, keep your chest down while you pull."
+    ],
+    "talk.fixed.raise": [
+      "And you reached shoulder height every time. That's the fix."
+    ],
+    "talk.next.raise": [
+      "Next set, lift until your hands are level with your shoulders."
+    ],
+    "talk.later.raise": [
+      "Next time, lift until your hands are level with your shoulders."
+    ],
+    "talk.fixed.chest": [
+      "And your chest went low enough every time. That's the fix."
+    ],
+    "talk.next.chest": [
+      "Next set, bring your chest closer to the floor."
+    ],
+    "talk.later.chest": [
+      "Next time, bring your chest closer to the floor."
+    ],
+    "talk.fixed.sag": [
+      "And your hips stayed up this time. That's the fix."
+    ],
+    "talk.next.sag": [
+      "Next set, tighten your stomach and keep your hips up."
+    ],
+    "talk.later.sag": [
+      "Next time, tighten your stomach and keep your hips up."
+    ],
+    "talk.fixed.pike": [
+      "And your hips stayed in line this time. That's the fix."
+    ],
+    "talk.next.pike": [
+      "Next set, lower your hips into a straight line."
+    ],
+    "talk.later.pike": [
+      "Next time, lower your hips into a straight line."
+    ],
+    "talk.fixed.reach": [
+      "And your hands went all the way up this time. That's the fix."
+    ],
+    "talk.next.reach": [
+      "Next set, bring your hands all the way overhead."
+    ],
+    "talk.later.reach": [
+      "Next time, bring your hands all the way overhead."
+    ],
+    "talk.fixed.wide": [
+      "And your feet went wide enough this time. That's the fix."
+    ],
+    "talk.next.wide": [
+      "Next set, jump your feet wider than your shoulders."
+    ],
+    "talk.later.wide": [
+      "Next time, jump your feet wider than your shoulders."
+    ],
+    "talk.fixed.sit": [
+      "And you sat all the way up every time. That's the fix."
+    ],
+    "talk.next.sit": [
+      "Next set, come all the way up to your knees."
+    ],
+    "talk.later.sit": [
+      "Next time, come all the way up to your knees."
+    ],
+    "talk.fixed.drive": [
+      "And your hips went high enough every time. That's the fix."
+    ],
+    "talk.next.drive": [
+      "Next set, push your hips up until your body makes a straight line."
+    ],
+    "talk.later.drive": [
+      "Next time, push your hips up until your body makes a straight line."
+    ]
   },
   "numbers": {
-    "count.{n}": { "from": 1, "to": 20, "text": "{n}." },
-    "talk.all.{n}": { "from": 2, "to": 20, "text": "That's all {n} reps." },
-    "talk.got.{n}": { "from": 2, "to": 20, "text": "That's {n} reps." },
-    "talk.saw.shallow.{n}": { "from": 2, "to": 20, "text": "{n} more didn't count, because you stopped above full depth." },
-    "talk.saw.lockout.{n}": { "from": 2, "to": 20, "text": "{n} more didn't count, because your arms weren't straight at the top." },
-    "talk.saw.short.{n}": { "from": 2, "to": 20, "text": "{n} more didn't count, because you stopped before the top." },
-    "talk.saw.knees.{n}": { "from": 2, "to": 20, "text": "Your knees drifted in on {n} reps." },
-    "talk.saw.lean.{n}": { "from": 2, "to": 20, "text": "You tipped forward on {n} reps." },
-    "talk.saw.dive.{n}": { "from": 2, "to": 20, "text": "You went down too fast on {n} reps." },
-    "talk.saw.arch.{n}": { "from": 2, "to": 20, "text": "You weren't standing tall on {n} reps." },
-    "talk.saw.swing.{n}": { "from": 2, "to": 20, "text": "You swung the weight on {n} reps." },
-    "talk.saw.elbows.{n}": { "from": 2, "to": 20, "text": "Your elbows drifted forward on {n} reps." }
+    "count.{n}": {
+      "from": 1,
+      "to": 50,
+      "text": "{n}."
+    },
+    "talk.all.{n}": {
+      "from": 2,
+      "to": 50,
+      "text": "That's all {n} reps."
+    },
+    "talk.got.{n}": {
+      "from": 2,
+      "to": 50,
+      "text": "That's {n} reps."
+    },
+    "talk.saw.shallow.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "{n} more didn't count, because you stopped above full depth."
+    },
+    "talk.saw.lockout.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "{n} more didn't count, because your arms weren't straight at the top."
+    },
+    "talk.saw.short.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "{n} more didn't count, because you stopped before the top."
+    },
+    "talk.saw.knees.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "Your knees drifted in on {n} reps."
+    },
+    "talk.saw.lean.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "You tipped forward on {n} reps."
+    },
+    "talk.saw.dive.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "You went down too fast on {n} reps."
+    },
+    "talk.saw.arch.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "You weren't standing tall on {n} reps."
+    },
+    "talk.saw.swing.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "You swung the weight on {n} reps."
+    },
+    "talk.saw.elbows.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "Your elbows drifted forward on {n} reps."
+    },
+    "talk.saw.hinge.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "{n} more didn't count, because you didn't hinge low enough."
+    },
+    "talk.saw.stand.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "You didn't stand all the way up on {n} reps."
+    },
+    "talk.saw.away.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "The bar drifted away from you on {n} reps."
+    },
+    "talk.saw.pull.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "{n} more didn't count, because you didn't pull high enough."
+    },
+    "talk.saw.rise.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "Your chest came up on {n} reps."
+    },
+    "talk.saw.raise.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "{n} more didn't count, because you stopped below shoulder height."
+    },
+    "talk.saw.chest.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "{n} more didn't count, because your chest stayed too high."
+    },
+    "talk.saw.sag.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "Your hips sagged on {n} reps."
+    },
+    "talk.saw.pike.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "Your hips were too high on {n} reps."
+    },
+    "talk.saw.reach.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "{n} more didn't count, because your hands stopped too low."
+    },
+    "talk.saw.wide.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "Your feet stayed too close together on {n} reps."
+    },
+    "talk.saw.sit.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "{n} more didn't count, because you stopped partway up."
+    },
+    "talk.saw.drive.{n}": {
+      "from": 2,
+      "to": 20,
+      "text": "{n} more didn't count, because your hips stayed too low."
+    }
   }
 }

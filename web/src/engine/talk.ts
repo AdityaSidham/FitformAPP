@@ -3,12 +3,16 @@ import type { FaultId } from './exercises';
 import type { SetSummary } from './session';
 
 /** Faults that also stop a rep from counting. */
-const RANGE: FaultId[] = ['shallow', 'lockout', 'short'];
-const MOST = 20; // the highest number there's a recording for
+export const RANGE: FaultId[] = ['shallow', 'lockout', 'short', 'hinge', 'pull', 'raise', 'chest', 'reach', 'sit', 'drive'];
+const MOST = 20, MOST_REPS = 50; // the highest numbers there are recordings for
 
 export function talk(s: SetSummary, previous?: SetSummary): string[] {
   const n = (count: number) => Math.min(count, MOST), again = s.set < s.sets;
-  const lines = [s.reps === 0 ? 'talk.none' : s.reps >= s.target ? `talk.all.${n(s.reps)}` : `talk.got.${n(s.reps)}`];
+  if (s.timed) {
+    const bad = (['sag', 'pike'] as const).find(f => s.faults[f]);
+    return [s.reps >= s.target ? 'talk.held' : 'talk.broke', ...(bad ? [`talk.hold.${bad}`, `talk.${again ? 'next' : 'later'}.${bad}`] : [])];
+  }
+  const lines = [s.reps === 0 ? 'talk.none' : s.reps >= s.target ? `talk.all.${Math.min(s.reps, MOST_REPS)}` : `talk.got.${Math.min(s.reps, MOST_REPS)}`];
   const before = previous?.mainFault, main = s.mainFault;
   if (before && !s.faults[before] && s.reps > 0) lines.push(`talk.fixed.${before}`);
   if (main) {
