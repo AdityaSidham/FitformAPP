@@ -666,7 +666,7 @@
     "talk.saw.sit.{n}": {
       "from": 2,
       "to": 20,
-      "text": "{n} more didn't count, because you stopped partway up."
+      "text": "{n} more didn't count, because you stopped halfway up."
     },
     "talk.saw.drive.{n}": {
       "from": 2,

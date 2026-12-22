@@ -525,6 +525,740 @@
     "text": "Next time, keep your elbows by your sides."
    }
   ],
+  "intro.deadlift": [
+   {
+    "file": "intro.deadlift-2a67e3da.mp3",
+    "text": "Deadlifts. Turn side-on, and stand tall with the bar in your hands."
+   },
+   {
+    "file": "intro.deadlift-a0b91d6f.mp3",
+    "text": "Time to deadlift. Turn side-on to me and stand tall with the bar."
+   }
+  ],
+  "intro.row": [
+   {
+    "file": "intro.row-29aa478f.mp3",
+    "text": "Bent-over rows. Turn side-on, hinge forward, and let your arms hang."
+   },
+   {
+    "file": "intro.row-35636be2.mp3",
+    "text": "Rows next. Turn side-on and hinge forward at the hips."
+   }
+  ],
+  "intro.lunge": [
+   {
+    "file": "intro.lunge-f319dd59.mp3",
+    "text": "Lunges. Turn side-on, and step back until I can see your feet."
+   },
+   {
+    "file": "intro.lunge-7a83d02f.mp3",
+    "text": "Lunges next. Side-on to me, with room to step."
+   }
+  ],
+  "intro.raise": [
+   {
+    "file": "intro.raise-48605b8c.mp3",
+    "text": "Lateral raises. Face me, with your arms by your sides."
+   },
+   {
+    "file": "intro.raise-daa8de98.mp3",
+    "text": "Raises next. Face me and let your arms hang."
+   }
+  ],
+  "intro.pushup": [
+   {
+    "file": "intro.pushup-a47d9ab5.mp3",
+    "text": "Push-ups. Get down side-on to me, with your arms straight."
+   },
+   {
+    "file": "intro.pushup-bda70f3b.mp3",
+    "text": "Push-ups next. Side-on to me, arms straight, body in a line."
+   }
+  ],
+  "intro.jack": [
+   {
+    "file": "intro.jack-0568261a.mp3",
+    "text": "Jumping jacks. Face me, and step back until I can see your hands and feet."
+   },
+   {
+    "file": "intro.jack-a30dabf8.mp3",
+    "text": "Jumping jacks next. Face me, with room above your head."
+   }
+  ],
+  "intro.situp": [
+   {
+    "file": "intro.situp-ff0477ec.mp3",
+    "text": "Sit-ups. Lie down side-on to me, with your knees bent."
+   },
+   {
+    "file": "intro.situp-2482e3cc.mp3",
+    "text": "Sit-ups next. On your back, side-on to me, knees bent."
+   }
+  ],
+  "intro.bridge": [
+   {
+    "file": "intro.bridge-c6e5a38c.mp3",
+    "text": "Glute bridges. Lie on your back, side-on to me, with your feet flat."
+   },
+   {
+    "file": "intro.bridge-1696fa80.mp3",
+    "text": "Bridges next. On your back, side-on to me, feet flat on the floor."
+   }
+  ],
+  "intro.plank": [
+   {
+    "file": "intro.plank-545d9121.mp3",
+    "text": "Plank. Get down side-on to me, and hold a straight line."
+   },
+   {
+    "file": "intro.plank-2b142495.mp3",
+    "text": "Plank next. Side-on to me, on your forearms, body straight."
+   }
+  ],
+  "frame.body": [
+   {
+    "file": "frame.body-7027d7a7.mp3",
+    "text": "I can't see all of you yet. Move back a little."
+   },
+   {
+    "file": "frame.body-e8e81d7d.mp3",
+    "text": "Move back a bit, so I can see your whole body."
+   }
+  ],
+  "cue.hinge": [
+   {
+    "file": "cue.hinge-345b52ca.mp3",
+    "text": "Push your hips back further."
+   },
+   {
+    "file": "cue.hinge-4d3299f4.mp3",
+    "text": "Hips back. Reach lower."
+   },
+   {
+    "file": "cue.hinge-2d8ff611.mp3",
+    "text": "A little lower each time."
+   }
+  ],
+  "cue.stand": [
+   {
+    "file": "cue.stand-fd640c54.mp3",
+    "text": "Stand all the way up."
+   },
+   {
+    "file": "cue.stand-9ff5662d.mp3",
+    "text": "Finish tall."
+   },
+   {
+    "file": "cue.stand-ceb9e7d1.mp3",
+    "text": "Push your hips through."
+   }
+  ],
+  "cue.away": [
+   {
+    "file": "cue.away-89f454dd.mp3",
+    "text": "Keep the bar close."
+   },
+   {
+    "file": "cue.away-526c7d4a.mp3",
+    "text": "Drag it up your legs."
+   },
+   {
+    "file": "cue.away-3444b4a6.mp3",
+    "text": "Bring the bar closer."
+   }
+  ],
+  "cue.pull": [
+   {
+    "file": "cue.pull-607645ab.mp3",
+    "text": "Pull higher."
+   },
+   {
+    "file": "cue.pull-7bcd8198.mp3",
+    "text": "Elbows up higher."
+   },
+   {
+    "file": "cue.pull-007309a4.mp3",
+    "text": "Pull it to your stomach."
+   }
+  ],
+  "cue.rise": [
+   {
+    "file": "cue.rise-47582087.mp3",
+    "text": "Stay bent over."
+   },
+   {
+    "file": "cue.rise-e5f732ea.mp3",
+    "text": "Keep your chest down."
+   },
+   {
+    "file": "cue.rise-74bf340b.mp3",
+    "text": "Hold your back still."
+   }
+  ],
+  "cue.raise": [
+   {
+    "file": "cue.raise-d56938a1.mp3",
+    "text": "Up to shoulder height."
+   },
+   {
+    "file": "cue.raise-e42eabb6.mp3",
+    "text": "A little higher."
+   },
+   {
+    "file": "cue.raise-3bb5c82b.mp3",
+    "text": "Raise them higher."
+   }
+  ],
+  "cue.chest": [
+   {
+    "file": "cue.chest-e6afa44e.mp3",
+    "text": "Chest closer to the floor."
+   },
+   {
+    "file": "cue.chest-dd0eab2f.mp3",
+    "text": "Go lower."
+   },
+   {
+    "file": "cue.chest-eac3a9f7.mp3",
+    "text": "Get your chest down."
+   }
+  ],
+  "cue.sag": [
+   {
+    "file": "cue.sag-ffc91cfd.mp3",
+    "text": "Lift your hips."
+   },
+   {
+    "file": "cue.sag-bbed1f6b.mp3",
+    "text": "Hips up. Straight line."
+   },
+   {
+    "file": "cue.sag-ebdb2f72.mp3",
+    "text": "Tighten your stomach."
+   }
+  ],
+  "cue.pike": [
+   {
+    "file": "cue.pike-41568596.mp3",
+    "text": "Bring your hips down."
+   },
+   {
+    "file": "cue.pike-e59335d1.mp3",
+    "text": "Hips lower. Straight line."
+   },
+   {
+    "file": "cue.pike-9edec8d9.mp3",
+    "text": "Flatten your back."
+   }
+  ],
+  "cue.reach": [
+   {
+    "file": "cue.reach-bb0c79ee.mp3",
+    "text": "Hands all the way up."
+   },
+   {
+    "file": "cue.reach-380dfd67.mp3",
+    "text": "Reach higher."
+   },
+   {
+    "file": "cue.reach-b5a9df9f.mp3",
+    "text": "Arms right overhead."
+   }
+  ],
+  "cue.wide": [
+   {
+    "file": "cue.wide-1d5cb91b.mp3",
+    "text": "Feet wider."
+   },
+   {
+    "file": "cue.wide-3e9f9e0b.mp3",
+    "text": "Jump your feet wider."
+   },
+   {
+    "file": "cue.wide-64e453e7.mp3",
+    "text": "Wider with your feet."
+   }
+  ],
+  "cue.sit": [
+   {
+    "file": "cue.sit-95fc6ceb.mp3",
+    "text": "Come all the way up."
+   },
+   {
+    "file": "cue.sit-bbd73ea6.mp3",
+    "text": "Sit up higher."
+   },
+   {
+    "file": "cue.sit-03c36c4f.mp3",
+    "text": "Chest to your knees."
+   }
+  ],
+  "cue.drive": [
+   {
+    "file": "cue.drive-5461669c.mp3",
+    "text": "Hips higher."
+   },
+   {
+    "file": "cue.drive-1b9e2b9d.mp3",
+    "text": "Push your hips up."
+   },
+   {
+    "file": "cue.drive-b43237e8.mp3",
+    "text": "Squeeze your glutes at the top."
+   }
+  ],
+  "hold.half": [
+   {
+    "file": "hold.half-ed4fe120.mp3",
+    "text": "You're halfway there."
+   },
+   {
+    "file": "hold.half-4e693c46.mp3",
+    "text": "That's half of it. Stay strong."
+   }
+  ],
+  "hold.ten": [
+   {
+    "file": "hold.ten-f8a0e533.mp3",
+    "text": "Ten more seconds."
+   },
+   {
+    "file": "hold.ten-0b78bbb3.mp3",
+    "text": "Just ten seconds left."
+   }
+  ],
+  "hold.lost": [
+   {
+    "file": "hold.lost-66f56a1f.mp3",
+    "text": "The clock's paused. Get back into position."
+   },
+   {
+    "file": "hold.lost-21463787.mp3",
+    "text": "I've paused the clock. Back into your plank."
+   }
+  ],
+  "talk.held": [
+   {
+    "file": "talk.held-292d7361.mp3",
+    "text": "You held it the whole way."
+   }
+  ],
+  "talk.broke": [
+   {
+    "file": "talk.broke-1724b0b8.mp3",
+    "text": "You came out of it early this time."
+   }
+  ],
+  "talk.hold.sag": [
+   {
+    "file": "talk.hold.sag-01806f84.mp3",
+    "text": "Your hips sagged for part of that."
+   }
+  ],
+  "talk.hold.pike": [
+   {
+    "file": "talk.hold.pike-f14584f9.mp3",
+    "text": "Your hips were too high for part of that."
+   }
+  ],
+  "replay": [
+   {
+    "file": "replay-24e12e57.mp3",
+    "text": "Here's the one to fix. The blue one is the right way."
+   },
+   {
+    "file": "replay-0b5991d1.mp3",
+    "text": "Watch this rep. The blue body shows the right way."
+   }
+  ],
+  "free.intro": [
+   {
+    "file": "free.intro-d03d77b3.mp3",
+    "text": "Free mode. Do any exercise you like. I'll learn it from your first few reps, then count out loud."
+   },
+   {
+    "file": "free.intro-b8e8c802.mp3",
+    "text": "Pick any exercise and start moving. Give me a few reps to learn it."
+   }
+  ],
+  "free.got.2": [
+   {
+    "file": "free.got.2-e3c40cce.mp3",
+    "text": "Got it. That's two."
+   }
+  ],
+  "free.got.3": [
+   {
+    "file": "free.got.3-69131f22.mp3",
+    "text": "Got it. That's three."
+   }
+  ],
+  "free.got.4": [
+   {
+    "file": "free.got.4-752f69c5.mp3",
+    "text": "Got it. That's four."
+   }
+  ],
+  "free.name.squat": [
+   {
+    "file": "free.name.squat-c4bcf096.mp3",
+    "text": "Those are squats."
+   }
+  ],
+  "free.name.deadlift": [
+   {
+    "file": "free.name.deadlift-5a65521b.mp3",
+    "text": "Those are deadlifts."
+   }
+  ],
+  "free.name.press": [
+   {
+    "file": "free.name.press-f03f6e82.mp3",
+    "text": "Those are shoulder presses."
+   }
+  ],
+  "free.name.curl": [
+   {
+    "file": "free.name.curl-35420bdc.mp3",
+    "text": "Those are curls."
+   }
+  ],
+  "free.name.row": [
+   {
+    "file": "free.name.row-ca6846ed.mp3",
+    "text": "Those are rows."
+   }
+  ],
+  "free.name.lunge": [
+   {
+    "file": "free.name.lunge-f38ac8fc.mp3",
+    "text": "Those are lunges."
+   }
+  ],
+  "free.name.raise": [
+   {
+    "file": "free.name.raise-d1348959.mp3",
+    "text": "Those are lateral raises."
+   }
+  ],
+  "free.name.pushup": [
+   {
+    "file": "free.name.pushup-aaebb47f.mp3",
+    "text": "Those are push-ups."
+   }
+  ],
+  "free.name.jack": [
+   {
+    "file": "free.name.jack-39fb24ba.mp3",
+    "text": "Those are jumping jacks."
+   }
+  ],
+  "free.name.situp": [
+   {
+    "file": "free.name.situp-804cbd06.mp3",
+    "text": "Those are sit-ups."
+   }
+  ],
+  "free.name.bridge": [
+   {
+    "file": "free.name.bridge-f7079939.mp3",
+    "text": "Those are glute bridges."
+   }
+  ],
+  "free.new": [
+   {
+    "file": "free.new-686ab6bc.mp3",
+    "text": "That's a new movement. I'll start a fresh count."
+   }
+  ],
+  "free.short": [
+   {
+    "file": "free.short-ae3bc6be.mp3",
+    "text": "That one was shorter than your best."
+   },
+   {
+    "file": "free.short-fecefb5b.mp3",
+    "text": "Go as far as your best rep."
+   }
+  ],
+  "free.left": [
+   {
+    "file": "free.left-b21e06b5.mp3",
+    "text": "Your left side is doing less."
+   },
+   {
+    "file": "free.left-d8a77510.mp3",
+    "text": "Bring your left side up to match."
+   }
+  ],
+  "free.right": [
+   {
+    "file": "free.right-2fd50bd4.mp3",
+    "text": "Your right side is doing less."
+   },
+   {
+    "file": "free.right-0b619a52.mp3",
+    "text": "Bring your right side up to match."
+   }
+  ],
+  "free.even": [
+   {
+    "file": "free.even-2380d752.mp3",
+    "text": "Both sides stayed even."
+   }
+  ],
+  "free.faded": [
+   {
+    "file": "free.faded-5db18e18.mp3",
+    "text": "Your reps got shorter by the end."
+   }
+  ],
+  "free.steady": [
+   {
+    "file": "free.steady-b81207a4.mp3",
+    "text": "Every rep went about as far as your best one."
+   }
+  ],
+  "free.none": [
+   {
+    "file": "free.none-cb4ebd69.mp3",
+    "text": "I didn't see any movement repeat, so there's nothing to count."
+   }
+  ],
+  "talk.fixed.hinge": [
+   {
+    "file": "talk.fixed.hinge-62ac087e.mp3",
+    "text": "And you hinged low enough every time. That's the fix."
+   }
+  ],
+  "talk.next.hinge": [
+   {
+    "file": "talk.next.hinge-e0c7c333.mp3",
+    "text": "Next set, push your hips back until the weight passes your knees."
+   }
+  ],
+  "talk.later.hinge": [
+   {
+    "file": "talk.later.hinge-16a1e30d.mp3",
+    "text": "Next time, push your hips back until the weight passes your knees."
+   }
+  ],
+  "talk.fixed.stand": [
+   {
+    "file": "talk.fixed.stand-2c412d57.mp3",
+    "text": "And you stood all the way up this time. That's the fix."
+   }
+  ],
+  "talk.next.stand": [
+   {
+    "file": "talk.next.stand-31937b04.mp3",
+    "text": "Next set, finish each rep standing tall."
+   }
+  ],
+  "talk.later.stand": [
+   {
+    "file": "talk.later.stand-4f1d329b.mp3",
+    "text": "Next time, finish each rep standing tall."
+   }
+  ],
+  "talk.fixed.away": [
+   {
+    "file": "talk.fixed.away-5803cc2a.mp3",
+    "text": "And the bar stayed close this time. That's the fix."
+   }
+  ],
+  "talk.next.away": [
+   {
+    "file": "talk.next.away-532a8d96.mp3",
+    "text": "Next set, keep the bar against your legs the whole way."
+   }
+  ],
+  "talk.later.away": [
+   {
+    "file": "talk.later.away-bbdf6728.mp3",
+    "text": "Next time, keep the bar against your legs the whole way."
+   }
+  ],
+  "talk.fixed.pull": [
+   {
+    "file": "talk.fixed.pull-7ccd82f5.mp3",
+    "text": "And you pulled high enough every time. That's the fix."
+   }
+  ],
+  "talk.next.pull": [
+   {
+    "file": "talk.next.pull-744e92a7.mp3",
+    "text": "Next set, pull until your elbows pass your back."
+   }
+  ],
+  "talk.later.pull": [
+   {
+    "file": "talk.later.pull-99ba7f9b.mp3",
+    "text": "Next time, pull until your elbows pass your back."
+   }
+  ],
+  "talk.fixed.rise": [
+   {
+    "file": "talk.fixed.rise-51d323a1.mp3",
+    "text": "And your back stayed still this time. That's the fix."
+   }
+  ],
+  "talk.next.rise": [
+   {
+    "file": "talk.next.rise-c9608f63.mp3",
+    "text": "Next set, keep your chest down while you pull."
+   }
+  ],
+  "talk.later.rise": [
+   {
+    "file": "talk.later.rise-6b4dce7b.mp3",
+    "text": "Next time, keep your chest down while you pull."
+   }
+  ],
+  "talk.fixed.raise": [
+   {
+    "file": "talk.fixed.raise-6a8ddce8.mp3",
+    "text": "And you reached shoulder height every time. That's the fix."
+   }
+  ],
+  "talk.next.raise": [
+   {
+    "file": "talk.next.raise-55d43f62.mp3",
+    "text": "Next set, lift until your hands are level with your shoulders."
+   }
+  ],
+  "talk.later.raise": [
+   {
+    "file": "talk.later.raise-ae7777bb.mp3",
+    "text": "Next time, lift until your hands are level with your shoulders."
+   }
+  ],
+  "talk.fixed.chest": [
+   {
+    "file": "talk.fixed.chest-447f9cd6.mp3",
+    "text": "And your chest went low enough every time. That's the fix."
+   }
+  ],
+  "talk.next.chest": [
+   {
+    "file": "talk.next.chest-ce93dd0b.mp3",
+    "text": "Next set, bring your chest closer to the floor."
+   }
+  ],
+  "talk.later.chest": [
+   {
+    "file": "talk.later.chest-fb497b2c.mp3",
+    "text": "Next time, bring your chest closer to the floor."
+   }
+  ],
+  "talk.fixed.sag": [
+   {
+    "file": "talk.fixed.sag-e161d12e.mp3",
+    "text": "And your hips stayed up this time. That's the fix."
+   }
+  ],
+  "talk.next.sag": [
+   {
+    "file": "talk.next.sag-743f6bb5.mp3",
+    "text": "Next set, tighten your stomach and keep your hips up."
+   }
+  ],
+  "talk.later.sag": [
+   {
+    "file": "talk.later.sag-7e7ee0dc.mp3",
+    "text": "Next time, tighten your stomach and keep your hips up."
+   }
+  ],
+  "talk.fixed.pike": [
+   {
+    "file": "talk.fixed.pike-8fce1e09.mp3",
+    "text": "And your hips stayed in line this time. That's the fix."
+   }
+  ],
+  "talk.next.pike": [
+   {
+    "file": "talk.next.pike-60c1950d.mp3",
+    "text": "Next set, lower your hips into a straight line."
+   }
+  ],
+  "talk.later.pike": [
+   {
+    "file": "talk.later.pike-748c3029.mp3",
+    "text": "Next time, lower your hips into a straight line."
+   }
+  ],
+  "talk.fixed.reach": [
+   {
+    "file": "talk.fixed.reach-b50295b8.mp3",
+    "text": "And your hands went all the way up this time. That's the fix."
+   }
+  ],
+  "talk.next.reach": [
+   {
+    "file": "talk.next.reach-a4234561.mp3",
+    "text": "Next set, bring your hands all the way overhead."
+   }
+  ],
+  "talk.later.reach": [
+   {
+    "file": "talk.later.reach-fa80ce19.mp3",
+    "text": "Next time, bring your hands all the way overhead."
+   }
+  ],
+  "talk.fixed.wide": [
+   {
+    "file": "talk.fixed.wide-fc51d6f0.mp3",
+    "text": "And your feet went wide enough this time. That's the fix."
+   }
+  ],
+  "talk.next.wide": [
+   {
+    "file": "talk.next.wide-2bcd8fa0.mp3",
+    "text": "Next set, jump your feet wider than your shoulders."
+   }
+  ],
+  "talk.later.wide": [
+   {
+    "file": "talk.later.wide-c788c9c0.mp3",
+    "text": "Next time, jump your feet wider than your shoulders."
+   }
+  ],
+  "talk.fixed.sit": [
+   {
+    "file": "talk.fixed.sit-61baabfd.mp3",
+    "text": "And you sat all the way up every time. That's the fix."
+   }
+  ],
+  "talk.next.sit": [
+   {
+    "file": "talk.next.sit-b97b99ba.mp3",
+    "text": "Next set, come all the way up to your knees."
+   }
+  ],
+  "talk.later.sit": [
+   {
+    "file": "talk.later.sit-29a65374.mp3",
+    "text": "Next time, come all the way up to your knees."
+   }
+  ],
+  "talk.fixed.drive": [
+   {
+    "file": "talk.fixed.drive-eb93f4a9.mp3",
+    "text": "And your hips went high enough every time. That's the fix."
+   }
+  ],
+  "talk.next.drive": [
+   {
+    "file": "talk.next.drive-37d09c47.mp3",
+    "text": "Next set, push your hips up until your body makes a straight line."
+   }
+  ],
+  "talk.later.drive": [
+   {
+    "file": "talk.later.drive-31a41afc.mp3",
+    "text": "Next time, push your hips up until your body makes a straight line."
+   }
+  ],
   "count.1": [
    {
     "file": "count.1-f521fef8.mp3",
@@ -645,6 +1379,186 @@
     "text": "Twenty."
    }
   ],
+  "count.21": [
+   {
+    "file": "count.21-621cc966.mp3",
+    "text": "Twenty-one."
+   }
+  ],
+  "count.22": [
+   {
+    "file": "count.22-3e1c04cb.mp3",
+    "text": "Twenty-two."
+   }
+  ],
+  "count.23": [
+   {
+    "file": "count.23-cd987472.mp3",
+    "text": "Twenty-three."
+   }
+  ],
+  "count.24": [
+   {
+    "file": "count.24-be80d419.mp3",
+    "text": "Twenty-four."
+   }
+  ],
+  "count.25": [
+   {
+    "file": "count.25-b369ad7a.mp3",
+    "text": "Twenty-five."
+   }
+  ],
+  "count.26": [
+   {
+    "file": "count.26-e8d24e32.mp3",
+    "text": "Twenty-six."
+   }
+  ],
+  "count.27": [
+   {
+    "file": "count.27-10356621.mp3",
+    "text": "Twenty-seven."
+   }
+  ],
+  "count.28": [
+   {
+    "file": "count.28-dcb4a357.mp3",
+    "text": "Twenty-eight."
+   }
+  ],
+  "count.29": [
+   {
+    "file": "count.29-4f1c64a8.mp3",
+    "text": "Twenty-nine."
+   }
+  ],
+  "count.30": [
+   {
+    "file": "count.30-887f03dd.mp3",
+    "text": "Thirty."
+   }
+  ],
+  "count.31": [
+   {
+    "file": "count.31-99c1c297.mp3",
+    "text": "Thirty-one."
+   }
+  ],
+  "count.32": [
+   {
+    "file": "count.32-52df41d1.mp3",
+    "text": "Thirty-two."
+   }
+  ],
+  "count.33": [
+   {
+    "file": "count.33-ae322d38.mp3",
+    "text": "Thirty-three."
+   }
+  ],
+  "count.34": [
+   {
+    "file": "count.34-dd88253e.mp3",
+    "text": "Thirty-four."
+   }
+  ],
+  "count.35": [
+   {
+    "file": "count.35-f32fa679.mp3",
+    "text": "Thirty-five."
+   }
+  ],
+  "count.36": [
+   {
+    "file": "count.36-0baafd97.mp3",
+    "text": "Thirty-six."
+   }
+  ],
+  "count.37": [
+   {
+    "file": "count.37-800d8e47.mp3",
+    "text": "Thirty-seven."
+   }
+  ],
+  "count.38": [
+   {
+    "file": "count.38-0b965d1c.mp3",
+    "text": "Thirty-eight."
+   }
+  ],
+  "count.39": [
+   {
+    "file": "count.39-cc3da4d1.mp3",
+    "text": "Thirty-nine."
+   }
+  ],
+  "count.40": [
+   {
+    "file": "count.40-ee4f4e54.mp3",
+    "text": "Forty."
+   }
+  ],
+  "count.41": [
+   {
+    "file": "count.41-34e05e78.mp3",
+    "text": "Forty-one."
+   }
+  ],
+  "count.42": [
+   {
+    "file": "count.42-d221c5c2.mp3",
+    "text": "Forty-two."
+   }
+  ],
+  "count.43": [
+   {
+    "file": "count.43-89936d20.mp3",
+    "text": "Forty-three."
+   }
+  ],
+  "count.44": [
+   {
+    "file": "count.44-01eaf0a1.mp3",
+    "text": "Forty-four."
+   }
+  ],
+  "count.45": [
+   {
+    "file": "count.45-1b059ddd.mp3",
+    "text": "Forty-five."
+   }
+  ],
+  "count.46": [
+   {
+    "file": "count.46-643f9e59.mp3",
+    "text": "Forty-six."
+   }
+  ],
+  "count.47": [
+   {
+    "file": "count.47-b7df9ba3.mp3",
+    "text": "Forty-seven."
+   }
+  ],
+  "count.48": [
+   {
+    "file": "count.48-3210438d.mp3",
+    "text": "Forty-eight."
+   }
+  ],
+  "count.49": [
+   {
+    "file": "count.49-7710d8fe.mp3",
+    "text": "Forty-nine."
+   }
+  ],
+  "count.50": [
+   {
+    "file": "count.50-6a0ffb5c.mp3",
+    "text": "Fifty."
+   }
+  ],
   "talk.all.2": [
    {
     "file": "talk.all.2-244470a9.mp3",
@@ -759,6 +1673,186 @@
     "text": "That's all twenty reps."
    }
   ],
+  "talk.all.21": [
+   {
+    "file": "talk.all.21-79a401c5.mp3",
+    "text": "That's all twenty-one reps."
+   }
+  ],
+  "talk.all.22": [
+   {
+    "file": "talk.all.22-d3f31fa2.mp3",
+    "text": "That's all twenty-two reps."
+   }
+  ],
+  "talk.all.23": [
+   {
+    "file": "talk.all.23-1a492d38.mp3",
+    "text": "That's all twenty-three reps."
+   }
+  ],
+  "talk.all.24": [
+   {
+    "file": "talk.all.24-e2c5ae21.mp3",
+    "text": "That's all twenty-four reps."
+   }
+  ],
+  "talk.all.25": [
+   {
+    "file": "talk.all.25-e169436f.mp3",
+    "text": "That's all twenty-five reps."
+   }
+  ],
+  "talk.all.26": [
+   {
+    "file": "talk.all.26-cd769393.mp3",
+    "text": "That's all twenty-six reps."
+   }
+  ],
+  "talk.all.27": [
+   {
+    "file": "talk.all.27-c747d709.mp3",
+    "text": "That's all twenty-seven reps."
+   }
+  ],
+  "talk.all.28": [
+   {
+    "file": "talk.all.28-ec6b5508.mp3",
+    "text": "That's all twenty-eight reps."
+   }
+  ],
+  "talk.all.29": [
+   {
+    "file": "talk.all.29-cce01447.mp3",
+    "text": "That's all twenty-nine reps."
+   }
+  ],
+  "talk.all.30": [
+   {
+    "file": "talk.all.30-7c1786d5.mp3",
+    "text": "That's all thirty reps."
+   }
+  ],
+  "talk.all.31": [
+   {
+    "file": "talk.all.31-cfbc8fb2.mp3",
+    "text": "That's all thirty-one reps."
+   }
+  ],
+  "talk.all.32": [
+   {
+    "file": "talk.all.32-f3be55f6.mp3",
+    "text": "That's all thirty-two reps."
+   }
+  ],
+  "talk.all.33": [
+   {
+    "file": "talk.all.33-59fb59a2.mp3",
+    "text": "That's all thirty-three reps."
+   }
+  ],
+  "talk.all.34": [
+   {
+    "file": "talk.all.34-5827b8f4.mp3",
+    "text": "That's all thirty-four reps."
+   }
+  ],
+  "talk.all.35": [
+   {
+    "file": "talk.all.35-8fa7ac5f.mp3",
+    "text": "That's all thirty-five reps."
+   }
+  ],
+  "talk.all.36": [
+   {
+    "file": "talk.all.36-871bee71.mp3",
+    "text": "That's all thirty-six reps."
+   }
+  ],
+  "talk.all.37": [
+   {
+    "file": "talk.all.37-d47a0150.mp3",
+    "text": "That's all thirty-seven reps."
+   }
+  ],
+  "talk.all.38": [
+   {
+    "file": "talk.all.38-288ed6a6.mp3",
+    "text": "That's all thirty-eight reps."
+   }
+  ],
+  "talk.all.39": [
+   {
+    "file": "talk.all.39-d0bbf17b.mp3",
+    "text": "That's all thirty-nine reps."
+   }
+  ],
+  "talk.all.40": [
+   {
+    "file": "talk.all.40-d22d7269.mp3",
+    "text": "That's all forty reps."
+   }
+  ],
+  "talk.all.41": [
+   {
+    "file": "talk.all.41-1fe6514a.mp3",
+    "text": "That's all forty-one reps."
+   }
+  ],
+  "talk.all.42": [
+   {
+    "file": "talk.all.42-df3d73a2.mp3",
+    "text": "That's all forty-two reps."
+   }
+  ],
+  "talk.all.43": [
+   {
+    "file": "talk.all.43-8139e6a2.mp3",
+    "text": "That's all forty-three reps."
+   }
+  ],
+  "talk.all.44": [
+   {
+    "file": "talk.all.44-485ee132.mp3",
+    "text": "That's all forty-four reps."
+   }
+  ],
+  "talk.all.45": [
+   {
+    "file": "talk.all.45-e6e59f12.mp3",
+    "text": "That's all forty-five reps."
+   }
+  ],
+  "talk.all.46": [
+   {
+    "file": "talk.all.46-33a00f43.mp3",
+    "text": "That's all forty-six reps."
+   }
+  ],
+  "talk.all.47": [
+   {
+    "file": "talk.all.47-eed3c3ee.mp3",
+    "text": "That's all forty-seven reps."
+   }
+  ],
+  "talk.all.48": [
+   {
+    "file": "talk.all.48-f9217a8a.mp3",
+    "text": "That's all forty-eight reps."
+   }
+  ],
+  "talk.all.49": [
+   {
+    "file": "talk.all.49-67ff64a9.mp3",
+    "text": "That's all forty-nine reps."
+   }
+  ],
+  "talk.all.50": [
+   {
+    "file": "talk.all.50-296a7235.mp3",
+    "text": "That's all fifty reps."
+   }
+  ],
   "talk.got.2": [
    {
     "file": "talk.got.2-fe36a58a.mp3",
@@ -871,6 +1965,186 @@
    {
     "file": "talk.got.20-2aa34728.mp3",
     "text": "That's twenty reps."
+   }
+  ],
+  "talk.got.21": [
+   {
+    "file": "talk.got.21-fd2b70a3.mp3",
+    "text": "That's twenty-one reps."
+   }
+  ],
+  "talk.got.22": [
+   {
+    "file": "talk.got.22-04c4411a.mp3",
+    "text": "That's twenty-two reps."
+   }
+  ],
+  "talk.got.23": [
+   {
+    "file": "talk.got.23-9265709b.mp3",
+    "text": "That's twenty-three reps."
+   }
+  ],
+  "talk.got.24": [
+   {
+    "file": "talk.got.24-14bc0820.mp3",
+    "text": "That's twenty-four reps."
+   }
+  ],
+  "talk.got.25": [
+   {
+    "file": "talk.got.25-65a926fb.mp3",
+    "text": "That's twenty-five reps."
+   }
+  ],
+  "talk.got.26": [
+   {
+    "file": "talk.got.26-ae0c8848.mp3",
+    "text": "That's twenty-six reps."
+   }
+  ],
+  "talk.got.27": [
+   {
+    "file": "talk.got.27-f8bd3051.mp3",
+    "text": "That's twenty-seven reps."
+   }
+  ],
+  "talk.got.28": [
+   {
+    "file": "talk.got.28-4da08824.mp3",
+    "text": "That's twenty-eight reps."
+   }
+  ],
+  "talk.got.29": [
+   {
+    "file": "talk.got.29-aa13eed8.mp3",
+    "text": "That's twenty-nine reps."
+   }
+  ],
+  "talk.got.30": [
+   {
+    "file": "talk.got.30-dac9f44b.mp3",
+    "text": "That's thirty reps."
+   }
+  ],
+  "talk.got.31": [
+   {
+    "file": "talk.got.31-3a2fe855.mp3",
+    "text": "That's thirty-one reps."
+   }
+  ],
+  "talk.got.32": [
+   {
+    "file": "talk.got.32-a2fda7b7.mp3",
+    "text": "That's thirty-two reps."
+   }
+  ],
+  "talk.got.33": [
+   {
+    "file": "talk.got.33-64c04dfa.mp3",
+    "text": "That's thirty-three reps."
+   }
+  ],
+  "talk.got.34": [
+   {
+    "file": "talk.got.34-ee6cfcfe.mp3",
+    "text": "That's thirty-four reps."
+   }
+  ],
+  "talk.got.35": [
+   {
+    "file": "talk.got.35-00ee482d.mp3",
+    "text": "That's thirty-five reps."
+   }
+  ],
+  "talk.got.36": [
+   {
+    "file": "talk.got.36-cd27e77e.mp3",
+    "text": "That's thirty-six reps."
+   }
+  ],
+  "talk.got.37": [
+   {
+    "file": "talk.got.37-bacffddb.mp3",
+    "text": "That's thirty-seven reps."
+   }
+  ],
+  "talk.got.38": [
+   {
+    "file": "talk.got.38-6a60bdb8.mp3",
+    "text": "That's thirty-eight reps."
+   }
+  ],
+  "talk.got.39": [
+   {
+    "file": "talk.got.39-09593dab.mp3",
+    "text": "That's thirty-nine reps."
+   }
+  ],
+  "talk.got.40": [
+   {
+    "file": "talk.got.40-f6397feb.mp3",
+    "text": "That's forty reps."
+   }
+  ],
+  "talk.got.41": [
+   {
+    "file": "talk.got.41-d3c83804.mp3",
+    "text": "That's forty-one reps."
+   }
+  ],
+  "talk.got.42": [
+   {
+    "file": "talk.got.42-e3cb7d5c.mp3",
+    "text": "That's forty-two reps."
+   }
+  ],
+  "talk.got.43": [
+   {
+    "file": "talk.got.43-b043d724.mp3",
+    "text": "That's forty-three reps."
+   }
+  ],
+  "talk.got.44": [
+   {
+    "file": "talk.got.44-118ca84e.mp3",
+    "text": "That's forty-four reps."
+   }
+  ],
+  "talk.got.45": [
+   {
+    "file": "talk.got.45-4401354b.mp3",
+    "text": "That's forty-five reps."
+   }
+  ],
+  "talk.got.46": [
+   {
+    "file": "talk.got.46-677051e9.mp3",
+    "text": "That's forty-six reps."
+   }
+  ],
+  "talk.got.47": [
+   {
+    "file": "talk.got.47-3cf3d504.mp3",
+    "text": "That's forty-seven reps."
+   }
+  ],
+  "talk.got.48": [
+   {
+    "file": "talk.got.48-63c9537b.mp3",
+    "text": "That's forty-eight reps."
+   }
+  ],
+  "talk.got.49": [
+   {
+    "file": "talk.got.49-8ec21002.mp3",
+    "text": "That's forty-nine reps."
+   }
+  ],
+  "talk.got.50": [
+   {
+    "file": "talk.got.50-ad1606a5.mp3",
+    "text": "That's fifty reps."
    }
   ],
   "talk.saw.shallow.2": [
@@ -1897,6 +3171,1488 @@
    {
     "file": "talk.saw.elbows.20-8cc5033a.mp3",
     "text": "Your elbows drifted forward on twenty reps."
+   }
+  ],
+  "talk.saw.hinge.2": [
+   {
+    "file": "talk.saw.hinge.2-8c56f9f5.mp3",
+    "text": "Two more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.hinge.3": [
+   {
+    "file": "talk.saw.hinge.3-9fb46e96.mp3",
+    "text": "Three more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.hinge.4": [
+   {
+    "file": "talk.saw.hinge.4-c3081586.mp3",
+    "text": "Four more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.hinge.5": [
+   {
+    "file": "talk.saw.hinge.5-8c138af7.mp3",
+    "text": "Five more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.hinge.6": [
+   {
+    "file": "talk.saw.hinge.6-01806b87.mp3",
+    "text": "Six more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.hinge.7": [
+   {
+    "file": "talk.saw.hinge.7-62f05ff4.mp3",
+    "text": "Seven more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.hinge.8": [
+   {
+    "file": "talk.saw.hinge.8-513ea56e.mp3",
+    "text": "Eight more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.hinge.9": [
+   {
+    "file": "talk.saw.hinge.9-cbcc74f2.mp3",
+    "text": "Nine more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.hinge.10": [
+   {
+    "file": "talk.saw.hinge.10-bd4b2d44.mp3",
+    "text": "Ten more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.hinge.11": [
+   {
+    "file": "talk.saw.hinge.11-dfbbe7e6.mp3",
+    "text": "Eleven more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.hinge.12": [
+   {
+    "file": "talk.saw.hinge.12-df35f745.mp3",
+    "text": "Twelve more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.hinge.13": [
+   {
+    "file": "talk.saw.hinge.13-fed45f8e.mp3",
+    "text": "Thirteen more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.hinge.14": [
+   {
+    "file": "talk.saw.hinge.14-1fd00d72.mp3",
+    "text": "Fourteen more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.hinge.15": [
+   {
+    "file": "talk.saw.hinge.15-1cacd2de.mp3",
+    "text": "Fifteen more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.hinge.16": [
+   {
+    "file": "talk.saw.hinge.16-569dc6ff.mp3",
+    "text": "Sixteen more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.hinge.17": [
+   {
+    "file": "talk.saw.hinge.17-cb7aeb1c.mp3",
+    "text": "Seventeen more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.hinge.18": [
+   {
+    "file": "talk.saw.hinge.18-da61e8f0.mp3",
+    "text": "Eighteen more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.hinge.19": [
+   {
+    "file": "talk.saw.hinge.19-eab75f07.mp3",
+    "text": "Nineteen more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.hinge.20": [
+   {
+    "file": "talk.saw.hinge.20-fadf7e00.mp3",
+    "text": "Twenty more didn't count, because you didn't hinge low enough."
+   }
+  ],
+  "talk.saw.stand.2": [
+   {
+    "file": "talk.saw.stand.2-2a542a51.mp3",
+    "text": "You didn't stand all the way up on two reps."
+   }
+  ],
+  "talk.saw.stand.3": [
+   {
+    "file": "talk.saw.stand.3-b7bb1898.mp3",
+    "text": "You didn't stand all the way up on three reps."
+   }
+  ],
+  "talk.saw.stand.4": [
+   {
+    "file": "talk.saw.stand.4-cba6a265.mp3",
+    "text": "You didn't stand all the way up on four reps."
+   }
+  ],
+  "talk.saw.stand.5": [
+   {
+    "file": "talk.saw.stand.5-347ec6ec.mp3",
+    "text": "You didn't stand all the way up on five reps."
+   }
+  ],
+  "talk.saw.stand.6": [
+   {
+    "file": "talk.saw.stand.6-2985b107.mp3",
+    "text": "You didn't stand all the way up on six reps."
+   }
+  ],
+  "talk.saw.stand.7": [
+   {
+    "file": "talk.saw.stand.7-f9791b66.mp3",
+    "text": "You didn't stand all the way up on seven reps."
+   }
+  ],
+  "talk.saw.stand.8": [
+   {
+    "file": "talk.saw.stand.8-031706c8.mp3",
+    "text": "You didn't stand all the way up on eight reps."
+   }
+  ],
+  "talk.saw.stand.9": [
+   {
+    "file": "talk.saw.stand.9-25d56b57.mp3",
+    "text": "You didn't stand all the way up on nine reps."
+   }
+  ],
+  "talk.saw.stand.10": [
+   {
+    "file": "talk.saw.stand.10-c81d35b4.mp3",
+    "text": "You didn't stand all the way up on ten reps."
+   }
+  ],
+  "talk.saw.stand.11": [
+   {
+    "file": "talk.saw.stand.11-c3310c68.mp3",
+    "text": "You didn't stand all the way up on eleven reps."
+   }
+  ],
+  "talk.saw.stand.12": [
+   {
+    "file": "talk.saw.stand.12-6471ab99.mp3",
+    "text": "You didn't stand all the way up on twelve reps."
+   }
+  ],
+  "talk.saw.stand.13": [
+   {
+    "file": "talk.saw.stand.13-6304de37.mp3",
+    "text": "You didn't stand all the way up on thirteen reps."
+   }
+  ],
+  "talk.saw.stand.14": [
+   {
+    "file": "talk.saw.stand.14-74dc946b.mp3",
+    "text": "You didn't stand all the way up on fourteen reps."
+   }
+  ],
+  "talk.saw.stand.15": [
+   {
+    "file": "talk.saw.stand.15-795d4b2a.mp3",
+    "text": "You didn't stand all the way up on fifteen reps."
+   }
+  ],
+  "talk.saw.stand.16": [
+   {
+    "file": "talk.saw.stand.16-755a2989.mp3",
+    "text": "You didn't stand all the way up on sixteen reps."
+   }
+  ],
+  "talk.saw.stand.17": [
+   {
+    "file": "talk.saw.stand.17-2872c17d.mp3",
+    "text": "You didn't stand all the way up on seventeen reps."
+   }
+  ],
+  "talk.saw.stand.18": [
+   {
+    "file": "talk.saw.stand.18-13c8518a.mp3",
+    "text": "You didn't stand all the way up on eighteen reps."
+   }
+  ],
+  "talk.saw.stand.19": [
+   {
+    "file": "talk.saw.stand.19-0e3d8014.mp3",
+    "text": "You didn't stand all the way up on nineteen reps."
+   }
+  ],
+  "talk.saw.stand.20": [
+   {
+    "file": "talk.saw.stand.20-5a0cc777.mp3",
+    "text": "You didn't stand all the way up on twenty reps."
+   }
+  ],
+  "talk.saw.away.2": [
+   {
+    "file": "talk.saw.away.2-5976d610.mp3",
+    "text": "The bar drifted away from you on two reps."
+   }
+  ],
+  "talk.saw.away.3": [
+   {
+    "file": "talk.saw.away.3-b81dde2f.mp3",
+    "text": "The bar drifted away from you on three reps."
+   }
+  ],
+  "talk.saw.away.4": [
+   {
+    "file": "talk.saw.away.4-b21f5ab6.mp3",
+    "text": "The bar drifted away from you on four reps."
+   }
+  ],
+  "talk.saw.away.5": [
+   {
+    "file": "talk.saw.away.5-d524454c.mp3",
+    "text": "The bar drifted away from you on five reps."
+   }
+  ],
+  "talk.saw.away.6": [
+   {
+    "file": "talk.saw.away.6-ae103e25.mp3",
+    "text": "The bar drifted away from you on six reps."
+   }
+  ],
+  "talk.saw.away.7": [
+   {
+    "file": "talk.saw.away.7-eee24ac0.mp3",
+    "text": "The bar drifted away from you on seven reps."
+   }
+  ],
+  "talk.saw.away.8": [
+   {
+    "file": "talk.saw.away.8-75222485.mp3",
+    "text": "The bar drifted away from you on eight reps."
+   }
+  ],
+  "talk.saw.away.9": [
+   {
+    "file": "talk.saw.away.9-2234d1a3.mp3",
+    "text": "The bar drifted away from you on nine reps."
+   }
+  ],
+  "talk.saw.away.10": [
+   {
+    "file": "talk.saw.away.10-acac556b.mp3",
+    "text": "The bar drifted away from you on ten reps."
+   }
+  ],
+  "talk.saw.away.11": [
+   {
+    "file": "talk.saw.away.11-c9716eca.mp3",
+    "text": "The bar drifted away from you on eleven reps."
+   }
+  ],
+  "talk.saw.away.12": [
+   {
+    "file": "talk.saw.away.12-d9085d80.mp3",
+    "text": "The bar drifted away from you on twelve reps."
+   }
+  ],
+  "talk.saw.away.13": [
+   {
+    "file": "talk.saw.away.13-b7459c15.mp3",
+    "text": "The bar drifted away from you on thirteen reps."
+   }
+  ],
+  "talk.saw.away.14": [
+   {
+    "file": "talk.saw.away.14-1ed35a55.mp3",
+    "text": "The bar drifted away from you on fourteen reps."
+   }
+  ],
+  "talk.saw.away.15": [
+   {
+    "file": "talk.saw.away.15-518860aa.mp3",
+    "text": "The bar drifted away from you on fifteen reps."
+   }
+  ],
+  "talk.saw.away.16": [
+   {
+    "file": "talk.saw.away.16-e44ff8ac.mp3",
+    "text": "The bar drifted away from you on sixteen reps."
+   }
+  ],
+  "talk.saw.away.17": [
+   {
+    "file": "talk.saw.away.17-4feadf97.mp3",
+    "text": "The bar drifted away from you on seventeen reps."
+   }
+  ],
+  "talk.saw.away.18": [
+   {
+    "file": "talk.saw.away.18-afbadf2a.mp3",
+    "text": "The bar drifted away from you on eighteen reps."
+   }
+  ],
+  "talk.saw.away.19": [
+   {
+    "file": "talk.saw.away.19-552ea71f.mp3",
+    "text": "The bar drifted away from you on nineteen reps."
+   }
+  ],
+  "talk.saw.away.20": [
+   {
+    "file": "talk.saw.away.20-c567a6c0.mp3",
+    "text": "The bar drifted away from you on twenty reps."
+   }
+  ],
+  "talk.saw.pull.2": [
+   {
+    "file": "talk.saw.pull.2-38e16e46.mp3",
+    "text": "Two more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.pull.3": [
+   {
+    "file": "talk.saw.pull.3-294a453f.mp3",
+    "text": "Three more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.pull.4": [
+   {
+    "file": "talk.saw.pull.4-a46ac598.mp3",
+    "text": "Four more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.pull.5": [
+   {
+    "file": "talk.saw.pull.5-1f559ec7.mp3",
+    "text": "Five more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.pull.6": [
+   {
+    "file": "talk.saw.pull.6-015a239d.mp3",
+    "text": "Six more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.pull.7": [
+   {
+    "file": "talk.saw.pull.7-ce347fdd.mp3",
+    "text": "Seven more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.pull.8": [
+   {
+    "file": "talk.saw.pull.8-cba90eb9.mp3",
+    "text": "Eight more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.pull.9": [
+   {
+    "file": "talk.saw.pull.9-cefb6158.mp3",
+    "text": "Nine more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.pull.10": [
+   {
+    "file": "talk.saw.pull.10-2bcf748f.mp3",
+    "text": "Ten more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.pull.11": [
+   {
+    "file": "talk.saw.pull.11-a78e21f2.mp3",
+    "text": "Eleven more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.pull.12": [
+   {
+    "file": "talk.saw.pull.12-8df057ee.mp3",
+    "text": "Twelve more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.pull.13": [
+   {
+    "file": "talk.saw.pull.13-3f525401.mp3",
+    "text": "Thirteen more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.pull.14": [
+   {
+    "file": "talk.saw.pull.14-b5212268.mp3",
+    "text": "Fourteen more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.pull.15": [
+   {
+    "file": "talk.saw.pull.15-92e9a4f8.mp3",
+    "text": "Fifteen more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.pull.16": [
+   {
+    "file": "talk.saw.pull.16-0714b663.mp3",
+    "text": "Sixteen more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.pull.17": [
+   {
+    "file": "talk.saw.pull.17-e214b690.mp3",
+    "text": "Seventeen more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.pull.18": [
+   {
+    "file": "talk.saw.pull.18-b51aa0ba.mp3",
+    "text": "Eighteen more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.pull.19": [
+   {
+    "file": "talk.saw.pull.19-9c4422ea.mp3",
+    "text": "Nineteen more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.pull.20": [
+   {
+    "file": "talk.saw.pull.20-eea7219b.mp3",
+    "text": "Twenty more didn't count, because you didn't pull high enough."
+   }
+  ],
+  "talk.saw.rise.2": [
+   {
+    "file": "talk.saw.rise.2-48224c59.mp3",
+    "text": "Your chest came up on two reps."
+   }
+  ],
+  "talk.saw.rise.3": [
+   {
+    "file": "talk.saw.rise.3-79f77997.mp3",
+    "text": "Your chest came up on three reps."
+   }
+  ],
+  "talk.saw.rise.4": [
+   {
+    "file": "talk.saw.rise.4-d879f46c.mp3",
+    "text": "Your chest came up on four reps."
+   }
+  ],
+  "talk.saw.rise.5": [
+   {
+    "file": "talk.saw.rise.5-13c2d39a.mp3",
+    "text": "Your chest came up on five reps."
+   }
+  ],
+  "talk.saw.rise.6": [
+   {
+    "file": "talk.saw.rise.6-5aa63598.mp3",
+    "text": "Your chest came up on six reps."
+   }
+  ],
+  "talk.saw.rise.7": [
+   {
+    "file": "talk.saw.rise.7-d4928009.mp3",
+    "text": "Your chest came up on seven reps."
+   }
+  ],
+  "talk.saw.rise.8": [
+   {
+    "file": "talk.saw.rise.8-848c6716.mp3",
+    "text": "Your chest came up on eight reps."
+   }
+  ],
+  "talk.saw.rise.9": [
+   {
+    "file": "talk.saw.rise.9-3bd09673.mp3",
+    "text": "Your chest came up on nine reps."
+   }
+  ],
+  "talk.saw.rise.10": [
+   {
+    "file": "talk.saw.rise.10-cf2c5efe.mp3",
+    "text": "Your chest came up on ten reps."
+   }
+  ],
+  "talk.saw.rise.11": [
+   {
+    "file": "talk.saw.rise.11-cca26634.mp3",
+    "text": "Your chest came up on eleven reps."
+   }
+  ],
+  "talk.saw.rise.12": [
+   {
+    "file": "talk.saw.rise.12-37efb9f2.mp3",
+    "text": "Your chest came up on twelve reps."
+   }
+  ],
+  "talk.saw.rise.13": [
+   {
+    "file": "talk.saw.rise.13-b323eda6.mp3",
+    "text": "Your chest came up on thirteen reps."
+   }
+  ],
+  "talk.saw.rise.14": [
+   {
+    "file": "talk.saw.rise.14-ce8d71a1.mp3",
+    "text": "Your chest came up on fourteen reps."
+   }
+  ],
+  "talk.saw.rise.15": [
+   {
+    "file": "talk.saw.rise.15-4072a7f4.mp3",
+    "text": "Your chest came up on fifteen reps."
+   }
+  ],
+  "talk.saw.rise.16": [
+   {
+    "file": "talk.saw.rise.16-dc1b07b1.mp3",
+    "text": "Your chest came up on sixteen reps."
+   }
+  ],
+  "talk.saw.rise.17": [
+   {
+    "file": "talk.saw.rise.17-aa19db87.mp3",
+    "text": "Your chest came up on seventeen reps."
+   }
+  ],
+  "talk.saw.rise.18": [
+   {
+    "file": "talk.saw.rise.18-18f638a8.mp3",
+    "text": "Your chest came up on eighteen reps."
+   }
+  ],
+  "talk.saw.rise.19": [
+   {
+    "file": "talk.saw.rise.19-2fc1c6ce.mp3",
+    "text": "Your chest came up on nineteen reps."
+   }
+  ],
+  "talk.saw.rise.20": [
+   {
+    "file": "talk.saw.rise.20-1c77fb59.mp3",
+    "text": "Your chest came up on twenty reps."
+   }
+  ],
+  "talk.saw.raise.2": [
+   {
+    "file": "talk.saw.raise.2-ce624a7a.mp3",
+    "text": "Two more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.raise.3": [
+   {
+    "file": "talk.saw.raise.3-2d0ba434.mp3",
+    "text": "Three more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.raise.4": [
+   {
+    "file": "talk.saw.raise.4-ce30a0cf.mp3",
+    "text": "Four more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.raise.5": [
+   {
+    "file": "talk.saw.raise.5-07649e55.mp3",
+    "text": "Five more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.raise.6": [
+   {
+    "file": "talk.saw.raise.6-b3b5c568.mp3",
+    "text": "Six more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.raise.7": [
+   {
+    "file": "talk.saw.raise.7-29b82dc7.mp3",
+    "text": "Seven more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.raise.8": [
+   {
+    "file": "talk.saw.raise.8-1e692768.mp3",
+    "text": "Eight more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.raise.9": [
+   {
+    "file": "talk.saw.raise.9-25c86c58.mp3",
+    "text": "Nine more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.raise.10": [
+   {
+    "file": "talk.saw.raise.10-9f87c84a.mp3",
+    "text": "Ten more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.raise.11": [
+   {
+    "file": "talk.saw.raise.11-e5e476c6.mp3",
+    "text": "Eleven more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.raise.12": [
+   {
+    "file": "talk.saw.raise.12-253e3a23.mp3",
+    "text": "Twelve more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.raise.13": [
+   {
+    "file": "talk.saw.raise.13-a88ee989.mp3",
+    "text": "Thirteen more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.raise.14": [
+   {
+    "file": "talk.saw.raise.14-b6d257a2.mp3",
+    "text": "Fourteen more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.raise.15": [
+   {
+    "file": "talk.saw.raise.15-a19fc69b.mp3",
+    "text": "Fifteen more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.raise.16": [
+   {
+    "file": "talk.saw.raise.16-a5231a29.mp3",
+    "text": "Sixteen more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.raise.17": [
+   {
+    "file": "talk.saw.raise.17-5a525d37.mp3",
+    "text": "Seventeen more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.raise.18": [
+   {
+    "file": "talk.saw.raise.18-3f923582.mp3",
+    "text": "Eighteen more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.raise.19": [
+   {
+    "file": "talk.saw.raise.19-7e8cae42.mp3",
+    "text": "Nineteen more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.raise.20": [
+   {
+    "file": "talk.saw.raise.20-098a9799.mp3",
+    "text": "Twenty more didn't count, because you stopped below shoulder height."
+   }
+  ],
+  "talk.saw.chest.2": [
+   {
+    "file": "talk.saw.chest.2-c67c6528.mp3",
+    "text": "Two more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.chest.3": [
+   {
+    "file": "talk.saw.chest.3-7da5505a.mp3",
+    "text": "Three more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.chest.4": [
+   {
+    "file": "talk.saw.chest.4-77c2b7cd.mp3",
+    "text": "Four more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.chest.5": [
+   {
+    "file": "talk.saw.chest.5-16c700a8.mp3",
+    "text": "Five more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.chest.6": [
+   {
+    "file": "talk.saw.chest.6-01166421.mp3",
+    "text": "Six more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.chest.7": [
+   {
+    "file": "talk.saw.chest.7-5423cf65.mp3",
+    "text": "Seven more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.chest.8": [
+   {
+    "file": "talk.saw.chest.8-7aee4c3b.mp3",
+    "text": "Eight more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.chest.9": [
+   {
+    "file": "talk.saw.chest.9-d8dcc03c.mp3",
+    "text": "Nine more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.chest.10": [
+   {
+    "file": "talk.saw.chest.10-98ad95df.mp3",
+    "text": "Ten more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.chest.11": [
+   {
+    "file": "talk.saw.chest.11-f13892e9.mp3",
+    "text": "Eleven more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.chest.12": [
+   {
+    "file": "talk.saw.chest.12-3fdb9594.mp3",
+    "text": "Twelve more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.chest.13": [
+   {
+    "file": "talk.saw.chest.13-93444349.mp3",
+    "text": "Thirteen more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.chest.14": [
+   {
+    "file": "talk.saw.chest.14-6bfb3e52.mp3",
+    "text": "Fourteen more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.chest.15": [
+   {
+    "file": "talk.saw.chest.15-786d639c.mp3",
+    "text": "Fifteen more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.chest.16": [
+   {
+    "file": "talk.saw.chest.16-6944873f.mp3",
+    "text": "Sixteen more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.chest.17": [
+   {
+    "file": "talk.saw.chest.17-33da456a.mp3",
+    "text": "Seventeen more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.chest.18": [
+   {
+    "file": "talk.saw.chest.18-638b8269.mp3",
+    "text": "Eighteen more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.chest.19": [
+   {
+    "file": "talk.saw.chest.19-d9a6fb0c.mp3",
+    "text": "Nineteen more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.chest.20": [
+   {
+    "file": "talk.saw.chest.20-205e68a4.mp3",
+    "text": "Twenty more didn't count, because your chest stayed too high."
+   }
+  ],
+  "talk.saw.sag.2": [
+   {
+    "file": "talk.saw.sag.2-d902d84d.mp3",
+    "text": "Your hips sagged on two reps."
+   }
+  ],
+  "talk.saw.sag.3": [
+   {
+    "file": "talk.saw.sag.3-2d56c1d8.mp3",
+    "text": "Your hips sagged on three reps."
+   }
+  ],
+  "talk.saw.sag.4": [
+   {
+    "file": "talk.saw.sag.4-6baefe82.mp3",
+    "text": "Your hips sagged on four reps."
+   }
+  ],
+  "talk.saw.sag.5": [
+   {
+    "file": "talk.saw.sag.5-9648fbc0.mp3",
+    "text": "Your hips sagged on five reps."
+   }
+  ],
+  "talk.saw.sag.6": [
+   {
+    "file": "talk.saw.sag.6-fc35e8e9.mp3",
+    "text": "Your hips sagged on six reps."
+   }
+  ],
+  "talk.saw.sag.7": [
+   {
+    "file": "talk.saw.sag.7-f50e3ec0.mp3",
+    "text": "Your hips sagged on seven reps."
+   }
+  ],
+  "talk.saw.sag.8": [
+   {
+    "file": "talk.saw.sag.8-cf2bf85a.mp3",
+    "text": "Your hips sagged on eight reps."
+   }
+  ],
+  "talk.saw.sag.9": [
+   {
+    "file": "talk.saw.sag.9-2c647981.mp3",
+    "text": "Your hips sagged on nine reps."
+   }
+  ],
+  "talk.saw.sag.10": [
+   {
+    "file": "talk.saw.sag.10-9a598f98.mp3",
+    "text": "Your hips sagged on ten reps."
+   }
+  ],
+  "talk.saw.sag.11": [
+   {
+    "file": "talk.saw.sag.11-158b0ceb.mp3",
+    "text": "Your hips sagged on eleven reps."
+   }
+  ],
+  "talk.saw.sag.12": [
+   {
+    "file": "talk.saw.sag.12-e23910f9.mp3",
+    "text": "Your hips sagged on twelve reps."
+   }
+  ],
+  "talk.saw.sag.13": [
+   {
+    "file": "talk.saw.sag.13-6aed856f.mp3",
+    "text": "Your hips sagged on thirteen reps."
+   }
+  ],
+  "talk.saw.sag.14": [
+   {
+    "file": "talk.saw.sag.14-be5c1042.mp3",
+    "text": "Your hips sagged on fourteen reps."
+   }
+  ],
+  "talk.saw.sag.15": [
+   {
+    "file": "talk.saw.sag.15-177b79bf.mp3",
+    "text": "Your hips sagged on fifteen reps."
+   }
+  ],
+  "talk.saw.sag.16": [
+   {
+    "file": "talk.saw.sag.16-17580c7f.mp3",
+    "text": "Your hips sagged on sixteen reps."
+   }
+  ],
+  "talk.saw.sag.17": [
+   {
+    "file": "talk.saw.sag.17-9694b798.mp3",
+    "text": "Your hips sagged on seventeen reps."
+   }
+  ],
+  "talk.saw.sag.18": [
+   {
+    "file": "talk.saw.sag.18-91cda7e8.mp3",
+    "text": "Your hips sagged on eighteen reps."
+   }
+  ],
+  "talk.saw.sag.19": [
+   {
+    "file": "talk.saw.sag.19-6bc95c72.mp3",
+    "text": "Your hips sagged on nineteen reps."
+   }
+  ],
+  "talk.saw.sag.20": [
+   {
+    "file": "talk.saw.sag.20-b7630718.mp3",
+    "text": "Your hips sagged on twenty reps."
+   }
+  ],
+  "talk.saw.pike.2": [
+   {
+    "file": "talk.saw.pike.2-5e83dfe6.mp3",
+    "text": "Your hips were too high on two reps."
+   }
+  ],
+  "talk.saw.pike.3": [
+   {
+    "file": "talk.saw.pike.3-972a5a13.mp3",
+    "text": "Your hips were too high on three reps."
+   }
+  ],
+  "talk.saw.pike.4": [
+   {
+    "file": "talk.saw.pike.4-41a18365.mp3",
+    "text": "Your hips were too high on four reps."
+   }
+  ],
+  "talk.saw.pike.5": [
+   {
+    "file": "talk.saw.pike.5-44f8252f.mp3",
+    "text": "Your hips were too high on five reps."
+   }
+  ],
+  "talk.saw.pike.6": [
+   {
+    "file": "talk.saw.pike.6-ef339648.mp3",
+    "text": "Your hips were too high on six reps."
+   }
+  ],
+  "talk.saw.pike.7": [
+   {
+    "file": "talk.saw.pike.7-df1ef55c.mp3",
+    "text": "Your hips were too high on seven reps."
+   }
+  ],
+  "talk.saw.pike.8": [
+   {
+    "file": "talk.saw.pike.8-69cc9941.mp3",
+    "text": "Your hips were too high on eight reps."
+   }
+  ],
+  "talk.saw.pike.9": [
+   {
+    "file": "talk.saw.pike.9-5d272a0c.mp3",
+    "text": "Your hips were too high on nine reps."
+   }
+  ],
+  "talk.saw.pike.10": [
+   {
+    "file": "talk.saw.pike.10-f7938568.mp3",
+    "text": "Your hips were too high on ten reps."
+   }
+  ],
+  "talk.saw.pike.11": [
+   {
+    "file": "talk.saw.pike.11-620e503d.mp3",
+    "text": "Your hips were too high on eleven reps."
+   }
+  ],
+  "talk.saw.pike.12": [
+   {
+    "file": "talk.saw.pike.12-26157626.mp3",
+    "text": "Your hips were too high on twelve reps."
+   }
+  ],
+  "talk.saw.pike.13": [
+   {
+    "file": "talk.saw.pike.13-e3afa44b.mp3",
+    "text": "Your hips were too high on thirteen reps."
+   }
+  ],
+  "talk.saw.pike.14": [
+   {
+    "file": "talk.saw.pike.14-1c80771c.mp3",
+    "text": "Your hips were too high on fourteen reps."
+   }
+  ],
+  "talk.saw.pike.15": [
+   {
+    "file": "talk.saw.pike.15-586fc578.mp3",
+    "text": "Your hips were too high on fifteen reps."
+   }
+  ],
+  "talk.saw.pike.16": [
+   {
+    "file": "talk.saw.pike.16-14f85457.mp3",
+    "text": "Your hips were too high on sixteen reps."
+   }
+  ],
+  "talk.saw.pike.17": [
+   {
+    "file": "talk.saw.pike.17-b41b97a9.mp3",
+    "text": "Your hips were too high on seventeen reps."
+   }
+  ],
+  "talk.saw.pike.18": [
+   {
+    "file": "talk.saw.pike.18-4c6f485f.mp3",
+    "text": "Your hips were too high on eighteen reps."
+   }
+  ],
+  "talk.saw.pike.19": [
+   {
+    "file": "talk.saw.pike.19-5edb8835.mp3",
+    "text": "Your hips were too high on nineteen reps."
+   }
+  ],
+  "talk.saw.pike.20": [
+   {
+    "file": "talk.saw.pike.20-35ef79d6.mp3",
+    "text": "Your hips were too high on twenty reps."
+   }
+  ],
+  "talk.saw.reach.2": [
+   {
+    "file": "talk.saw.reach.2-2ea4d1cb.mp3",
+    "text": "Two more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.reach.3": [
+   {
+    "file": "talk.saw.reach.3-a11ceafd.mp3",
+    "text": "Three more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.reach.4": [
+   {
+    "file": "talk.saw.reach.4-5687b004.mp3",
+    "text": "Four more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.reach.5": [
+   {
+    "file": "talk.saw.reach.5-16befc6a.mp3",
+    "text": "Five more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.reach.6": [
+   {
+    "file": "talk.saw.reach.6-d6084aba.mp3",
+    "text": "Six more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.reach.7": [
+   {
+    "file": "talk.saw.reach.7-e0f2d501.mp3",
+    "text": "Seven more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.reach.8": [
+   {
+    "file": "talk.saw.reach.8-1be0a20c.mp3",
+    "text": "Eight more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.reach.9": [
+   {
+    "file": "talk.saw.reach.9-bc02e36e.mp3",
+    "text": "Nine more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.reach.10": [
+   {
+    "file": "talk.saw.reach.10-bf663af8.mp3",
+    "text": "Ten more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.reach.11": [
+   {
+    "file": "talk.saw.reach.11-07b0874c.mp3",
+    "text": "Eleven more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.reach.12": [
+   {
+    "file": "talk.saw.reach.12-91e4fdb0.mp3",
+    "text": "Twelve more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.reach.13": [
+   {
+    "file": "talk.saw.reach.13-ea9f7769.mp3",
+    "text": "Thirteen more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.reach.14": [
+   {
+    "file": "talk.saw.reach.14-efafd161.mp3",
+    "text": "Fourteen more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.reach.15": [
+   {
+    "file": "talk.saw.reach.15-bfd13436.mp3",
+    "text": "Fifteen more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.reach.16": [
+   {
+    "file": "talk.saw.reach.16-77abbaa3.mp3",
+    "text": "Sixteen more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.reach.17": [
+   {
+    "file": "talk.saw.reach.17-3e1c2c8a.mp3",
+    "text": "Seventeen more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.reach.18": [
+   {
+    "file": "talk.saw.reach.18-6f16f7ad.mp3",
+    "text": "Eighteen more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.reach.19": [
+   {
+    "file": "talk.saw.reach.19-236de22c.mp3",
+    "text": "Nineteen more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.reach.20": [
+   {
+    "file": "talk.saw.reach.20-7ea9fa79.mp3",
+    "text": "Twenty more didn't count, because your hands stopped too low."
+   }
+  ],
+  "talk.saw.wide.2": [
+   {
+    "file": "talk.saw.wide.2-c7cce61f.mp3",
+    "text": "Your feet stayed too close together on two reps."
+   }
+  ],
+  "talk.saw.wide.3": [
+   {
+    "file": "talk.saw.wide.3-c3b0a058.mp3",
+    "text": "Your feet stayed too close together on three reps."
+   }
+  ],
+  "talk.saw.wide.4": [
+   {
+    "file": "talk.saw.wide.4-68a37099.mp3",
+    "text": "Your feet stayed too close together on four reps."
+   }
+  ],
+  "talk.saw.wide.5": [
+   {
+    "file": "talk.saw.wide.5-871e4e53.mp3",
+    "text": "Your feet stayed too close together on five reps."
+   }
+  ],
+  "talk.saw.wide.6": [
+   {
+    "file": "talk.saw.wide.6-cfc4954e.mp3",
+    "text": "Your feet stayed too close together on six reps."
+   }
+  ],
+  "talk.saw.wide.7": [
+   {
+    "file": "talk.saw.wide.7-a18ff90b.mp3",
+    "text": "Your feet stayed too close together on seven reps."
+   }
+  ],
+  "talk.saw.wide.8": [
+   {
+    "file": "talk.saw.wide.8-2f58b74d.mp3",
+    "text": "Your feet stayed too close together on eight reps."
+   }
+  ],
+  "talk.saw.wide.9": [
+   {
+    "file": "talk.saw.wide.9-57b4e64f.mp3",
+    "text": "Your feet stayed too close together on nine reps."
+   }
+  ],
+  "talk.saw.wide.10": [
+   {
+    "file": "talk.saw.wide.10-3da91505.mp3",
+    "text": "Your feet stayed too close together on ten reps."
+   }
+  ],
+  "talk.saw.wide.11": [
+   {
+    "file": "talk.saw.wide.11-72f2814b.mp3",
+    "text": "Your feet stayed too close together on eleven reps."
+   }
+  ],
+  "talk.saw.wide.12": [
+   {
+    "file": "talk.saw.wide.12-07920843.mp3",
+    "text": "Your feet stayed too close together on twelve reps."
+   }
+  ],
+  "talk.saw.wide.13": [
+   {
+    "file": "talk.saw.wide.13-d7937382.mp3",
+    "text": "Your feet stayed too close together on thirteen reps."
+   }
+  ],
+  "talk.saw.wide.14": [
+   {
+    "file": "talk.saw.wide.14-a3ed1f76.mp3",
+    "text": "Your feet stayed too close together on fourteen reps."
+   }
+  ],
+  "talk.saw.wide.15": [
+   {
+    "file": "talk.saw.wide.15-b693af67.mp3",
+    "text": "Your feet stayed too close together on fifteen reps."
+   }
+  ],
+  "talk.saw.wide.16": [
+   {
+    "file": "talk.saw.wide.16-d67b5181.mp3",
+    "text": "Your feet stayed too close together on sixteen reps."
+   }
+  ],
+  "talk.saw.wide.17": [
+   {
+    "file": "talk.saw.wide.17-52dcec12.mp3",
+    "text": "Your feet stayed too close together on seventeen reps."
+   }
+  ],
+  "talk.saw.wide.18": [
+   {
+    "file": "talk.saw.wide.18-368ec8dd.mp3",
+    "text": "Your feet stayed too close together on eighteen reps."
+   }
+  ],
+  "talk.saw.wide.19": [
+   {
+    "file": "talk.saw.wide.19-ae9d64e7.mp3",
+    "text": "Your feet stayed too close together on nineteen reps."
+   }
+  ],
+  "talk.saw.wide.20": [
+   {
+    "file": "talk.saw.wide.20-0e356732.mp3",
+    "text": "Your feet stayed too close together on twenty reps."
+   }
+  ],
+  "talk.saw.sit.2": [
+   {
+    "file": "talk.saw.sit.2-4330225c.mp3",
+    "text": "Two more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.sit.3": [
+   {
+    "file": "talk.saw.sit.3-d2d5417d.mp3",
+    "text": "Three more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.sit.4": [
+   {
+    "file": "talk.saw.sit.4-8c60f816.mp3",
+    "text": "Four more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.sit.5": [
+   {
+    "file": "talk.saw.sit.5-6727aab1.mp3",
+    "text": "Five more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.sit.6": [
+   {
+    "file": "talk.saw.sit.6-65d50633.mp3",
+    "text": "Six more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.sit.7": [
+   {
+    "file": "talk.saw.sit.7-28f8ea63.mp3",
+    "text": "Seven more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.sit.8": [
+   {
+    "file": "talk.saw.sit.8-20487e72.mp3",
+    "text": "Eight more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.sit.9": [
+   {
+    "file": "talk.saw.sit.9-e0855c00.mp3",
+    "text": "Nine more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.sit.10": [
+   {
+    "file": "talk.saw.sit.10-b74c555e.mp3",
+    "text": "Ten more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.sit.11": [
+   {
+    "file": "talk.saw.sit.11-825a9a50.mp3",
+    "text": "Eleven more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.sit.12": [
+   {
+    "file": "talk.saw.sit.12-b5e34082.mp3",
+    "text": "Twelve more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.sit.13": [
+   {
+    "file": "talk.saw.sit.13-36aed103.mp3",
+    "text": "Thirteen more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.sit.14": [
+   {
+    "file": "talk.saw.sit.14-b96f9ef9.mp3",
+    "text": "Fourteen more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.sit.15": [
+   {
+    "file": "talk.saw.sit.15-f0890bd9.mp3",
+    "text": "Fifteen more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.sit.16": [
+   {
+    "file": "talk.saw.sit.16-3c95e1e9.mp3",
+    "text": "Sixteen more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.sit.17": [
+   {
+    "file": "talk.saw.sit.17-4073dc55.mp3",
+    "text": "Seventeen more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.sit.18": [
+   {
+    "file": "talk.saw.sit.18-3f73ad05.mp3",
+    "text": "Eighteen more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.sit.19": [
+   {
+    "file": "talk.saw.sit.19-9c7f1659.mp3",
+    "text": "Nineteen more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.sit.20": [
+   {
+    "file": "talk.saw.sit.20-62f941c9.mp3",
+    "text": "Twenty more didn't count, because you stopped halfway up."
+   }
+  ],
+  "talk.saw.drive.2": [
+   {
+    "file": "talk.saw.drive.2-c3582731.mp3",
+    "text": "Two more didn't count, because your hips stayed too low."
+   }
+  ],
+  "talk.saw.drive.3": [
+   {
+    "file": "talk.saw.drive.3-e149b207.mp3",
+    "text": "Three more didn't count, because your hips stayed too low."
+   }
+  ],
+  "talk.saw.drive.4": [
+   {
+    "file": "talk.saw.drive.4-4f79f5e7.mp3",
+    "text": "Four more didn't count, because your hips stayed too low."
+   }
+  ],
+  "talk.saw.drive.5": [
+   {
+    "file": "talk.saw.drive.5-6ca430c4.mp3",
+    "text": "Five more didn't count, because your hips stayed too low."
+   }
+  ],
+  "talk.saw.drive.6": [
+   {
+    "file": "talk.saw.drive.6-a05f98b5.mp3",
+    "text": "Six more didn't count, because your hips stayed too low."
+   }
+  ],
+  "talk.saw.drive.7": [
+   {
+    "file": "talk.saw.drive.7-66eb3ba9.mp3",
+    "text": "Seven more didn't count, because your hips stayed too low."
+   }
+  ],
+  "talk.saw.drive.8": [
+   {
+    "file": "talk.saw.drive.8-ac67fde0.mp3",
+    "text": "Eight more didn't count, because your hips stayed too low."
+   }
+  ],
+  "talk.saw.drive.9": [
+   {
+    "file": "talk.saw.drive.9-3bcbd55b.mp3",
+    "text": "Nine more didn't count, because your hips stayed too low."
+   }
+  ],
+  "talk.saw.drive.10": [
+   {
+    "file": "talk.saw.drive.10-1fea7d7f.mp3",
+    "text": "Ten more didn't count, because your hips stayed too low."
+   }
+  ],
+  "talk.saw.drive.11": [
+   {
+    "file": "talk.saw.drive.11-2ffc559f.mp3",
+    "text": "Eleven more didn't count, because your hips stayed too low."
+   }
+  ],
+  "talk.saw.drive.12": [
+   {
+    "file": "talk.saw.drive.12-fdd05172.mp3",
+    "text": "Twelve more didn't count, because your hips stayed too low."
+   }
+  ],
+  "talk.saw.drive.13": [
+   {
+    "file": "talk.saw.drive.13-6cdf3179.mp3",
+    "text": "Thirteen more didn't count, because your hips stayed too low."
+   }
+  ],
+  "talk.saw.drive.14": [
+   {
+    "file": "talk.saw.drive.14-503f1403.mp3",
+    "text": "Fourteen more didn't count, because your hips stayed too low."
+   }
+  ],
+  "talk.saw.drive.15": [
+   {
+    "file": "talk.saw.drive.15-749862a4.mp3",
+    "text": "Fifteen more didn't count, because your hips stayed too low."
+   }
+  ],
+  "talk.saw.drive.16": [
+   {
+    "file": "talk.saw.drive.16-ba68063e.mp3",
+    "text": "Sixteen more didn't count, because your hips stayed too low."
+   }
+  ],
+  "talk.saw.drive.17": [
+   {
+    "file": "talk.saw.drive.17-73f269d8.mp3",
+    "text": "Seventeen more didn't count, because your hips stayed too low."
+   }
+  ],
+  "talk.saw.drive.18": [
+   {
+    "file": "talk.saw.drive.18-93165fde.mp3",
+    "text": "Eighteen more didn't count, because your hips stayed too low."
+   }
+  ],
+  "talk.saw.drive.19": [
+   {
+    "file": "talk.saw.drive.19-a3164f1a.mp3",
+    "text": "Nineteen more didn't count, because your hips stayed too low."
+   }
+  ],
+  "talk.saw.drive.20": [
+   {
+    "file": "talk.saw.drive.20-ab89a682.mp3",
+    "text": "Twenty more didn't count, because your hips stayed too low."
    }
   ]
  }
