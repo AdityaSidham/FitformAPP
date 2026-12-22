@@ -4,11 +4,11 @@ import type { Frame } from './geometry';
 import type { Block, Session } from './session';
 
 export const DEMO: { plan: Block[]; sets: ScriptedRep[][] } = {
-  plan: [{ exercise: 'squat', sets: 2, reps: 5, rest: 20, weight: 100 }, { exercise: 'curl', sets: 1, reps: 4, rest: 10, weight: 30 }],
+  plan: [{ exercise: 'squat', sets: 2, reps: 6, rest: 20, weight: 100 }, { exercise: 'curl', sets: 1, reps: 5, rest: 10, weight: 30 }],
   sets: [
-    [{ peak: 88, down: 1.4, up: 1.1 }, { peak: 116, down: 1.2, up: 1, pause: 2.4 }, { peak: 86, down: 1.5, up: 1.2, pause: 1 }, { peak: 86, down: 1.5, up: 1.2, cave: 0.45, pause: 2.4 }, { peak: 84, down: 1.5, up: 1.2 }, { peak: 84, down: 1.5, up: 1.4 }],
-    [{ peak: 86, down: 1.4, up: 1 }, { peak: 84, down: 1.4, up: 1 }, { peak: 84, down: 1.4, up: 1 }, { peak: 83, down: 1.4, up: 1.1 }, { peak: 82, down: 1.4, up: 1.4 }],
-    [{ peak: 38, down: 0.9, up: 1.1 }, { peak: 38, down: 0.9, up: 1.1, swing: 26, pause: 1.1 }, { peak: 37, down: 1, up: 1.2, pause: 1 }, { peak: 37, down: 1, up: 1.2 }],
+    [{ peak: 88, down: 1.4, up: 1.1 }, { peak: 116, down: 1.2, up: 1, pause: 2.4 }, { peak: 86, down: 1.5, up: 1.2, pause: 1 }, { peak: 86, down: 1.5, up: 1.2, cave: 0.45, pause: 1 }, { peak: 86, down: 1.5, up: 1.2, cave: 0.45, pause: 2.4 }, { peak: 84, down: 1.5, up: 1.2 }, { peak: 84, down: 1.5, up: 1.4 }],
+    [{ peak: 86, down: 1.4, up: 1 }, { peak: 84, down: 1.4, up: 1 }, { peak: 84, down: 1.4, up: 1 }, { peak: 84, down: 1.4, up: 1 }, { peak: 83, down: 1.4, up: 1.1 }, { peak: 82, down: 1.4, up: 1.4 }],
+    [{ peak: 38, down: 0.9, up: 1.1 }, { peak: 38, down: 0.9, up: 1.1, swing: 26, pause: 1 }, { peak: 38, down: 0.9, up: 1.1, swing: 26, pause: 1.6 }, { peak: 37, down: 1, up: 1.2 }, { peak: 37, down: 1, up: 1.2 }],
   ],
 };
 

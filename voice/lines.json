@@ -46,10 +46,9 @@
       "Stay tall.",
       "Proud chest."
     ],
-    "cue.dive": [
-      "Slow it down.",
-      "Control the way down.",
-      "Easy on the way down."
+    "tip.slower": [
+      "Good reps. Take a little longer on the way down.",
+      "Try going down a little slower."
     ],
     "cue.lockout": [
       "All the way up.",
@@ -151,9 +150,6 @@
     "talk.fixed.lean": [
       "And your chest stayed up this time. That's the fix."
     ],
-    "talk.fixed.dive": [
-      "And you controlled the way down this time. That's the fix."
-    ],
     "talk.fixed.lockout": [
       "And you locked out every rep this time. That's the fix."
     ],
@@ -178,9 +174,6 @@
     "talk.next.lean": [
       "Next set, keep your chest up as you stand."
     ],
-    "talk.next.dive": [
-      "Next set, take a slow count of two on the way down."
-    ],
     "talk.next.lockout": [
       "Next set, finish with your arms straight."
     ],
@@ -204,9 +197,6 @@
     ],
     "talk.later.lean": [
       "Next time, keep your chest up as you stand."
-    ],
-    "talk.later.dive": [
-      "Next time, take a slow count of two on the way down."
     ],
     "talk.later.lockout": [
       "Next time, finish with your arms straight."
@@ -262,6 +252,22 @@
     "frame.body": [
       "I can't see all of you yet. Move back a little.",
       "Move back a bit, so I can see your whole body."
+    ],
+    "frame.left": [
+      "Step to your left a little, so I can see all of you.",
+      "A bit more to your left."
+    ],
+    "frame.right": [
+      "Step to your right a little, so I can see all of you.",
+      "A bit more to your right."
+    ],
+    "frame.back": [
+      "You're too close. Take a big step back.",
+      "Step back until your whole body is in the picture."
+    ],
+    "frame.still": [
+      "I can see you. Get into your start position and hold still for a moment.",
+      "Hold your start position for a second."
     ],
     "cue.hinge": [
       "Push your hips back further.",
@@ -401,6 +407,15 @@
     ],
     "free.name.bridge": [
       "Those are glute bridges."
+    ],
+    "free.name.front": [
+      "Those are front raises."
+    ],
+    "free.name.pullup": [
+      "Those are pull-ups."
+    ],
+    "free.name.bench": [
+      "Those are bench presses."
     ],
     "free.new": [
       "That's a new movement. I'll start a fresh count."
@@ -587,11 +602,6 @@
       "from": 2,
       "to": 20,
       "text": "You tipped forward on {n} reps."
-    },
-    "talk.saw.dive.{n}": {
-      "from": 2,
-      "to": 20,
-      "text": "You went down too fast on {n} reps."
     },
     "talk.saw.arch.{n}": {
       "from": 2,

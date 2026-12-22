@@ -1,7 +1,7 @@
 // The athlete who copies you: turns each camera frame into a posture that moves smoothly and stands on its feet.
 import { Vector3 } from 'three';
 import { angleAt, len, mid, sub, type Frame, type Landmark } from './geometry';
-import { scaleOf } from './free';
+import { scaleOf } from './features';
 import { BONES, Skeleton, toPoints, type BoneName, type Build, type Posture, type Shape, type Side } from './skeleton';
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), SIDES: Side[] = ['L', 'R'];

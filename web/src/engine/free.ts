@@ -5,49 +5,18 @@
 //    most, and for turning points in it. Two trips out and back along the same path are a maybe: tying your shoes twice
 //    looks like that too. A third one makes it certain, and all three count.
 // 3. After that, a rep counts only if your whole body follows the learned path again, whatever the speed.
-import { J, angleAt, len, mid, sub, trunkLean, type Frame, type Landmark } from './geometry';
+// 4. For seven common exercises there's also a small network, trained on real people. When it's sure what you're doing, its
+//    reps are used instead, because it copes better with a body the camera can't see well.
+import { N, NAMES, describe, scaleOf, type Vec } from './features';
+import { mid, type Frame } from './geometry';
+import { Looker } from './look';
+import { RepNets, type Weights } from './model';
+import { Pulse } from './pulse';
+import learned from './reps.json';
 
-/** Joint angles in quarter turns, and distances against your own size. Left and right sit next to each other. */
-const NAMES = ['elbowL', 'elbowR', 'armL', 'armR', 'hipL', 'hipR', 'kneeL', 'kneeR', 'handL', 'handR', 'footL', 'footR', 'lean', 'feet', 'hands', 'chest', 'seat', 'tilt', 'twist'] as const;
-export type Feature = (typeof NAMES)[number];
 /** Where to look for the movement: the whole body first, then its parts, so a badly seen part can't hide a clear one. */
 const PARTS = [NAMES.map((_, i) => i), [0, 1, 2, 3, 8, 9, 14], [4, 5, 6, 7, 10, 11, 13], [12, 15, 16, 17, 18, 4, 5, 2, 3]];
-export const N = NAMES.length, LEVELS = 8;
-export type Vec = Float64Array;
-
-/** Pixels per metre at the body. Works in any position, even lying towards the camera. */
-export function scaleOf(image: Landmark[], w: Landmark[]): number {
-  const wide = (p: Landmark[]) => { let mx = 0, my = 0, s = 0; const n = p.length - 11; for (let i = 11; i < p.length; i++) { mx += p[i].x / n; my += p[i].y / n; } for (let i = 11; i < p.length; i++) s += (p[i].x - mx) ** 2 + (p[i].y - my) ** 2; return Math.sqrt(s / n); };
-  return wide(image) / Math.max(0.02, wide(w));
-}
-
-/** `scale` is pixels per metre, held steady over time so that it doesn't add movement of its own. */
-export function describe({ world: w, image }: Pick<Frame, 'world' | 'image'>, scale = scaleOf(image, w)): { x: Vec; seen: Vec } {
-  const x = new Float64Array(N), seen = new Float64Array(N), trunk = Math.max(0.2, len(sub(mid(w[11], w[12]), mid(w[23], w[24]))));
-  const sees = (...i: number[]) => Math.min(...i.map(k => w[k].visibility));
-  for (const s of [0, 1]) {
-    const [sh, el, wr, hi, kn, an] = [J.shoulder[s], J.elbow[s], J.wrist[s], J.hip[s], J.knee[s], J.ankle[s]];
-    const put = (i: number, value: number, ...by: number[]) => { x[i + s] = value; seen[i + s] = sees(...by); };
-    put(0, angleAt(w[sh], w[el], w[wr]) / 90, sh, el, wr);
-    put(2, angleAt(w[hi], w[sh], w[el]) / 90, hi, sh, el);
-    put(4, angleAt(w[sh], w[hi], w[kn]) / 90, sh, hi, kn);
-    put(6, angleAt(w[hi], w[kn], w[an]) / 90, hi, kn, an);
-    put(8, (image[sh].y - image[wr].y) / scale / 0.75, sh, wr);
-    put(10, (0.6 * (w[an].y - w[hi].y)) / trunk, hi, an);
-  }
-  x[12] = trunkLean(w) / 90; seen[12] = sees(11, 12, 23, 24);
-  x[13] = (0.6 * len(sub(w[27], w[28]))) / trunk; seen[13] = sees(27, 28);
-  x[14] = (0.6 * len(sub(w[15], w[16]))) / trunk; seen[14] = sees(15, 16);
-  // How high the shoulders and hips are in the picture. In a push-up or pull-up that says more than any joint.
-  x[15] = -(image[11].y + image[12].y) / 2 / scale / 0.5; seen[15] = Math.max(w[11].visibility, w[12].visibility);
-  x[16] = -(image[23].y + image[24].y) / 2 / scale / 0.5; seen[16] = Math.max(w[23].visibility, w[24].visibility);
-  // Bending sideways, and turning the shoulders against the hips.
-  const s = sub(w[11], w[12]), h = sub(w[23], w[24]), up = sub(mid(w[11], w[12]), mid(w[23], w[24])), wide = Math.max(0.05, len(h));
-  x[17] = (2 / Math.PI) * Math.asin(clamp((up.x * h.x + up.y * h.y + up.z * h.z) / (wide * trunk), -1, 1)); seen[17] = seen[12];
-  const turn = Math.atan2(s.z, s.x) - Math.atan2(h.z, h.x);
-  x[18] = (2 / Math.PI) * Math.atan2(Math.sin(turn), Math.cos(turn)); seen[18] = seen[12];
-  return { x, seen };
-}
+export const LEVELS = 8;
 
 const T = {
   every: 0.25, // seconds between searches
@@ -56,7 +25,7 @@ const T = {
   turn: 0.42, // share of the movement that makes a turning point
   even: 0.42, // the smaller of two reps against the bigger
   shortest: 0.3, // seconds for one rep
-  alike: [0.7, 0.75, 0.6, 0.48, 0.4, 0.34], // how closely two, three, four and more reps must match
+  alike: [0.72, 0.78, 0.64, 0.5, 0.4, 0.34], // how closely two, three, four and more reps must match
   paced: 2, // the longest rep of a new movement against the shortest
   hurry: 3, // the same for later reps, against the usual one
   slow: 0.72, // the same for reps longer than three seconds
@@ -71,6 +40,8 @@ const T = {
   pause: 3, // seconds between reps while it's still learning
   roam: 0.65, // metres the hips can move sideways before it's walking, not a rep
   idle: 9, // seconds without a rep before it starts looking again
+  sure: 0.6, // how sure the network has to be that it's one of its exercises, over each of the first three reps
+  still: 0.3, // and over every rep after that
 };
 export type Tuning = typeof T;
 
@@ -97,6 +68,31 @@ export function alike(a: Path, b: Path, weight: Vec): number {
   return spread < 1e-9 ? 0 : shared / spread;
 }
 
+/** What the network knows, in the order of its outputs. */
+export type KnownId = 'squat' | 'pushup' | 'jack' | 'situp' | 'raise' | 'pullup' | 'bench';
+interface Trip { start: number; peak: number; end: number; on: number }
+/** Follows all the network's exercises at once. */
+class Trained {
+  readonly names: KnownId[]; private net: RepNets; private looker = new Looker(); private pulses: Pulse[]; private past: { t: number; far: number[]; on: number[] }[] = [];
+  constructor(w: Weights[]) { this.names = w[0].exercises as KnownId[]; this.net = new RepNets(w); this.pulses = this.names.map(() => new Pulse()); }
+  /** Reps that have just ended, as [exercise, rep]. */
+  read(f: Frame): [number, Trip][] {
+    const out: [number, Trip][] = [];
+    for (const r of this.net.read(f.t, this.looker.read(f))) {
+      this.past.push(r); while (this.past[0].t < r.t - 24) this.past.shift();
+      this.pulses.forEach((p, k) => { for (const e of p.update(r.t, r.far[k])) if (e.type === 'rep') { const during = this.past.filter(x => x.t >= e.start && x.t <= e.end); out.push([k, { start: e.start, peak: e.peak, end: e.end, on: during.reduce((a, x) => a + x.on[k], 0) / Math.max(1, during.length) }]); } });
+    }
+    return out;
+  }
+  far(t: number, k: number): number {
+    let i = this.past.length - 1; while (i > 0 && this.past[i].t > t) i--;
+    const a = this.past[i], b = this.past[i + 1]; if (!a) return 0; if (!b) return a.far[k];
+    return a.far[k] + (b.far[k] - a.far[k]) * clamp((t - a.t) / (b.t - a.t), 0, 1);
+  }
+  progress(k: number) { return clamp(this.pulses[k].value || 0, 0, 1); }
+  moving(k: number) { return this.pulses[k].moving; }
+}
+
 export class FreeCounter {
   count = 0;
   learned: Learned | null = null;
@@ -111,7 +107,13 @@ export class FreeCounter {
   private low = { u: 0, i: 0 }; private high = { u: 0, i: 0 }; private out = false;
   private smooth: Vec | null = null;
 
-  constructor(readonly tuning: Tuning = T) {}
+  /** The exercise the network is counting, or null while the general method does it. */
+  known: KnownId | null = null;
+  private trained: Trained | null; private at = -1; private runs: Trip[][] = [];
+  /** The middle of every rep the general method has counted. */
+  private done: number[] = [];
+
+  constructor(readonly tuning: Tuning = T, weights: Weights[] | null = learned as Weights[]) { this.trained = weights && new Trained(weights); }
 
   private scale = 0;
   update({ t, world, image }: Frame): FreeEvent[] {
@@ -124,10 +126,54 @@ export class FreeCounter {
     for (let i = 0; i < N; i++) this.smooth[i] += (seen[i] - this.smooth[i]) * clamp((t - (last?.t ?? t)) * 1.5, 0, 1);
     this.past.push({ t, x, seen, c: mid(image[23], image[24]), size: this.scale });
     while (this.past.length && t - this.past[0].t > this.tuning.windows[this.tuning.windows.length - 1] + 1) { this.past.shift(); this.low.i--; this.high.i--; }
+    for (const [k, trip] of this.trained?.read({ t, world, image }) ?? []) this.trip(k, trip, t, events);
+    if (this.known) {
+      this.progress = this.trained!.progress(this.at);
+      const long = Math.max(4, this.learned!.seconds * 2.5);
+      if (t - this.lastRep > long && !this.trained!.moving(this.at)) { this.known = null; this.low = { u: this.along(this.learned!, x), i: this.past.length - 1 }; this.out = false; this.misses = 1; } // over to the general method
+      else return events;
+    }
     if (this.learned) this.follow(t, events);
     if (t - this.looked >= this.tuning.every) { this.looked = t; this.search(t, events); }
     return events;
   }
+
+  /** The network saw a rep of exercise `k`. */
+  private trip(k: number, trip: Trip, t: number, events: FreeEvent[]) {
+    this.which = k;
+    const { sure, still, pause } = this.tuning, mine = !!this.known && k === this.at, run = (this.runs[k] ??= []), last = run[run.length - 1], usual = run.length ? run.reduce((s, x) => s + x.end - x.start, 0) / run.length : 0;
+    // Hands go overhead in a jumping jack. A lateral raise looks much the same to the network, but stops at the shoulders.
+    const arms = this.past.filter(s => s.t >= trip.start && s.t <= trip.end).map(s => Math.max(s.x[2], s.x[3]));
+    if (trip.on < (mine ? still : sure) || (this.trained!.names[k] === 'jack' && arms.length && Math.max(...arms) < 1.2)) { if (!mine) run.length = 0; return; }
+    if (last && trip.start - last.end > Math.max(pause, usual)) run.length = 0;
+    run.push(trip); if (run.length > 6) run.shift();
+    const fresh = run.filter(x => (x.start + x.end) / 2 > this.since && x.start >= this.past[0].t);
+    if (mine) { for (const x of fresh) { this.count++; this.lastRep = t; this.since = x.end; this.learned!.reps++; this.learned!.seconds += 0.25 * (x.end - x.start - this.learned!.seconds); events.push({ type: 'rep', rep: this.cut(x, this.learned!.weight, this.learned!.path) }); } return; }
+    // Somebody else's exercise only takes over when it's the clearest of them all.
+    if (run.length < 3) { if (run.length === 2 && !this.learned && !this.maybe) { this.maybe = 2; this.guessed = t; events.push({ type: 'maybe', reps: [] }); } return; }
+    const score = (r: Trip[] = []) => r.slice(-3).filter(x => x.end > run[run.length - 3].start).reduce((s, x) => s + x.on * (x.end - x.start), 0);
+    if (this.runs.some((r, j) => r && j !== k && score(r) > score(run)) || (this.known && fresh.length < 3)) return;
+    // Two methods that agree need no referee.
+    if (this.learned && !this.known && this.done.filter(x => x >= run[0].start && x <= run[run.length - 1].end).length === run.length) return;
+    const reps = run.filter(x => x.start >= this.past[0].t), weight = new Float64Array(N).map((_, d) => clamp((this.smooth![d] - 0.2) / 0.5, 0.02, 1) * (d >= 15 && d !== 17 ? this.tuning.body : 1));
+    if (reps.length < 2) return;
+    const cuts = reps.map(x => this.cut(x, weight)), path = cuts[0].path.map((_, p) => new Float64Array(N).map((_, d) => cuts.reduce((s, r) => s + r.path[p][d], 0) / cuts.length));
+    for (const r of cuts) r.alike = alike(r.path, path, weight);
+    const a = path[0], b = path[LEVELS], way = new Float64Array(N).map((_, d) => (b[d] - a[d]) * weight[d]), long = Math.hypot(...way) || 1, middle = new Float64Array(N).map((_, d) => (a[d] + b[d]) / 2);
+    for (let d = 0; d < N; d++) way[d] /= long;
+    const L: Learned = { way, middle, weight, rest: 0, far: 1, path, reps: cuts.length, seconds: reps.reduce((s, x) => s + x.end - x.start, 0) / reps.length, match: cuts.reduce((s, r) => s + r.alike, 0) / cuts.length }, rest = this.along(L, a), far = this.along(L, b);
+    L.rest = rest; L.far = Math.abs(far - rest) < 1e-6 ? rest + 1 : far;
+    const old = this.learned ?? this.before, during = !this.known && !!this.learned && this.lastRep > run[0].start, same = during || (!!old && alike(old.path, path, weight) > 0.3), add = cuts.filter((_, i) => fresh.includes(reps[i]));
+    this.learned = L; this.before = null; this.known = this.trained!.names[k]; this.at = k; this.maybe = 0; this.misses = 0; this.refused = null; this.out = false; this.lastRep = t;
+    if (!add.length) return;
+    this.count += add.length; this.since = reps[reps.length - 1].end;
+    events.push({ type: 'learned', reps: add, same });
+  }
+  private cut(x: Trip, weight: Vec, model?: Path): FreeRep {
+    const near = (t: number) => { let i = this.past.length - 1; while (i > 0 && this.past[i].t > t) i--; return i; }, last = this.past.length - 1, a = Math.min(near(x.start), last - 2), b = clamp(near(x.peak), Math.max(0, a) + 1, last - 1);
+    return this.rep(i => this.trained!.far(this.past[i].t, this.which), Math.max(0, a), b, Math.max(b + 1, near(x.end)), weight, model);
+  }
+  private which = 0;
 
   /** Counts reps of the movement it knows. */
   private follow(t: number, events: FreeEvent[]) {
@@ -144,7 +190,7 @@ export class FreeCounter {
         if (this.low.i >= 0 && this.high.i > this.low.i) {
           const rep = this.rep(j => this.along(L, this.past[j].x), this.low.i, this.high.i, i, L.weight, L.path), long = rep.end - rep.start, paced = long >= k.shortest && Math.max(long, L.seconds) / Math.min(long, L.seconds) <= k.hurry;
           if (rep.alike >= Math.min(k.keep, k.loose * L.match) && paced && this.roamed(rep.start, rep.end) < k.roam) {
-            this.count++; this.misses = 0; this.refused = null; this.lastRep = t; this.since = t;
+            this.count++; this.misses = 0; this.refused = null; this.lastRep = t; this.since = t; this.done.push((rep.start + rep.end) / 2);
             const a = 0.25;
             L.reps++; L.seconds += a * (long - L.seconds);
             for (let p = 0; p < L.path.length; p++) for (let d = 0; d < N; d++) L.path[p][d] += a * (rep.path[p][d] - L.path[p][d]);
@@ -153,6 +199,7 @@ export class FreeCounter {
           } else if (paced && this.refused && rep.start - this.refused.end < L.seconds + 1 && alike(rep.path, this.refused.path, L.weight) >= k.again) {
             // The same thing twice in a row: that's the movement now.
             const pair = [this.refused, rep];
+            this.done.push(...pair.map(r => (r.start + r.end) / 2));
             this.count += 2; this.misses = 0; this.refused = null; this.lastRep = this.since = t;
             L.path = rep.path.map((p, j) => p.map((v, d) => (v + pair[0].path[j][d]) / 2)); L.seconds = (rep.end - pair[0].start) / 2; L.reps += 2;
             events.push({ type: 'learned', reps: pair, same: true });
@@ -216,6 +263,7 @@ export class FreeCounter {
     this.maybe = 0;
     const old = this.learned ?? this.before, same = !!old && alike(old.path, best.L.path, best.L.weight) > 0.3;
     this.learned = best.L; this.before = null;
+    this.done.push(...best.reps.map(r => (r.start + r.end) / 2));
     this.count += best.reps.length; this.misses = 0; this.refused = null; this.lastRep = this.since = t; this.out = false;
     this.low = { u: this.along(best.L, this.past[last].x), i: last };
     events.push({ type: 'learned', reps: best.reps, same });

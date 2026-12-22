@@ -3,7 +3,7 @@
 export interface Landmark { x: number; y: number; z: number; visibility: number }
 
 /** One camera frame. `image` is in pixels for the overlay, `world` is in metres with the hips at the origin and y down. */
-export interface Frame { t: number; image: Landmark[]; world: Landmark[] }
+export interface Frame { t: number; image: Landmark[]; world: Landmark[]; /** The picture's width and height, when it's known. */ size?: [number, number] }
 
 /** MediaPipe Pose numbering. */
 export const J = {

@@ -93,6 +93,8 @@ Everything runs in the browser. There is no server.
 
 **A body that can't fall apart.** A tracker's points jitter, and its limbs change length from frame to frame. The athlete takes only directions from it and keeps its own bone lengths. Feet stay planted until the picture shows them moving.
 
+**Counting that adapts to you.** For seven common exercises, a small network trained on real workout videos says how far into a rep you are, 15 times a second. A swing counts against the size of your own last few, so tired reps still count. Joint angles are only used to judge how good each rep was.
+
 **Counting without knowing the exercise.** Free mode turns each frame into joint angles and finds the combination that's repeating. A rep counts only if the whole body follows the same path as the ones before, so most fidgeting doesn't.
 
 **The benefit of the doubt.** On a slow machine, the bottom of a fast squat falls between two camera frames. FitForm works out how much further you could have gone in that gap, and doesn't call a rep shallow unless it's sure.
@@ -108,17 +110,21 @@ Everything runs in the browser. There is no server.
 | What | Result | Tested on |
 |---|---|---|
 | Coached squats | 8 of 8 reps and no false corrections, three times out of three | One real phone clip, filmed at 45 degrees and played as the camera |
-| Coached exercises on a slow machine | 434 of 440 clean sets counted right, none corrected by mistake | A scripted figure at 6 frames a second, with a quarter of the frames lost |
-| Free mode, exactly right | 30% | 151 labelled workout videos it was never tuned on |
-| Free mode, within one rep | 53% | The same videos |
-| Free mode, nobody exercising | Counted something twice, 8 reps in all | 24 minutes of simulated walking, stretching and picking things up |
+| Coached jumping jacks, within one rep | 80% of sets | 15 labelled workout videos |
+| Coached squats, within one rep | 67% of sets | 15 labelled workout videos |
+| Coached push-ups, within one rep | 61% of sets | 18 labelled workout videos |
+| Coached sit-ups, within one rep | 28% of sets | 18 labelled workout videos |
+| Wrong corrections | 3 in 599 squats and jumping jacks | The same videos, checked by eye |
+| Free mode, within one rep | 54% of sets | 130 labelled workout videos |
+| Free mode, nobody exercising | 5 reps, all at one moment | 24 minutes of simulated walking, stretching and picking things up |
+| Coached exercises on a slow machine | 85 of 88 clean sets counted right, one rep corrected by mistake | A scripted figure at 6 frames a second, with a quarter of the frames lost |
 | How closely the athlete copies you | Within 3 degrees in a typical frame, within 11 in 19 of 20 | Knees, hips, back and arms in the real clip, against the tracker |
 | From the coach's decision to its voice | 42 ms (median) | Headless Chromium on Linux |
 | From the camera frame to the voice | About 200 ms (median) | The same machine, which has no graphics card |
 
-**Free mode fell short of its goal,** which was to beat 60% within one rep. It does best on jumping jacks (81%), squats (72%) and pull-ups (68%), and badly on bench presses and pommel horse, where the tracker loses the body. The [full results](web/eval/README.md) show every exercise.
+**These fell short of the goals,** which were 90%, 75%, 70% and 60% for the coached exercises and 60% for free mode. So push-ups and sit-ups only count for now, with corrections off, and the app says so before you start. Settings were chosen on these same videos, so expect a bit less on new ones. A separate test set waits until the app is finished. The [full results](web/eval/README.md) show every exercise.
 
-**Only the squat has been checked on a real person.** The other coached exercises and most form mistakes have been tested with a scripted figure. One camera also has to guess at depth, so expect mistakes when a limb is hidden.
+**The other eight coached exercises are less tested.** They and most form mistakes have only been tried with a scripted figure, and the app marks them. One camera also has to guess at depth, so expect mistakes when a limb is hidden.
 
 ```bash
 npm test
@@ -207,7 +213,7 @@ FitformAPP/
 │   ├── src/voice/         plays the clips
 │   ├── public/voice/      the recorded clips
 │   ├── tools/body/        turns two Rocketbox characters into the athletes
-│   ├── eval/              how well free mode counts
+│   ├── eval/              how well it counts, and how the rep network is trained
 │   ├── tests/             unit tests, with landmarks from a real clip
 │   └── e2e/               whole workouts in a real browser
 └── prototype/             the 2023 Streamlit app and its tests

@@ -3,7 +3,7 @@ import { ALL, EXERCISES, type ExerciseId } from '../engine/exercises';
 import type { Block } from '../engine/session';
 import type { Room } from '../scene/stage';
 import { dial } from './dial';
-import { depthWord, PLACE, plural } from './words';
+import { depthWord, PLACE, plural, TRUST } from './words';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 export interface Setting { sets: number; reps: number; rest: number; weight?: number; depth?: number }
@@ -60,7 +60,7 @@ export class Builder {
   private dials() {
     const s = this.setting, e = EXERCISES[this.chosen], w = e.weight, out: HTMLElement[] = [];
     if (s.weight !== undefined && w) out.push(dial({ name: 'Weight', min: w.hold === 'each' ? 1 : 20, max: w.most, step: w.step, value: s.weight, plates: w.hold !== 'each', read: v => [String(v), w.hold === 'each' ? 'kg each' : 'kg'], on: v => { this.change({ weight: v }); this.onChange('weight'); } }).el);
-    if (s.depth !== undefined && e.depth) out.push(dial({ name: 'Depth', min: e.depth[1], max: e.depth[0], step: 1, value: s.depth, flip: true, read: v => [depthWord(this.chosen, v)], on: v => { this.change({ depth: v }); this.onChange('depth'); } }).el);
+    if (s.depth !== undefined && e.depth && e.trust !== 'counts') out.push(dial({ name: 'Depth', min: e.depth[1], max: e.depth[0], step: 1, value: s.depth, flip: true, read: v => [depthWord(this.chosen, v)], on: v => { this.change({ depth: v }); this.onChange('depth'); } }).el);
     out.push(dial({ name: 'Sets', min: 1, max: 8, step: 1, value: s.sets, read: v => [String(v)], on: v => this.change({ sets: v }) }).el);
     out.push(e.timed ? dial({ name: 'Hold', min: 15, max: 120, step: 5, value: s.reps, read: v => [String(v), 'seconds'], on: v => this.change({ reps: v }) }).el : dial({ name: 'Reps', min: 1, max: 30, step: 1, value: s.reps, read: v => [String(v)], on: v => this.change({ reps: v }) }).el);
     out.push(dial({ name: 'Rest', min: 15, max: 240, step: 15, value: s.rest, read: v => [String(v), 'seconds'], on: v => this.change({ rest: v }) }).el);
@@ -71,7 +71,7 @@ export class Builder {
     const has = this.plan.some(b => b.exercise === this.chosen);
     $('start').textContent = this.plan.length ? 'Start workout' : `Start ${EXERCISES[this.chosen].name.toLowerCase()}`;
     $('add').textContent = has ? `Update ${EXERCISES[this.chosen].name.toLowerCase()}` : this.plan.length ? `Add ${EXERCISES[this.chosen].name.toLowerCase()}` : 'Add more exercises';
-    $('stand').textContent = `${PLACE[EXERCISES[this.chosen].stand]}, about three steps back.`;
+    $('stand').textContent = `${PLACE[EXERCISES[this.chosen].stand]}, about three steps back.${TRUST[EXERCISES[this.chosen].trust]}`;
     $('plan-box').hidden = !this.plan.length;
     $('plan').replaceChildren(...this.plan.map((b, i) => {
       const li = document.createElement('li'), x = document.createElement('button'), e = EXERCISES[b.exercise];

@@ -1,7 +1,8 @@
 // Names a movement the free counter has learned, by comparing it with how the drawn lifter does each known exercise.
 import { ALL, type ExerciseId } from './exercises';
 import { partway, pose, shoot, type Camera, type Move } from './figure';
-import { alike, describe, LEVELS, N, type Learned, type Vec } from './free';
+import { describe, N, type Vec } from './features';
+import { alike, LEVELS, type Learned } from './free';
 
 const HEIGHTS = new Set([15, 16]); // where the body is in the picture says nothing about posture
 const CAMERA: Camera = { yaw: 30, width: 640, height: 720 };

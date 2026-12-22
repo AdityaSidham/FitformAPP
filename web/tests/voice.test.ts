@@ -63,7 +63,7 @@ describe('the recordings', () => {
     const source = ['engine/session.ts', 'engine/cues.ts', 'engine/freeplay.ts', 'main.ts'].map(f => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')).join();
     const fixed = [...source.matchAll(/'((?:ready|grind|last|finish|replay|rest\.ten|(?:next|set|praise|frame|hold|free)\.\w+))'/g)].map(m => m[1]);
     expect(new Set(fixed).size).toBeGreaterThan(20);
-    const made = [...IDS.map(e => `intro.${e}`), 'frame.feet', 'frame.body', 'frame.arms', ...Object.values(FAULTS).flat().map(f => `cue.${f}`), ...[...NUMBERS.values()].slice(1).map(n => `count.${n}`),
+    const made = [...IDS.map(e => `intro.${e}`), 'frame.feet', 'frame.body', 'frame.arms', 'frame.left', 'frame.right', 'frame.back', 'frame.still', 'frame.nobody', 'tip.slower', 'free.name.front', 'free.name.pullup', 'free.name.bench', ...Object.values(FAULTS).flat().map(f => `cue.${f}`), ...[...NUMBERS.values()].slice(1).map(n => `count.${n}`),
       ...IDS.filter(e => !TIMED.includes(e)).map(e => `free.name.${e}`), ...[2, 3, 4].map(n => `free.got.${n}`), ...[...NUMBERS.values()].slice(1).map(n => `talk.got.${n}`)];
     expect([...fixed, ...made].filter(l => !clips[l])).toEqual([]);
   });
