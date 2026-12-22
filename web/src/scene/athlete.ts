@@ -1,5 +1,5 @@
-// The chalk athlete. One mesh, posed bone by bone from a Posture. Clothes, chalk grain and the red marks are drawn by the shader.
-import { Color, DoubleSide, FrontSide, Group, Matrix4, MeshBasicMaterial, MeshPhysicalMaterial, SkinnedMesh, Vector3, Vector4, type Bone, type Skeleton as ThreeSkeleton } from 'three';
+// The athlete. One mesh, posed bone by bone from a Posture. The red marks and the see-through blue body are drawn by the shader.
+import { Color, FrontSide, Group, Matrix4, MeshBasicMaterial, MeshPhysicalMaterial, SkinnedMesh, SRGBColorSpace, TextureLoader, Vector3, Vector4, type Bone, type Skeleton as ThreeSkeleton, type Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BONES, REST, type BoneName, type Build, type Posture } from '../engine/skeleton';
 
@@ -25,20 +25,19 @@ float hash3(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yx
 float grain(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z); }
-`;
-/** How far inside the singlet a point is, in metres. Everything is measured on the starting pose. */
-const SINGLET = /* glsl */`
 float ss(float a, float b, float x) { float k = clamp((x - a) / (b - a), 0., 1.); return k * k * (3. - 2. * k); }
-float around(vec2 p, vec2 c, vec2 r) { vec2 q = (p - c) / r; return (length(q) - 1.) * min(r.x, r.y); }
-float singlet(vec3 p) {
-  p.y *= 1.73 / uTall; p.x *= 1.73 / uTall;
-  float x = abs(p.x), front = smoothstep(-.03, .05, p.z);
-  float hem = p.y - .665 - .02 * smoothstep(.08, .2, x);
-  float arm = around(vec2(x, p.y), vec2(.232, 1.34), vec2(.098, .20));
-  float neck = around(vec2(x, p.y), vec2(0., 1.49), vec2(.094, mix(.17, .24, front)));
-  float side = mix(.315, .205, smoothstep(.92, 1.08, p.y)) - x;
-  return min(min(min(hem, side), 1.56 - p.y), min(arm, neck));
-}`;
+`;
+
+const pictures = new Map<string, Promise<Texture>>();
+function picture(name: string, colour = false): Promise<Texture> {
+  if (!pictures.has(name)) pictures.set(name, new TextureLoader().loadAsync(`${import.meta.env.BASE_URL}body/${name}.webp`).then(t => {
+    if (colour) t.colorSpace = SRGBColorSpace;
+    t.flipY = false; t.anisotropy = 4;
+    return t;
+  }));
+  return pictures.get(name)!;
+}
+interface Paint { skin: Texture; bumps: Texture; rough: Texture }
 
 export interface Look { build?: Build; ghost?: boolean }
 
@@ -49,9 +48,12 @@ export class Athlete {
   private rest: Record<BoneName, Vector3>;
   private u: Record<string, { value: unknown }>;
 
-  static async make(look: Look = {}) { return new Athlete(await load(look.build ?? 'man'), look.build ?? 'man', !!look.ghost); }
+  static async make({ build = 'man', ghost = false }: Look = {}) {
+    const [body, skin, bumps, rough] = await Promise.all([load(build), ...(ghost ? [] : [picture(`${build}-skin`, true), picture(`${build}-bumps`), picture(`${build}-rough`)])]);
+    return new Athlete(body, build, ghost, ghost ? undefined : { skin, bumps, rough });
+  }
 
-  private constructor(source: SkinnedMesh, readonly build: Build, readonly ghost: boolean) {
+  private constructor(source: SkinnedMesh, readonly build: Build, readonly ghost: boolean, paint?: Paint) {
     this.rest = REST[build];
     const mesh = (this.mesh = new SkinnedMesh(source.geometry));
     const order = source.skeleton.bones.map(b => b.name), bones = source.skeleton.bones.map(b => { const c = b.clone(false); c.matrixAutoUpdate = false; c.matrixWorldAutoUpdate = false; return c; });
@@ -63,10 +65,11 @@ export class Athlete {
     mesh.castShadow = !ghost; mesh.receiveShadow = !ghost;
     const size = source.skeleton.boneInverses[0].elements[0];
     this.u = {
-      uScale: { value: size }, uTall: { value: build === 'man' ? 1.73 : 1.59 }, uMarks: { value: Array.from({ length: MARKS }, () => new Vector4(0, 0, 0, 0)) }, uRed: { value: RED },
-      uCloth: { value: ghost ? BLUE.clone().multiplyScalar(0.55) : RUBBER.clone() }, uSeen: { value: new Float32Array(bones.length).fill(1) }, uShow: { value: 1 }, uGhost: { value: ghost ? 1 : 0 },
+      uScale: { value: size }, uMarks: { value: Array.from({ length: MARKS }, () => new Vector4(0, 0, 0, 0)) }, uRed: { value: RED },
+      uSeen: { value: new Float32Array(bones.length).fill(1) }, uShow: { value: 1 }, uGhost: { value: ghost ? 1 : 0 },
     };
-    mesh.material = this.surface();
+    mesh.material = this.surface(paint);
+    mesh.updateMorphTargets();
     this.group.add(mesh);
     if (ghost) { // fill in its depth first, so only the front of the see-through body shows
       const front = new SkinnedMesh(source.geometry, new MeshBasicMaterial({ colorWrite: false }));
@@ -75,30 +78,23 @@ export class Athlete {
     }
   }
 
-  private surface() {
+  private surface(paint?: Paint) {
     const m = new MeshPhysicalMaterial(this.ghost
       ? { color: BLUE, roughness: 0.35, transparent: true, depthWrite: true, side: FrontSide, clearcoat: 0.4 }
-      : { color: CHALK, roughness: 0.86, sheen: 0.55, sheenRoughness: 0.55, sheenColor: CHALK, side: DoubleSide });
+      : { map: paint!.skin, normalMap: paint!.bumps, roughnessMap: paint!.rough, roughness: 1, specularIntensity: 0.6, side: FrontSide });
     m.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, this.u);
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nattribute vec4 _hollow; uniform float uScale, uSeen[${this.bones.length}]; varying vec3 vRest; varying vec2 vHollow; varying float vSeen;`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvRest = position * uScale; vHollow = _hollow.xy;\nvSeen = uSeen[int(skinIndex.x)] * skinWeight.x + uSeen[int(skinIndex.y)] * skinWeight.y + uSeen[int(skinIndex.z)] * skinWeight.z + uSeen[int(skinIndex.w)] * skinWeight.w;`);
+        .replace('#include <common>', `#include <common>\nuniform float uScale, uSeen[${this.bones.length}]; varying vec3 vRest; varying float vSeen;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvRest = position * uScale;\nvSeen = uSeen[int(skinIndex.x)] * skinWeight.x + uSeen[int(skinIndex.y)] * skinWeight.y + uSeen[int(skinIndex.z)] * skinWeight.z + uSeen[int(skinIndex.w)] * skinWeight.w;`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nuniform float uTall, uShow, uGhost; uniform vec4 uMarks[${MARKS}]; uniform vec3 uRed, uCloth; varying vec3 vRest; varying vec2 vHollow; varying float vSeen;\n${NOISE}${SINGLET}`)
+        .replace('#include <common>', `#include <common>\nuniform float uShow, uGhost; uniform vec4 uMarks[${MARKS}]; uniform vec3 uRed; varying vec3 vRest; varying float vSeen;\n${NOISE}`)
         .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
           float speck = grain(vRest * 420.), dust = grain(vRest * 38.);
           if (min(vSeen, uShow) < .985 && hash3(floor(vRest * 260.)) * .98 > min(vSeen, uShow)) discard;
-          float inside = singlet(vRest), edge = max(fwidth(inside), 1e-5), cloth = smoothstep(-edge, edge, inside);
-          float seam = ss(edge, -edge, abs(inside - .007) - .0012) + ss(edge, -edge, abs(inside - .0115) - .0007);
-          float line = (vHollow.x - .5) * .9 + (vHollow.y - .5) * .75;
-          vec3 skin = diffuseColor.rgb * (1. + line * mix(.62, .3, uGhost)) * (.95 + .07 * dust + .03 * speck);
-          vec3 fabric = uCloth * (1. + line * .8) * (.9 + .2 * speck) + seam * .05;
-          diffuseColor.rgb = mix(skin, fabric, cloth);
           float hot = 0.;
           for (int i = 0; i < ${MARKS}; i++) if (uMarks[i].w != 0.) { float d = distance(vRest, uMarks[i].xyz) / abs(uMarks[i].w); hot = max(hot, ss(1., .25, d + (dust - .5) * .5 + (speck - .5) * .25)); }
           diffuseColor.rgb = mix(diffuseColor.rgb, uRed, hot);`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .62, cloth * (1. - uGhost));')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uRed * hot * .55;')
         .replace('#include <opaque_fragment>', `float rimGlow = pow(1. - saturate(dot(normalize(vViewPosition), normal)), 2.2);\nif (uGhost > .5) { outgoingLight += diffuseColor.rgb * rimGlow * 1.6; diffuseColor.a *= .34 + .6 * rimGlow; }\n#include <opaque_fragment>`);
     };
@@ -131,6 +127,8 @@ export class Athlete {
     const names = this.mesh.skeleton.bones.map(b => b.name), list = this.u.uSeen.value as Float32Array;
     for (const b of BONES) list[names.indexOf(b.replace('.', '_'))] = of(b);
   }
+  /** 0 is open and 1 is shut. Relaxed eyelids rest a little below wide open. */
+  set eyes(shut: number) { if (this.mesh.morphTargetInfluences) this.mesh.morphTargetInfluences[0] = 0.16 + 0.84 * shut; }
   set show(k: number) { this.u.uShow.value = k; this.group.visible = k > 0.01; }
 }
 

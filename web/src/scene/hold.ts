@@ -11,7 +11,7 @@ const SIDES: Side[] = ['L', 'R'], LEFT = new Vector3(1, 0, 0);
 const SHELF = new Vector3(0, -0.055, -0.128);
 
 export function hold(sk: Skeleton, p: Posture, how: Hold): Held[] {
-  if (how === 'none') { SIDES.forEach(s => fingers(sk, p, s, 0.22)); return []; }
+  if (how === 'none') { SIDES.forEach(s => fingers(sk, p, s, sk.pressing(p, s) ? -1 : 0.12)); return []; }
   const chest = LEFT.clone().applyQuaternion(p.turn.chest), hands = SIDES.map(s => sk.held(p, s));
   let out: Held[];
   if (how === 'each') {

@@ -130,12 +130,12 @@ export function pose(m: Move): P[] {
     });
   }
   // The head follows the spine, but looks ahead more than the chest does.
-  const lying = Math.abs(spine![1]) < 0.75 && ex !== 'deadlift' && ex !== 'row', up = (lying ? spine! : [0, 1 + spine![1], spine![2]].map((x, _, a) => x / Math.hypot(...(a as P)))) as P, face: P = [0, -up[2], up[1]];
+  const lying = ex === 'pushup' || ex === 'plank' || ex === 'situp' || ex === 'bridge', up = (lying ? spine! : [0, 1.6 + spine![1], spine![2]].map((x, _, a) => x / Math.hypot(...(a as P)))) as P, face: P = [0, -up[2], up[1]];
   void front!;
   const head = add(add(chest!, up, L.neck), face, 0.04);
   for (let i = 1; i <= 6; i++) pts[i] = add(add(head, [i <= 3 ? 0.03 : -0.03, 0, 0]), add([0, 0, 0], up, 0.03), 1).map((x, k) => x + face[k] * 0.06) as P;
   pts[0] = add(head, face, 0.09);
-  each((s, side) => { pts[7 + s] = add(add(head, [side * 0.075, 0, 0]), up, 0.02); pts[9 + s] = add(add(head, [side * 0.025, 0, 0]), add([0, 0, 0], face, 0.07), 1).map((x, k) => x - up[k] * 0.05) as P; });
+  each((s, side) => { pts[7 + s] = add(add(head, [side * 0.075, 0, 0]), up, 0.011); pts[9 + s] = add(add(head, [side * 0.025, 0, 0]), add([0, 0, 0], face, 0.07), 1).map((x, k) => x - up[k] * 0.05) as P; });
   return pts;
 }
 
