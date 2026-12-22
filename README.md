@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<a href="https://adityasidham.site/FitForm.html"><img src=".github/readme/banner.jpg" alt="FitForm. A webcam coach that counts a rep only when the form is right. Patent application 202421099595. Built by Aditya Sidham." width="100%"></a>
+<a href="https://adityasidham.site/fitform"><img src=".github/readme/banner.jpg" alt="FitForm. A webcam coach that counts a rep only when the form is right. Patent application 202421099595. Built by Aditya Sidham." width="100%"></a>
 
 <br>
 
@@ -12,7 +12,7 @@
 ![OpenCV](https://img.shields.io/badge/OpenCV-video-5C3EE8?style=flat-square&logo=opencv&logoColor=white&labelColor=0D1424)
 ![Streamlit](https://img.shields.io/badge/Streamlit-UI-FF4B4B?style=flat-square&logo=streamlit&logoColor=white&labelColor=0D1424)
 
-**[Case study](https://adityasidham.site/FitForm.html)** &nbsp;|&nbsp; **[See it](#see-it)** &nbsp;|&nbsp; **[How it works](#how-it-works)** &nbsp;|&nbsp; **[Run it](#run-it)** &nbsp;|&nbsp; **[Patent](#patent-application)**
+**[Case study](https://adityasidham.site/fitform)** &nbsp;|&nbsp; **[See it](#see-it)** &nbsp;|&nbsp; **[How it works](#how-it-works)** &nbsp;|&nbsp; **[Run it](#run-it)** &nbsp;|&nbsp; **[Patent](#patent-application)**
 
 </div>
 
@@ -61,7 +61,7 @@ The later version of FitForm (2024) built on this prototype:
 - **Steady under real conditions.** Confidence filtering and temporal smoothing kept it at **25 FPS on a laptop CPU** and cut false rep counts by **30% across 120 annotated clips**, including fast and partly hidden movements.
 - **Session logs.** Per-exercise counts are collected with Pandas for review after the workout.
 
-The full write-up is in the [case study](https://adityasidham.site/FitForm.html).
+The full write-up is in the [case study](https://adityasidham.site/fitform).
 
 ## Run it
 
