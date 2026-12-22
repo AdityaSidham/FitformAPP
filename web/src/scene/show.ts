@@ -220,13 +220,21 @@ export class Show {
     }
     const p = this.sk.solve(pts);
     p.at.hips.y -= this.sk.lowest(p); this.sk.place(p.at, p.turn, p.stretch, this.sk.shape, p.at.hips.clone());
-    if (LYING.has(ex)) this.sk.lie(p);
+    if (LYING.has(ex)) this.sk.lie(p); else if (ex === 'lunge') this.sk.settle(p);
     const mid = LYING.has(ex) ? this.along(p) : p.at['foot.L'].clone().add(p.at['foot.R']).multiplyScalar(0.5);
     p.at.hips.x -= mid.x; p.at.hips.z -= mid.z; this.sk.place(p.at, p.turn, p.stretch, this.sk.shape, p.at.hips.clone());
     return p;
   }
   /** The middle of a body that's lying down. It doesn't depend on the rep, so the body stays put. */
   private along(p: Posture): Vector3 { const feet = p.at['foot.L'].clone().add(p.at['foot.R']).multiplyScalar(0.5), head = feet.z > p.at.hips.z ? -1 : 1; return feet.add(new Vector3(0, 0, head * 0.62)); }
+
+  private lids = { next: 2, t: 9 };
+  /** Everybody blinks every few seconds, now and then twice. */
+  private blink(dt: number): number {
+    const l = this.lids; l.t += dt;
+    if ((l.next -= dt) <= 0) { l.t = 0; l.next = Math.random() < 0.15 ? 0.32 : 2.2 + Math.random() * 3.6; }
+    return l.t < 0.07 ? l.t / 0.07 : Math.max(0, 1 - (l.t - 0.07) / 0.13);
+  }
 
   private dress(dt: number, p: Posture) {
     const a = this.act, sk = this.body, load = a.load, wanted = load.how !== 'none' && !this.script && (a.kind !== 'mirror' || this.ready(a.mirror, load.how));
@@ -239,7 +247,7 @@ export class Show {
     } else hold(sk, p, 'none');
     if (!this.script) this.weight.tick(dt, wanted, held, this.calm);
     this.held = held;
-    this.hero.pose(p);
+    this.hero.pose(p); this.hero.eyes = this.calm ? 0 : this.blink(dt);
     if (a.kind === 'mirror') this.hero.sure(b => a.mirror.sure[b]); else this.hero.sure(() => 1);
 
     this.red += ((this.fix ? 1 : 0) - this.red) * near(7, dt);

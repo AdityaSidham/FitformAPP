@@ -206,7 +206,7 @@ FitformAPP/
 │   ├── src/ui/            the workout builder and screens
 │   ├── src/voice/         plays the clips
 │   ├── public/voice/      the recorded clips
-│   ├── tools/body/        builds the athletes from MakeHuman
+│   ├── tools/body/        turns two Rocketbox characters into the athletes
 │   ├── eval/              how well free mode counts
 │   ├── tests/             unit tests, with landmarks from a real clip
 │   └── e2e/               whole workouts in a real browser
@@ -217,7 +217,7 @@ FitformAPP/
 
 ## Credits
 
-Pose tracking is [MediaPipe](https://github.com/google-ai-edge/mediapipe) and the voice is [Kokoro](https://github.com/hexgrad/kokoro) (both Apache 2.0). The recordings are checked with NVIDIA's [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) (CC BY 4.0), run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0). The test landmarks come from a squat clip in [phone2humanoid](https://github.com/samuelogundipe/phone2humanoid) (MIT). The 3D is drawn with [three.js](https://github.com/mrdoob/three.js) (MIT), and the athletes are built from [MakeHuman](https://github.com/makehumancommunity/makehuman)'s body (CC0). Free mode was tested on [RepCount](https://arxiv.org/abs/2204.01018). Type is [Anybody](https://github.com/Etcetera-Type-Co/Anybody) and [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) (OFL).
+Pose tracking is [MediaPipe](https://github.com/google-ai-edge/mediapipe) and the voice is [Kokoro](https://github.com/hexgrad/kokoro) (both Apache 2.0). The recordings are checked with NVIDIA's [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) (CC BY 4.0), run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0). The test landmarks come from a squat clip in [phone2humanoid](https://github.com/samuelogundipe/phone2humanoid) (MIT). The 3D is drawn with [three.js](https://github.com/mrdoob/three.js) (MIT), and the athletes are characters from Microsoft's [Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) library (MIT, [licence](web/public/body/LICENSE.txt)) in FitForm's kit. Free mode was tested on [RepCount](https://arxiv.org/abs/2204.01018). Type is [Anybody](https://github.com/Etcetera-Type-Co/Anybody) and [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) (OFL).
 
 ## Author
 

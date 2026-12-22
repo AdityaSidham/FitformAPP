@@ -31,7 +31,7 @@ export class Mirror {
   sure = Object.fromEntries(BONES.map(b => [b, 1])) as Record<BoneName, number>;
   private clear: Record<string, boolean> = {};
   private root = new Vector3(); private planted: Partial<Record<Side, Planted>> = {}; private still: Record<Side, number> = { L: 0, R: 0 };
-  private was: Frame | null = null; private scale = 0;
+  private was: Frame | null = null; private scale = 0; private prone = false;
   private sizes: Record<keyof Shape, { sum: number; n: number }> = { trunk: { sum: 0, n: 0 }, shoulders: { sum: 0, n: 0 }, upperArm: { sum: 0, n: 0 }, foreArm: { sum: 0, n: 0 }, thigh: { sum: 0, n: 0 }, shin: { sum: 0, n: 0 } };
 
   constructor(build: Build = 'man') { this.sk = new Skeleton(build); }
@@ -89,7 +89,7 @@ export class Mirror {
     sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips);
     const spots: Partial<Record<Side, Vector3>> = {}, stance = stanceOf(f.world);
     SIDES.forEach((s, i) => {
-      const slope = new Vector3(0, 0, 1).applyQuaternion(p.turn[`foot.${s}`]).y, level = stance === 'squat' || slope > (stance === 'other' ? -0.66 : -0.5);
+      const slope = sk.slope(p, s), level = stance === 'squat' || slope > (stance === 'other' ? -0.66 : -0.5);
       const foot = p.at[`foot.${s}`], now = f.image[i ? 27 : 28];
       if (!this.planted[s] && this.still[s] >= 0.12 && foot.y < sole + 0.1) {
         this.planted[s] = { at: new Vector3(foot.x, level ? sole : foot.y, foot.z), seen: { x: now.x, y: now.y }, flat: level, off: 0 };
@@ -104,10 +104,12 @@ export class Mirror {
     // Both feet have to be within reach of the hips.
     const leg = 0.997 * (sk.rest['thigh.L'].distanceTo(sk.rest['shin.L']) * sk.shape.thigh + sk.rest['shin.L'].distanceTo(sk.rest['foot.L']) * sk.shape.shin);
     for (let pass = 0; pass < 3; pass++) for (const s of SIDES) if (spots[s]) { const to = spots[s]!.clone().sub(p.at[`thigh.${s}`]), over = to.length() - leg; if (over > 0) { p.at.hips.addScaledVector(to.normalize(), over); sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips); } }
-    if (Object.keys(spots).length) sk.stand(p, spots);
-    sk.lie(p, spots);
+    // Face down you stand on your toes, so the legs stay as straight as they are. Otherwise they bend to reach the feet's places.
+    const prone = (this.prone = new Vector3(0, 0, 1).applyQuaternion(p.turn.chest).y < -0.85 && p.at.hips.y < 0.6), stand = Object.keys(spots).length > 0 && !prone;
+    if (stand) sk.stand(p, spots);
+    sk.lie(p, stand ? spots : {});
     const low = sk.lowest(p);
-    if (low < -0.005) { p.at.hips.y -= low; sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips); if (Object.keys(spots).length) sk.stand(p, spots); }
+    if (low < -0.005) { p.at.hips.y -= low; sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips); if (stand) sk.stand(p, spots); }
   }
 
   /** Moves what's on screen towards the latest frame. Call it once for every picture drawn. */
@@ -123,7 +125,7 @@ export class Mirror {
     }
     p.at.hips = p.at.hips.clone().lerp(target.at.hips, k);
     sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips);
-    sk.stand(p, { L: feet[0], R: feet[1] });
+    if (!this.prone) sk.stand(p, { L: feet[0], R: feet[1] });
     for (const b of BONES) this.sure[b] += ((this.clear[b] === false ? 0 : 1) - this.sure[b]) * (1 - Math.exp(-dt * 5));
     return p;
   }
