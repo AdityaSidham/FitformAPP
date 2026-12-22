@@ -43,13 +43,13 @@ flowchart LR
 
 1. **Pose.** MediaPipe Pose finds 33 body landmarks in each frame, at a minimum detection and tracking confidence of 0.5.
 2. **Angles.** For each exercise, three landmarks make a joint angle, computed with `arctan2` and folded into 0 to 180 degrees.
-3. **State machines.** Each exercise has a "down" and an "up" threshold. A rep only counts on a full cycle, so partial movements never register.
+3. **State machines.** Each exercise has a "down" and an "up" threshold. A rep only counts on a full cycle, so a movement that stops short of either one doesn't register. This checks range of motion only. It doesn't judge knees, back or tempo.
 
 | Exercise | Angle | Counts a rep when |
 |---|---|---|
 | Bicep curl, left and right | shoulder, elbow, wrist | the arm opens past 160° and then closes under 30° |
 | Shoulder press | hip, shoulder, elbow | the arm drops to 109° or less and then rises past 169° |
-| Squat | hip, knee, ankle | the leg is straight past 150° and then bends under 130° |
+| Squat | hip, knee, ankle | the leg bends to 100° or less and then stands back up past 150° |
 
 <p align="right"><a href="#readme-top">Back to top</a></p>
 
@@ -58,7 +58,7 @@ flowchart LR
 The later version of FitForm (2024) built on this prototype:
 
 - **Live corrections.** An OpenCV overlay shows the skeleton, stage, angle and counters on the video, so form can be fixed mid-set.
-- **Steady under real conditions.** Confidence filtering and temporal smoothing kept it at **25 FPS on a laptop CPU** and cut false rep counts by **30% across 120 annotated clips**, including fast and partly hidden movements.
+- **Steady under real conditions.** Confidence filtering and temporal smoothing kept it at **25 FPS on a laptop CPU** and cut false rep counts by **30% across 120 annotated clips**, including fast and partly hidden movements. That test was run in 2024, and its clips and script aren't in this repository.
 - **Session logs.** Per-exercise counts are collected with Pandas for review after the workout.
 
 The full write-up is in the [case study](https://adityasidham.site/fitform).
@@ -69,7 +69,7 @@ Run it on a computer with a webcam. A cloud environment such as Codespaces has n
 
 ```bash
 git clone https://github.com/AdityaSidham/FitformAPP.git
-cd FitformAPP
+cd FitformAPP/prototype
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirement.txt
 streamlit run Experimentation.py
@@ -77,9 +77,9 @@ streamlit run Experimentation.py
 
 Open the local URL Streamlit prints, press **Start Detection** and step back until your whole body is in frame. Press **Stop Detection** to release the camera. On macOS, allow camera access for your terminal the first time.
 
-Versions are pinned on purpose. MediaPipe 1.x removed the `mp.solutions` API this prototype uses, so `requirement.txt` holds MediaPipe 0.10.21 with the matching NumPy, OpenCV and Streamlit. Use Python 3.9 to 3.12.
+Versions are pinned on purpose. MediaPipe 1.x removed the `mp.solutions` API this prototype uses, so `prototype/requirement.txt` holds MediaPipe 0.10.21 with the matching NumPy, OpenCV and Streamlit. Use Python 3.9 to 3.12.
 
-`packages.txt` lists the system libraries OpenCV needs on Debian-based hosts (`libgl1`).
+`prototype/packages.txt` lists the system libraries OpenCV needs on Debian-based hosts (`libgl1`).
 
 ## Patent application
 
@@ -89,11 +89,14 @@ Versions are pinned on purpose. MediaPipe 1.x removed the `mp.solutions` API thi
 
 ```text
 FitformAPP/
-├── Experimentation.py     the Streamlit app: capture, pose, angles, counters
-├── Fitform.png            header image shown in the app
-├── requirement.txt        pinned Python dependencies
-├── packages.txt           system packages for Debian-based hosts
-└── .devcontainer/         dev container config
+├── prototype/
+│   ├── Experimentation.py     the Streamlit app: capture, pose, drawing
+│   ├── rules.py               joint angles and the rep rules
+│   ├── test_rules.py          tests for the rules
+│   ├── Fitform.png            header image shown in the app
+│   ├── requirement.txt        pinned Python dependencies
+│   └── packages.txt           system packages for Debian-based hosts
+└── .devcontainer/             dev container config
 ```
 
 <p align="right"><a href="#readme-top">Back to top</a></p>
