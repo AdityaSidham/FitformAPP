@@ -37,6 +37,13 @@ try { if (localStorage.getItem('athlete') === 'woman') cast = 'woman'; } catch {
 const builder = new Builder();
 const load = (b: Pick<Block, 'exercise' | 'weight'>) => ({ how: b.weight === undefined ? 'none' as const : EXERCISES[b.exercise].weight?.hold ?? 'none' as const, kg: b.weight ?? 0 });
 
+/** The small picture takes the camera's own shape, so your head and feet are never cut off. */
+function inset() {
+  const shape = Math.min(1.8, Math.max(0.55, canvas.width / canvas.height)), area = innerWidth <= 760 ? 14400 : 43800;
+  body.style.setProperty('--in-w', `${Math.round(Math.sqrt(area * shape))}px`); body.style.setProperty('--in-h', `${Math.round(Math.sqrt(area / shape))}px`);
+  if (body.dataset.view === 'live') fit();
+}
+
 /** Where the camera stands for each screen. */
 function view(screen: Screen, ex: ExerciseId | null): Partial<View> {
   const small = innerWidth <= 760, flat = !!ex && lying(ex), high = ex === 'press' || ex === 'jack', live = screen === 'live' || screen === 'rest';
@@ -67,7 +74,7 @@ let player: Player | null = null, session: Session | null = null, free: FreePlay
 let stop: (() => void) | null = null, isDemo = false, kind: Kind = 'workout', lastFrame = 0, fps = 0, wake: WakeLockSentinel | null = null, attempt = 0;
 let fix: Fix | null = null, squash = 0, speed = 0, bent = 0, judged = 0, lastSaid = '';
 /** Kept through the set, for the replay. */
-let moments: Moment[] = [], log: { rep: Rep; faults: FaultId[]; usual: number }[] = [], shownSet: SetSummary | null = null;
+let moments: Moment[] = [], log: { rep: Rep; faults: FaultId[]; usual: number }[] = [], shownSet: SetSummary | null = null, replayed = false;
 const exercise = (): ExerciseId | null => (session ? session.current.exercise : free?.set?.exercise ?? null);
 
 function onSaid(s: Said) {
@@ -107,7 +114,7 @@ async function begin(what: Kind, demo: boolean) {
     else { free = new FreePlay(); body.dataset.phase = 'ready'; $('hint').textContent = 'Do any exercise. It learns your movement, then counts.'; if (mirror) show?.copy(mirror, null, { how: 'none', kg: 0 }); aim(); lamps(); }
     if (tracker) stop = watch(video, tracker, onFrame);
     else {
-      canvas.width = CAMERA.width; canvas.height = CAMERA.height;
+      canvas.width = CAMERA.width; canvas.height = CAMERA.height; inset();
       const lifter = session && new DrawnLifter(session, DEMO.sets, CAMERA);
       let last = 0;
       stop = eachFrame(now => { if (now - last < 30) return; last = now; onFrame(lifter ? lifter.frame(now / 1000, player!.talking) : wander(now / 1000 - start, CAMERA), now); });
@@ -143,7 +150,7 @@ function live() {
 }
 
 function onFrame(raw: Frame | null, now: number, shot?: HTMLCanvasElement) {
-  if (shot && (canvas.width !== shot.width || canvas.height !== shot.height)) { canvas.width = shot.width; canvas.height = shot.height; } // the phone was turned
+  if (shot && (canvas.width !== shot.width || canvas.height !== shot.height)) { canvas.width = shot.width; canvas.height = shot.height; inset(); } // the phone was turned
   if (!session && !free) return;
   if (lastFrame) fps += (1000 / Math.max(1, now - lastFrame) - fps) * 0.05;
   lastFrame = now;
@@ -169,7 +176,7 @@ function handle(events: SessionEvent[], since: number) {
       amiss(e.faults[0] ? { fault: e.faults[0], exercise: s.current.exercise, rep: { ...e.rep }, usual: s.usual } : null);
     }
     if (e.type === 'form') amiss(e.faults[0] ? { fault: e.faults[0], exercise: s.current.exercise, rep: {} as Rep, usual: Infinity } : null);
-    if (e.type === 'summary' && s.phase === 'rest') for (const line of talk(e.summary, e.previous)) say(line);
+    if (e.type === 'summary' && s.phase === 'rest') { for (const line of talk(e.summary, e.previous)) say(line); if (replayed) say('replay'); }
     if (e.type === 'phase') {
       if (e.phase === 'rest') rest();
       else if (e.phase === 'done') { body.dataset.phase = 'done'; setTimeout(() => { if (session === s) finish(); }, 3200); } // let the last line land
@@ -245,7 +252,7 @@ function rest() {
   // The rep to look at: the first with the main mistake, else the last with any, else your fullest one.
   const main = set.mainFault ? log.findIndex(l => l.faults.includes(set.mainFault!)) : -1, bad = main >= 0 ? main : log.map(l => l.faults.length > 0).lastIndexOf(true), fault = main >= 0 ? set.mainFault! : log[bad]?.faults[0], dir = EXERCISES[set.exercise].dir;
   const at = bad >= 0 ? bad : log.reduce((top, l, i) => ((l.rep.extreme - (log[top]?.rep.extreme ?? -Infinity * dir)) * dir > 0 ? i : top), 0), l = log[at], clip = l ? moments.filter(m => m.t > l.rep.start - 0.25 && m.t < l.rep.end + 0.2) : [];
-  const has = !!show && clip.length > 5; $('replay').hidden = !has;
+  const has = !!show && clip.length > 5; $('replay').hidden = !has; replayed = has && !!fault;
   if (has) {
     $('replay-title').replaceChildren(`Rep ${at + 1} in slow motion: `, fault ? Object.assign(document.createElement('em'), { textContent: FAULTS[fault][0].toLowerCase() }) : 'your fullest one');
     show!.replay(clip, set.exercise, load(s.current), fault ? { fault, exercise: set.exercise, rep: l.rep, usual: l.usual } : null);
@@ -302,7 +309,7 @@ let from: { x: number; y: number } | null = null;
 stageEl.onpointerdown = e => { from = { x: e.clientX, y: e.clientY }; stageEl.setPointerCapture(e.pointerId); };
 stageEl.onpointermove = e => { if (from) { show?.orbit(e.clientX - from.x, e.clientY - from.y); from = { x: e.clientX, y: e.clientY }; } };
 stageEl.onpointerup = stageEl.onpointercancel = () => { from = null; };
-addEventListener('resize', () => { fit(); aim(true); });
+addEventListener('resize', () => { inset(); fit(); aim(true); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && stop) navigator.wakeLock?.request('screen').then(w => { wake = w; }, () => {}); });
 
 /* Setting the stage */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EXERCISES, measure, type ExerciseId } from '../src/engine/exercises';
 import { DEMO, DrawnLifter } from '../src/engine/demo';
-import { PEAK, film, pose, still, type Camera, type ScriptedRep } from '../src/engine/figure';
+import { PEAK, film, perform, pose, still, type Camera, type ScriptedRep } from '../src/engine/figure';
 import { angleAt, trunkLean, turnedAway, type Frame } from '../src/engine/geometry';
 import { CuePicker } from '../src/engine/cues';
 import { Session, type Block, type SessionEvent } from '../src/engine/session';
@@ -203,5 +203,27 @@ describe('session', () => {
     const { said, session } = run(one('squat', 7), [[...good(85, 3), ...good(85, 4, { up: 2.2 })]]);
     expect(said).toContain('grind');
     expect(session.summaries[0].slowdown).toBeGreaterThan(60);
+  });
+});
+
+describe('a slow machine that loses camera frames', () => {
+  let seed = 11; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  it('still counts fast, clean reps, and hardly ever corrects one', () => { // several frames lost in a row can hide a whole turn
+    let sets = 0, miscounted = 0, corrected = 0;
+    for (const id of (Object.keys(PEAK) as ExerciseId[]).filter(e => !EXERCISES[e].timed)) for (let k = 0; k < 8; k++) {
+      const s = new Session([{ exercise: id, sets: 2, reps: 20, rest: 45 }]), reps: ScriptedRep[] = Array(6).fill({ peak: PEAK[id], down: 0.85, up: 0.75 }), faults: string[] = [], c = { yaw: VIEW[EXERCISES[id].stand], width: 640, height: 720, noise: () => (rnd() - 0.5) * 0.016 };
+      for (let t = rnd() / 6; t < 18; t += 1 / 6) if (rnd() > 0.25) for (const e of s.tick(t, film(t, (t > 2 ? perform(id, reps, t - 2) : null) ?? still(id), c))) if (e.type === 'rep') faults.push(...e.faults);
+      sets++; if (s.reps !== 6) miscounted++; if (faults.length) corrected++;
+    }
+    expect(sets).toBe(88); expect(miscounted).toBeLessThanOrEqual(3); expect(corrected).toBeLessThanOrEqual(1);
+  });
+  it('makes at most the odd mistake on the real squat clip', () => {
+    const all = [...squatClip()]; let wrong = 0, reps = 0;
+    for (let k = 0; k < 40; k++) {
+      const s = new Session([{ exercise: 'squat', sets: 2, reps: 20, rest: 45 }]);
+      for (let i = k % 3; i < all.length; i += 3) if (rnd() > 0.25) for (const e of s.tick(all[i].t, all[i])) if (e.type === 'rep') { reps++; wrong += e.faults.length; }
+    }
+    expect(reps).toBeGreaterThan(260);
+    expect(wrong).toBeLessThanOrEqual(3);
   });
 });

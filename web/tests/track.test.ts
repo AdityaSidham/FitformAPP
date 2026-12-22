@@ -44,6 +44,17 @@ describe('the athlete who copies you', () => {
     console.log('biggest turns in one frame:', jump.slice(0, 6).map(j => `${j.bone}@${j.at} ${j.by.toFixed(2)}`).join(', '));
     expect(jump[0].by).toBeLessThan(1.1);
   });
+  it('keeps the feet flat in a real squat, wherever it starts and however slow the machine is', () => {
+    const all = [...squatClip()];
+    for (const from of [0, 20, 40, 60, 80]) for (const every of [1, 3, 6]) {
+      const m = new Mirror(), clean = new Clean(), tips: number[] = []; let last = 0;
+      for (const raw of all.slice(from).filter((_, i) => i % every === 0)) {
+        m.update(clean.apply(raw)); for (let i = 0; i < 4; i++) m.step(last ? (raw.t - last) / 4 : 0.02); last = raw.t;
+        for (const s of ['L', 'R'] as const) { const slope = (r: Record<string, Vector3>) => Math.asin((r[`toes.${s}`].y - r[`foot.${s}`].y) / r[`toes.${s}`].distanceTo(r[`foot.${s}`])); tips.push(Math.abs(slope(m.shown!.at) - slope(m.sk.rest)) * 180 / Math.PI); }
+      }
+      expect(worst(tips.slice(12)), `starting at frame ${from}, every ${every}`).toBeLessThan(8);
+    }
+  });
   it('stands on its feet through a set of squats', () => {
     const { out } = copy(lift('squat', 4, 30)), use = out.slice(25), first = use[0].feet;
     for (const o of use) for (const s of [0, 1]) expect(Math.hypot(o.feet[s].x - first[s].x, o.feet[s].z - first[s].z)).toBeLessThan(0.035);

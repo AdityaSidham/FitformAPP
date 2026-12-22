@@ -22,13 +22,18 @@ export interface Measures {
 }
 
 /** Everything measured over one rep. Times in seconds. */
+/** A rep that may have gone this many degrees further than any frame shows wasn't seen well enough to time, or to compare others with. */
+export const BLUR = 12;
+
 export interface Rep {
   full: boolean;
   start: number; peak: number; end: number;
-  /** The longest gap between frames on the way in. Timings can't be trusted to better than this. */
+  /** The longest gap between frames on the way in and at the turn. Timings can't be trusted to better than this. */
   gap: number;
   /** The driving joint's angle at its furthest point. */
   extreme: number;
+  /** How many degrees further it could have gone between two frames. Close to 0 when the camera keeps up. */
+  missed: number;
   /** At the start, at the furthest point, and the most and least reached in between. */
   first: Measures; far: Measures; most: Measures; least: Measures;
   /** The best the body got back to after the rep. */
@@ -65,7 +70,7 @@ export interface Exercise {
   timed?: boolean;
   /** False when the body isn't in a position this exercise uses, such as arms hanging during a press. */
   valid(m: Measures, w: Landmark[]): boolean;
-  /** Worst first. `usual` is your lean over the first two reps of the set, or Infinity until those are done. */
+  /** Worst first. `usual` is how far you leaned in the first reps of the set, or Infinity when there's nothing to compare with. */
   faults(rep: Rep, usual: number): FaultId[];
 }
 
@@ -99,8 +104,8 @@ export const EXERCISES: Record<ExerciseId, Exercise> = {
     faults: (r, usual) => pick(
       !r.full && 'shallow',
       r.kneeRatio !== undefined && r.kneeRatio < 0.75 && 'knees',
-      (r.far.lean > 62 || r.far.lean > usual + 14) && 'lean',
-      r.full && r.peak - r.start < 0.5 - r.gap / 2 && 'dive',
+      (r.far.lean > 62 || r.far.lean > usual + 16) && 'lean',
+      r.full && r.missed < BLUR && r.peak - r.start < 0.5 - r.gap / 2 && 'dive',
     ),
   },
   deadlift: {

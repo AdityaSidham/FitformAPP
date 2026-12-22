@@ -22,7 +22,12 @@ export function talk(s: SetSummary, previous?: SetSummary): string[] {
     if (main === before && count < previous!.faults[before]!) lines.push('talk.fewer');
     lines.push(`talk.${again ? 'next' : 'later'}.${main}`);
   } else if (s.slowdown >= 50 && s.reps > 0) lines.push('talk.hard');
-  else if (Object.keys(s.faults).length) { if (s.reps > 0) lines.push('talk.mostly'); }
+  else if (Object.keys(s.faults).length) {
+    const worst = (Object.entries(s.faults) as [FaultId, number][]).sort((a, b) => b[1] - a[1]), bad = worst.reduce((n, [, k]) => n + k, 0);
+    // One slip in a long set is no trouble. In a short one it's a good part of the set, so say what to change.
+    if (bad * 3 > s.reps + s.notCounted) lines.push(`talk.${again ? 'next' : 'later'}.${worst[0][0]}`);
+    else if (s.reps > 0) lines.push('talk.mostly');
+  }
   else if (lines.length === 1 && s.reps > 0) lines.push('talk.clean', ...(again ? ['talk.again'] : []));
   return lines;
 }

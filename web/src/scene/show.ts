@@ -3,7 +3,7 @@ import { DoubleSide, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, Quate
 import { EXERCISES, type ExerciseId, type FaultId, type Rep } from '../engine/exercises';
 import { PEAK, partway, pose } from '../engine/figure';
 import { right, SHOW } from '../engine/correct';
-import { Skeleton, type BoneName, type Build, type Points, type Posture } from '../engine/skeleton';
+import { fingers, Skeleton, type BoneName, type Build, type Points, type Posture } from '../engine/skeleton';
 import type { Mirror } from '../engine/track';
 import { Athlete, type Mark } from './athlete';
 import { Barbell, makeDumbbell } from './bar';
@@ -235,7 +235,7 @@ export class Show {
       // The hands close on the weight as it arrives.
       const k = this.calm ? 1 : smooth((this.weight.grip - 0.45) / 0.5), loose = k < 1 ? copyPosture(p) : null;
       held = hold(sk, p, load.how);
-      if (loose) { hold(sk, loose, 'none'); for (const b of Object.keys(p.turn) as BoneName[]) p.turn[b] = loose.turn[b].clone().slerp(p.turn[b], k); sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips.clone()); }
+      if (loose) { hold(sk, loose, 'none'); for (const b of Object.keys(p.turn) as BoneName[]) p.turn[b] = loose.turn[b].clone().slerp(p.turn[b], k); sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips.clone()); for (const s of ['L', 'R'] as const) fingers(sk, p, s, 0.22 + 0.7 * k, 1 - k); }
     } else hold(sk, p, 'none');
     if (!this.script) this.weight.tick(dt, wanted, held, this.calm);
     this.held = held;

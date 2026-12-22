@@ -12,6 +12,17 @@ const LOST = 0.7; // seconds without a clear view before a rep is dropped
 const each = (a: Measures, b: Measures, f: (x: number, y: number) => number) => Object.fromEntries(Object.entries(a).map(([k, x]) => [k, f(x, b[k as keyof Measures])])) as unknown as Measures;
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
 
+/** How much further a joint could have gone than any frame shows. On a slow machine, the turn at the bottom of a fast rep
+ *  falls between two frames. The joint can't move faster than it did in the rest of the rep, and it slows down to turn. */
+function unseen(trace: { t: number; angle: number }[]): number {
+  const v = trace.map(x => x.angle), start = v[0], far = v.reduce((k, a, i) => (Math.abs(a - start) > Math.abs(v[k] - start) ? i : k), 0), swing = Math.abs(v[far] - start) / 2;
+  const speed = Math.max(...trace.slice(1).map((x, i) => Math.abs(x.angle - v[i]) / Math.max(0.01, x.t - trace[i].t)));
+  return Math.max(0, ...[far, far + 1].filter(i => i > 0 && i < v.length).map(i => {
+    const travel = speed * (trace[i].t - trace[i - 1].t);
+    return Math.min((travel - Math.abs(v[i] - v[i - 1])) / 2, travel ** 2 / (8 * Math.max(1, swing)));
+  }));
+}
+
 export class RepCounter {
   angle = NaN;
   moving = false;
@@ -23,6 +34,7 @@ export class RepCounter {
   private standing: number[] = [];
   private bottom: { angle: number; gap: number }[] = [];
   private rep?: Rep;
+  private trace: { t: number; angle: number }[] = [];
   private done?: { rep: Rep; until: number }; // finished, but still straightening up
 
   constructor(readonly ex: Exercise) {}
@@ -52,16 +64,18 @@ export class RepCounter {
         if (facing) { this.standing.push(kneeGap(w)); if (this.standing.length > 45) this.standing.shift(); }
       } else if (this.armed && this.past(a, ex.begin)) {
         this.close(out);
-        this.moving = true; this.counted = false; this.bottom = [];
+        this.moving = true; this.counted = false; this.bottom = []; this.trace = [before, { t, angle: a }];
         // The move began somewhere between the last frame and this one.
         const k = (before.angle - ex.begin) / (before.angle - a), start = k >= 0 && k <= 1 ? before.t + k * (t - before.t) : t;
-        this.rep = { full: false, start, gap: t - before.t, peak: t, end: t, extreme: a, first: m, far: m, most: m, least: m, back: m };
+        this.rep = { full: false, start, gap: t - before.t, peak: t, end: t, extreme: a, missed: 0, first: m, far: m, most: m, least: m, back: m };
         out.push({ type: 'start' });
       }
       return out;
     }
 
     const r = this.rep!;
+    this.trace.push({ t, angle: a });
+    if (before.t === r.peak) r.gap = Math.max(r.gap, t - before.t); // the real turn may have come after the last frame on the way in
     if (this.past(a, r.extreme)) { r.gap = Math.max(r.gap, t - before.t); r.extreme = a; r.peak = t; r.far = m; }
     r.most = each(r.most, m, Math.max); r.least = each(r.least, m, Math.min);
     if (facing) this.bottom.push({ angle: a, gap: kneeGap(w) });
@@ -71,8 +85,10 @@ export class RepCounter {
     if (!this.past(a, ex.rest)) {
       this.moving = false;
       r.end = t;
+      r.missed = unseen(this.trace);
+      if (!r.full && this.past(r.extreme + ex.dir * r.missed, ex.full)) { r.full = true; if (ex.countAt === 'peak') { this.counted = true; out.push({ type: 'count' }); } } // it may well have been, so it counts
       const deep = this.bottom.filter(b => Math.abs(b.angle - r.extreme) < 15).map(b => b.gap);
-      if (deep.length >= 4 && this.standing.length >= 10) r.kneeRatio = median(deep) / median(this.standing);
+      if (deep.length >= 3 && this.standing.length >= 8) r.kneeRatio = median(deep) / median(this.standing);
       if (r.full && ex.countAt === 'return') out.push({ type: 'count' });
       r.back = m;
       if (r.full || this.past(r.extreme, ex.attempt)) { this.done = { rep: r, until: t + (ex.id === 'deadlift' ? SETTLE : 0) }; if (ex.id !== 'deadlift') this.close(out); }

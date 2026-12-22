@@ -1,6 +1,6 @@
 // Runs the workout: set up, count, coach, rest, repeat. Takes poses in, gives out things to say and show.
 import { CuePicker } from './cues';
-import { EXERCISES, confidence, measure, withDepth, type ExerciseId, type FaultId, type Rep } from './exercises';
+import { BLUR, EXERCISES, confidence, measure, withDepth, type ExerciseId, type FaultId, type Rep } from './exercises';
 import { Clean } from './clean';
 import { J, type Frame } from './geometry';
 import { RepCounter } from './reps';
@@ -157,11 +157,17 @@ export class Session {
   }
   private slips: FaultId[] = [];
 
-  /** Your own lean over the first two reps of the set, or Infinity until those are done. */
-  get usual(): number { return this.log.length >= 2 ? mean(this.log.slice(0, 2).map(l => (this.exercise.id === 'press' ? l.rep.most : l.rep.far).lean)) : Infinity; }
+  /** The most you leaned in the first two reps the camera saw to the bottom, or Infinity until there are two. */
+  get usual(): number { return this.expect(); }
+  /** The same, for a rep as deep as this one. Nobody can squat deeper without leaning more: about half a degree for each degree at the knee. */
+  private expect(rep?: Rep): number {
+    const clear = this.log.filter(l => l.rep.missed < BLUR).slice(0, 2).map(l => l.rep), press = this.exercise.id === 'press';
+    if (clear.length < 2 || (rep && rep.missed >= BLUR)) return Infinity; // nothing to compare, or not seen well enough to
+    return Math.max(...clear.map(r => (press ? r.most : r.far).lean)) + (rep && !press ? 0.5 * Math.max(0, mean(clear.map(r => r.extreme)) - rep.extreme) : 0);
+  }
 
   private judge(t: number, rep: Rep, out: SessionEvent[]) {
-    const faults = this.exercise.faults(rep, this.usual);
+    const faults = this.exercise.faults(rep, this.expect(rep));
     this.log.push({ rep, faults });
     out.push({ type: 'rep', rep, faults, reps: this.reps });
     if (this.reps >= this.current.reps) return this.finishSet(t, out, 'set.done');

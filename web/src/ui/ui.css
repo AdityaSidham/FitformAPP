@@ -32,14 +32,15 @@ body[data-view='live'][data-big='camera'] #camera-box::after { content: ''; posi
 .brand { font: 850 22px/1 var(--show); font-stretch: 125%; letter-spacing: -0.01em; min-height: 44px; }
 .rooms { display: flex; border-bottom: 2px solid var(--line); }
 .rooms button { position: relative; padding: 10px 14px 11px; min-height: 44px; white-space: nowrap; color: var(--soft); }
-.rooms [aria-pressed='true'] { color: var(--ink); font-weight: 650; box-shadow: 0 2px 0 var(--ink); }
+body[data-room='studio'] .rooms button { color: #2a3236; } /* the wall behind is mid grey */
+body .rooms button[aria-pressed='true'] { color: var(--ink); font-weight: 650; box-shadow: 0 2px 0 var(--ink); }
 .tools { display: none; gap: 22px; }
 .tools button { min-height: 44px; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 body:is([data-view='live'], [data-view='rest']) .rooms { display: none; }
 body:is([data-view='live'], [data-view='rest']) .tools { display: flex; }
 
 /* A quiet patch behind the words, in the colour of the room. */
-main::before { content: ''; position: fixed; inset: 0; pointer-events: none; background: linear-gradient(84deg, rgb(var(--veil) / 0.92) 4%, rgb(var(--veil) / 0.62) 27%, rgb(var(--veil) / 0) 47%); transition: opacity 0.4s; }
+main::before { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(62% 56% at 8% 100%, rgb(var(--veil) / 0.95) 52%, rgb(var(--veil) / 0) 100%), linear-gradient(84deg, rgb(var(--veil) / 0.92) 4%, rgb(var(--veil) / 0.62) 27%, rgb(var(--veil) / 0) 47%); transition: opacity 0.4s; }
 body[data-opening] main::before, body[data-view='live'][data-big='camera'] main::before { opacity: 0; }
 /* One screen at a time, over the same stage. */
 [data-in] { visibility: hidden; opacity: 0; transition: opacity 0.16s, visibility 0s 0.16s; z-index: 2; }
@@ -120,6 +121,7 @@ body[data-view='rest'] :is(.lamps, .wrong, .best) { display: none; }
 body[data-view='rest'] .count { font-size: clamp(110px, min(17vw, 30vh), 250px); }
 .replay p { font: 750 24px/1.15 var(--show); font-stretch: 104%; letter-spacing: -0.015em; }
 .replay p em { font-style: normal; color: var(--bad); }
+.replay .scrub { margin-top: 10px; }
 .scrub { display: block; height: 48px; }
 .scrub input { appearance: none; width: 100%; height: 48px; background: none; margin: 0; cursor: pointer; }
 .scrub input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--ink) calc(var(--at, 0) * 100%), var(--line) 0); }
@@ -150,7 +152,8 @@ body[data-view='rest'] .count { font-size: clamp(110px, min(17vw, 30vh), 250px);
   .brand { font-size: 18px; }
   .rooms button { font-size: 15px; padding: 10px 8px 11px; }
   .hello p { font-size: 18px; margin-top: 14px; }
-  .hello h1 { font-size: clamp(38px, 13.4vw, 84px); }
+  .hello h1 { font-size: clamp(38px, 13.8vw, 84px); font-stretch: calc(88% + var(--squash, 0) * 26%); }
+  body[data-opening] .hello { background: none; }
   .hello, .build, .done, .live { left: 0; right: 0; bottom: 0; width: auto; padding: 56px var(--pad) calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(rgb(var(--veil) / 0), rgb(var(--veil) / 0.88) 24%); pointer-events: none; }
   :is(.hello, .build, .done, .live) > * { pointer-events: auto; }
   .go-row { margin-top: 14px; gap: 6px 22px; }

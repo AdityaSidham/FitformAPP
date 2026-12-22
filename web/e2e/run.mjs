@@ -1,81 +1,245 @@
-// Runs the real page in a real browser and listens to what the coach says.
-//   npm run e2e                                   the demo workout, on a computer and a phone screen
+// Builds the site, serves it from /FitformAPP/ as GitHub Pages does, and uses it in a real browser.
+//   npm run e2e                                   everything that needs no camera
+//   npm run e2e -- --only demo,free               just those
 //   npm run e2e -- --clip set.mjpeg --reps 8      a filmed squat set, played as the camera
 // A clip has to be .mjpeg or .y4m: ffmpeg -i set.mp4 -r 30 -c:v mjpeg -q:v 4 set.mjpeg
-import { mkdirSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { extname, join, normalize } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
-import { createServer } from 'vite';
+import { build } from 'vite';
 
-const { values: opt } = parseArgs({ options: { clip: { type: 'string' }, reps: { type: 'string', default: '8' }, shots: { type: 'string', default: 'test-results' } } });
-const root = new URL('..', import.meta.url).pathname;
+const { values: opt } = parseArgs({ options: { clip: { type: 'string' }, reps: { type: 'string', default: '8' }, shots: { type: 'string', default: 'test-results' }, only: { type: 'string' }, built: { type: 'boolean' } } });
+const root = new URL('..', import.meta.url).pathname, HOME = '/FitformAPP/';
 mkdirSync(opt.shots, { recursive: true });
+if (!opt.built) await build({ root, logLevel: 'error' });
 
-const server = await createServer({ root, logLevel: 'error', server: { port: 0 } });
-await server.listen();
-const url = `http://127.0.0.1:${server.httpServer.address().port}/`;
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const server = createServer((q, r) => {
+  const path = decodeURIComponent(new URL(q.url, 'http://x').pathname);
+  try {
+    if (!path.startsWith(HOME)) throw new Error('outside');
+    const file = join(root, 'dist', normalize(`/${path.slice(HOME.length) || 'index.html'}`)), data = readFileSync(file);
+    r.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(data);
+  } catch { r.writeHead(404).end(); }
+});
+await new Promise(done => server.listen(0, '127.0.0.1', done));
+const url = `http://127.0.0.1:${server.address().port}${HOME}`;
 
 const failures = [];
 const check = (name, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${got === undefined ? '' : `: ${got}`}`); if (!ok) failures.push(name); };
+const GL = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const big = { viewport: { width: 1280, height: 760 } }, small = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 
-async function open(browser, context, { plan, broken } = {}) {
-  const page = await browser.newPage(context), errors = [];
+/** Opens the page. Without a graphics card, drawing 3D takes most of the machine, so the stage only draws for pictures. Everything else runs as normal. */
+async function open({ args = [], context = big, search = '?still', quiet = /$^/, init, before } = {}) {
+  const browser = await chromium.launch({ args: [...GL, '--autoplay-policy=no-user-gesture-required', ...args] }), errors = [], missing = [];
+  const c = await browser.newContext(context), page = await c.newPage();
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error' && !/TfLite|INFO/.test(m.text()) && !(broken && /mp3/.test(m.location().url))) errors.push(m.text()); });
-  if (broken) await page.route('**/voice/*.mp3', r => r.abort());
-  await page.addInitScript(p => {
-    window.heard = [];
-    document.addEventListener('coach', e => window.heard.push(e.detail));
-    if (p) localStorage.setItem('plan', JSON.stringify(p));
-  }, plan);
-  await page.goto(url);
-  const said = () => page.evaluate(() => window.heard.filter(e => e.type === 'said'));
-  return { page, errors, said, until: (f, arg, timeout) => page.waitForFunction(f, arg, { timeout, polling: 50 }) };
+  page.on('console', m => { if (m.type() === 'error' && !/TfLite|INFO|GPU stall|GL Driver/.test(m.text()) && !quiet.test(`${m.text()} ${m.location().url}`)) errors.push(m.text()); });
+  page.on('response', r => { if (r.status() >= 400 && !quiet.test(r.url())) missing.push(r.url()); });
+  await before?.(page, c);
+  await page.addInitScript(() => {
+    const G = WebGL2RenderingContext.prototype; window.pen = true;
+    for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear']) { const keep = G[k]; G[k] = function (...a) { if (window.pen || this.canvas?.id !== 'stage') return keep.apply(this, a); }; }
+    window.heard = []; document.addEventListener('coach', e => window.heard.push({ ...e.detail, at: performance.now() }));
+  });
+  if (init) await page.addInitScript(init);
+  await page.goto(url + search);
+  const until = (f, arg, timeout = 60000) => page.waitForFunction(f, arg, { timeout, polling: 60 });
+  const pen = on => page.evaluate(v => { window.pen = v; }, on);
+  return {
+    browser, page, errors, missing, until, pen,
+    ready: async () => { await until(() => heard.some(e => e.type === 'open') || document.body.dataset.flat !== undefined); await pen(false); },
+    shot: async name => { await pen(true); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await page.screenshot({ path: `${opt.shots}/${name}.png` }); await pen(false); },
+    said: () => page.evaluate(() => heard.filter(e => e.type === 'said')),
+    text: id => page.textContent(`#${id}`),
+  };
 }
+const clean = (name, { errors, missing }) => check(`${name}: nothing broken on the page`, !errors.length && !missing.length, [...errors, ...missing].join('; ') || 'no errors');
 const delays = (said, k = 'delay') => said.filter(s => !s.waited).map(s => s[k]).sort((a, b) => a - b);
-const middle = list => Math.round(list[list.length >> 1]);
+const inOrder = (keys, order) => { let at = -1; return order.find(k => (at = keys.indexOf(k, at + 1)) < 0); };
 
-async function demo(name, context, broken = false) {
-  const browser = await chromium.launch();
-  try {
-    const { page, errors, said, until } = await open(browser, context, { broken });
-    await page.click('#demo');
-    await until(() => document.body.dataset.view === 'done', null, 110000);
-    await page.screenshot({ path: `${opt.shots}/${name}-done.png` });
-    const all = await said(), keys = all.map(s => s.line), d = delays(all);
-    const order = ['intro.squat', 'ready', 'count.1', 'cue.shallow', 'count.2', 'praise.fixed', 'last', 'count.4', 'set.done', 'talk.all.4', 'talk.saw.shallow.2', 'talk.next.shallow', 'next.last', 'talk.fixed.shallow', 'intro.curl', 'cue.swing', 'finish'];
-    let at = -1;
-    check(`${name}: says the right things in order`, order.every(k => (at = keys.indexOf(k, at + 1)) >= 0), `${keys.length} lines`);
+const tests = {
+  async opening() {
+    const t = await open({ search: '' });
+    await t.pen(false);
+    await t.until(() => !document.getElementById('skip-intro').hidden);
+    check('opening: starts in the studio', (await t.page.evaluate(() => document.body.dataset.room)) === 'studio');
+    await t.until(() => heard.some(e => e.type === 'open'), null, 20000);
+    check('opening: ends in the hall, ready to use', (await t.page.evaluate(() => document.body.dataset.room)) === 'hall' && await t.page.isVisible('#to-build') && await t.page.isHidden('#skip-intro'));
+    await t.page.reload(); await t.until(() => heard.some(e => e.type === 'open'));
+    check('opening: plays once a visit', await t.page.isHidden('#skip-intro'));
+    await t.page.evaluate(() => sessionStorage.clear()); await t.page.reload(); await t.pen(false);
+    await t.until(() => !document.getElementById('skip-intro').hidden);
+    const before = Date.now(); await t.page.keyboard.press('Escape'); await t.until(() => heard.some(e => e.type === 'open'), null, 5000);
+    check('opening: Escape skips it', true, `${Date.now() - before} ms`);
+    clean('opening', t); await t.browser.close();
+  },
+
+  async builder() {
+    for (const [name, context] of [['builder on a computer', big], ['builder on a phone', small]]) {
+      const t = await open({ context }); await t.ready();
+      await t.page.click('#to-build');
+      const moves = () => t.page.$$eval('#moves button', l => l.map(b => b.textContent).join(', ')), dials = () => t.page.$$eval('#dials output', l => l.map(o => o.textContent)), values = () => t.page.$$eval('#dials input', l => l.map(i => i.value).join()), hall = await moves();
+      check(`${name}: exercises with weight`, hall === 'Squat, Deadlift, Shoulder press, Curl, Bent-over row, Lunge, Lateral raise', hall);
+      const bad = [];
+      for (const label of ['Weight', 'Depth', 'Sets', 'Reps', 'Rest']) {
+        const input = t.page.locator(`#dials input[aria-label="${label}"]`), was = await values(); await input.focus();
+        for (let i = 0; i < 6; i++) await t.page.keyboard.press('ArrowRight');
+        const keyed = await values(); if (keyed === was) bad.push(`${label} by keys`);
+        const box = await input.boundingBox();
+        if (box.height < 38) bad.push(`${label} is only ${Math.round(box.height)} px tall`);
+        const x = box.x + box.width * 0.2, y = box.y + box.height / 2;
+        if (context.hasTouch) await t.page.touchscreen.tap(x, y); else { await t.page.mouse.move(box.x + box.width * 0.8, y); await t.page.mouse.down(); await t.page.mouse.move(x, y, { steps: 6 }); await t.page.mouse.up(); }
+        if ((await values()) === keyed) bad.push(`${label} by ${context.hasTouch ? 'touch' : 'mouse'}`);
+      }
+      check(`${name}: every slider works by keys and by ${context.hasTouch ? 'touch' : 'mouse'}`, !bad.length, bad.join(', ') || (await dials()).join(', '));
+      const kept = await dials(); await t.page.click('[data-id=press]'); await t.page.click('#add'); await t.page.click('[data-id=squat]');
+      check(`${name}: remembers what you set`, (await dials()).join() === kept.join()); await t.page.click('#add');
+      check(`${name}: builds a longer workout`, (await t.page.$$('#plan li')).length === 2 && (await t.text('start')) === 'Start workout');
+      await t.page.click('[data-to=studio]'); const free = await moves();
+      check(`${name}: exercises without weight`, free === 'Squat, Lunge, Push-up, Jumping jack, Sit-up, Glute bridge, Plank' && !(await dials()).some(d => / kg/.test(d)), free);
+      await t.page.click('[data-id=plank]'); check(`${name}: a plank is timed`, /seconds/.test((await dials())[1]));
+      const out = await t.page.evaluate(() => [...document.querySelectorAll('button, input, h1, h2, p, output')].filter(e => e.checkVisibility() && !e.closest('#moves') && e.getClientRects().length).filter(e => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight + 1; }).map(e => e.id || e.textContent));
+      check(`${name}: nothing runs off the screen`, !out.length, out.join(', ') || 'all inside');
+      await t.shot(name.replaceAll(' ', '-')); clean(name, t); await t.browser.close();
+    }
+  },
+
+  async demo() { await workout('demo on a computer', {}); },
+  async phone() { await workout('demo on a phone', { context: small }); },
+  async calm() { await workout('demo with reduced motion', { context: { ...big, reducedMotion: 'reduce' }, search: '' }, true); },
+  async flat() {
+    await workout('demo without 3D', { args: ['--disable-3d-apis'], quiet: /WebGL/ }, true, async t => check('demo without 3D: shows the camera picture instead', (await t.page.evaluate(() => document.body.dataset.flat)) === '' && await t.page.isVisible('#camera')));
+  },
+  async silent() {
+    await workout('demo without sound files', { quiet: /mp3|voice/, before: p => p.route('**/voice/*.mp3', r => r.abort()) }, true, async t => {
+      await t.until(() => heard.some(e => e.type === 'rep')); await t.page.waitForTimeout(300);
+      check('demo without sound files: the words still show', (await t.text('words')).length > 2, await t.text('words'));
+    });
+  },
+
+  async free() {
+    for (const [name, context] of [['free mode on a computer', big], ['free mode on a phone', small]]) {
+      const t = await open({ context, search: '?still&demo=free' }); await t.ready();
+      await t.until(() => heard.some(e => e.type === 'maybe'));
+      await t.until(() => heard.some(e => e.type === 'rep' && e.compared.range < 0.85)); check(`${name}: shows a short rep against your best`, /%/.test(await t.text('best-range')), await t.text('best-range'));
+      await t.until(() => heard.filter(e => e.type === 'movement').length > 1); await t.page.waitForTimeout(5000);
+      const names = await t.page.evaluate(() => heard.filter(e => e.type === 'movement').map(e => e.set.name)), keys = (await t.said()).map(s => s.line);
+      check(`${name}: names both movements`, names.join() === 'Squat,Jumping jack', names.join(', '));
+      const lost = inOrder(keys, ['free.intro', 'free.got.3', 'free.name.squat', 'count.5', 'count.6', 'free.got.3', 'free.name.jack', 'count.7']);
+      check(`${name}: says the right things in order`, !lost, lost ? `no ${lost} in ${keys.join(' ')}` : keys.join(' '));
+      const said = await t.said(), cut = said.filter((s, i) => /got|name/.test(s.line) && said[i + 1]?.at - s.at < 900).map(s => s.line);
+      check(`${name}: finishes introducing each movement`, !cut.length, cut.length ? `cut off: ${cut.join(' ')}` : 'none cut off');
+      await t.shot(name.replaceAll(' ', '-')); // last, because drawing a picture freezes a machine without a graphics card
+      await t.page.click('#end'); const rows = await t.page.$$eval('#sets li', l => l.map(x => x.textContent));
+      check(`${name}: ends with both movements`, rows.length === 2 && /7 reps/.test(rows[0]), rows.join(' | '));
+      clean(name, t); await t.browser.close();
+    }
+  },
+
+  async refused() {
+    const t = await open({ args: ['--deny-permission-prompts'], quiet: /camera/i }); await t.ready();
+    await t.page.click('#to-build'); await t.page.click('#start'); await t.until(() => document.getElementById('alert').textContent.length > 10);
+    check('no camera: says what to do, and stays on the builder', (await t.page.evaluate(() => document.body.dataset.view)) === 'build', await t.text('alert'));
+    clean('no camera', t); await t.browser.close();
+  },
+
+  async keys() {
+    const t = await open(); await t.ready();
+    const at = () => t.page.evaluate(() => { const e = document.activeElement, s = getComputedStyle(e), n = e.getAttribute('aria-label') ?? e.textContent.trim(); return { n, seen: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 || !!e.closest('.dial, .scrub')?.matches(':has(:focus-visible)') }; });
+    const path = async n => { const out = []; for (let i = 0; i < n; i++) { await t.page.keyboard.press('Tab'); out.push(await at()); } return out; };
+    const hello = await path(6), dark = hello.filter(x => !x.seen).map(x => x.n);
+    check('keyboard: reaches everything on the first screen, and shows where you are', !dark.length && ['With weight', 'Set up a workout', 'Free mode', 'Watch a demo'].every(n => hello.some(x => x.n === n)), dark.join(', ') || hello.map(x => x.n).join(', '));
+    await t.page.focus('#to-build'); await t.page.keyboard.press('Enter'); const build = await path(15);
+    check('keyboard: reaches everything in the builder', !build.some(x => !x.seen) && ['Deadlift', 'Weight', 'Rest', 'Start squat'].every(n => build.some(x => x.n === n)), build.map(x => x.n + (x.seen ? '' : ' (no outline)')).join(', '));
+    const poor = [];
+    for (const [room, view] of [['hall', 'hello'], ['studio', 'hello'], ['hall', 'build'], ['studio', 'build']]) poor.push(...await contrast(t, room, view));
+    check('contrast: at least 4.5 to 1, or 3 to 1 for large text', !poor.length, poor.join('; ') || 'all text');
+    clean('keyboard', t); await t.browser.close();
+  },
+};
+
+/** The demo workout from start to end. */
+async function workout(name, options, short = false, also) {
+  const t = await open(options); await t.ready();
+  if (options.context?.reducedMotion) check(`${name}: goes straight to the first screen`, await t.page.isHidden('#skip-intro'));
+  await t.page.click('#to-demo'); await also?.(t);
+  await t.until(() => heard.some(e => e.type === 'rep' && e.faults.includes('shallow'))); await t.page.waitForTimeout(250);
+  check(`${name}: points out the shallow rep`, await t.page.isVisible('#wrong') && (await t.text('wrong-what')) === 'Too shallow', await t.text('wrong-what'));
+  if (!short) { await t.page.waitForTimeout(1300); await t.shot(`${name.replaceAll(' ', '-')}-mistake`); }
+  await t.until(() => document.body.dataset.view === 'rest'); await t.page.waitForTimeout(400);
+  const flat = await t.page.evaluate(() => document.body.dataset.flat !== undefined);
+  check(`${name}: replays the rep to fix while you rest`, flat ? await t.page.isHidden('#replay') : /knees caving in/.test(await t.text('replay-title')), await t.text('replay-title'));
+  if (!flat) {
+    await t.page.click('[data-look=top]'); await t.page.locator('#scrub').focus(); await t.page.keyboard.press('ArrowRight');
+    check(`${name}: scrubbing pauses the replay`, (await t.text('play')) === 'Play');
+  }
+  if (!short) { await t.page.waitForTimeout(900); await t.shot(`${name.replaceAll(' ', '-')}-rest`); await t.until(() => heard.some(e => e.type === 'said' && e.line.startsWith('talk.mostly')), null, 20000).catch(() => {}); }
+  await t.page.click('#skip'); // straight to the next set
+  if (short) { await t.page.click('#end'); }
+  else {
+    await t.until(() => heard.filter(e => e.type === 'summary').length > 1); await t.page.waitForTimeout(500); await t.page.click('#skip');
+    await t.until(() => document.body.dataset.view === 'done');
+  }
+  const rows = await t.page.$$eval('#sets li', l => l.map(x => x.textContent)), title = await t.text('done-title');
+  check(`${name}: ends with the results`, short ? title === '5 reps' : title === '14 reps' && rows.length === 3, `${title}: ${rows.join(' | ')}`);
+  if (!short) {
+    await t.shot(`${name.replaceAll(' ', '-')}-done`);
+    const said = await t.said(), keys = said.map(s => s.line), d = delays(said), lost = inOrder(keys, ['intro.squat', 'ready', 'count.1', 'cue.shallow', 'count.2', 'praise.fixed', 'count.3', 'cue.knees', 'last', 'count.5', 'set.done', 'talk.all.5', 'next.last', 'count.5', 'intro.curl', 'cue.swing', 'count.4', 'finish']);
+    check(`${name}: says the right things in order`, !lost, lost ? `no ${lost} in ${keys.join(' ')}` : `${keys.length} lines`);
     check(`${name}: cues start within 200 ms`, d.length > 10 && d.at(-1) <= 200, `median ${Math.round(d[d.length >> 1])} ms, slowest ${Math.round(d.at(-1))} ms, ${d.length} cues`);
-    check(`${name}: page errors`, !errors.length, errors.join('; ') || 'none');
-  } finally { await browser.close(); }
+  }
+  clean(name, t); await t.browser.close();
 }
 
-async function camera(name) {
-  const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${opt.clip}`, '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  try {
-    const reps = Number(opt.reps), plan = [{ exercise: 'squat', sets: 2, reps, rest: 30 }, { exercise: 'press', sets: 0 }, { exercise: 'curl', sets: 0 }];
-    const { page, errors, said, until } = await open(browser, { viewport: { width: 1280, height: 800 }, permissions: ['camera'] }, { plan });
-    await page.click('#start');
-    await until(n => window.heard.filter(e => e.type === 'rep').length >= n, Math.ceil(reps / 2), 90000).catch(() => {});
-    await page.screenshot({ path: `${opt.shots}/${name}-set.png` });
-    await until(() => window.heard.filter(e => e.type === 'said' && e.line.startsWith('talk.')).length > 1, null, 60000).catch(() => {});
-    await page.waitForTimeout(3000);
-    await page.screenshot({ path: `${opt.shots}/${name}-rest.png` });
-    const all = await said(), d = delays(all), seen = delays(all, 'fromFrame'), set = await page.evaluate(() => window.heard.find(e => e.type === 'summary')?.summary);
-    console.log(`     heard: ${all.map(s => s.text).join(' ')}`);
-    check(`${name}: counts every rep in the clip`, set?.reps === reps && set.notCounted === 0, `${set?.reps} of ${reps}, ${set?.notCounted} not counted`);
-    check(`${name}: cues start within 200 ms`, d.length > 0 && d.at(-1) <= 200, `median ${middle(d)} ms, slowest ${Math.round(d.at(-1))} ms`);
-    check(`${name}: talks about the set while you rest`, all.some(s => s.line === `talk.all.${reps}`));
-    console.log(`     from camera frame to sound: median ${middle(seen)} ms, slowest ${Math.round(seen.at(-1))} ms, at ${(await page.textContent('#timing')).match(/(\d+) frames/)?.[1]} frames a second on this machine`);
-    check(`${name}: page errors`, !errors.length, errors.join('; ') || 'none');
-  } finally { await browser.close(); }
+/** Compares each piece of text with what is really behind it, from two pictures: one with the words and one without. */
+async function contrast(t, room, view) {
+  await t.page.evaluate(() => document.getElementById('home').click()); if (view === 'build') await t.page.click('#to-build');
+  await t.page.click(`[data-to=${room === 'hall' ? 'studio' : 'hall'}]`); await t.page.click(`[data-to=${room}]`); await t.page.waitForTimeout(1600);
+  const spots = await t.page.evaluate(() => [...document.querySelectorAll('button, p, h1, h2, output, .dial > span:first-child')].filter(e => e.checkVisibility({ opacityProperty: true }) && e.textContent.trim() && !e.matches('.unseen') && e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return { text: e.textContent.trim().slice(0, 28), x: r.x, y: r.y, w: r.width, h: r.height, ink: s.color, size: parseFloat(s.fontSize), bold: Number(s.fontWeight) >= 700 }; }));
+  await t.pen(true); await t.page.addStyleTag({ content: '.gone * { color: transparent !important; text-decoration-color: transparent !important; }' }); await t.page.evaluate(() => document.body.classList.add('gone')); await t.page.waitForTimeout(700);
+  const picture = (await t.page.screenshot()).toString('base64'); await t.page.evaluate(() => document.body.classList.remove('gone')); await t.pen(false);
+  return t.page.evaluate(async ({ picture, spots, where }) => {
+    const im = new Image(); im.src = `data:image/png;base64,${picture}`; await im.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height }), g = c.getContext('2d'); g.drawImage(im, 0, 0);
+    const lum = p => { const [r, gr, b] = p.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * gr + 0.0722 * b; };
+    return spots.flatMap(s => {
+      const x = Math.max(0, Math.round(s.x)), y = Math.max(0, Math.round(s.y)), w = Math.min(im.width - x, Math.round(s.w)), h = Math.min(im.height - y, Math.round(s.h)); if (w < 2 || h < 2) return [];
+      const d = g.getImageData(x, y, w, h).data, all = []; for (let i = 0; i < d.length; i += 28) all.push(lum([d[i], d[i + 1], d[i + 2]])); all.sort((a, b) => a - b);
+      const [r, gr, b, a = 1] = s.ink.match(/[\d.]+/g).map(Number), ink = lum([r, gr, b]), ratio = v => (Math.max(v, ink) + 0.05) / (Math.min(v, ink) + 0.05), worst = Math.min(ratio(all[Math.floor(all.length * 0.05)]), ratio(all[Math.floor(all.length * 0.95)])) * (a < 1 ? a : 1);
+      return worst < (s.size >= 24 || (s.bold && s.size >= 18.6) ? 3 : 4.5) ? [`${where}: "${s.text}" ${worst.toFixed(1)}`] : [];
+    });
+  }, { picture, spots, where: `${room} ${view}` });
 }
 
-const big = { viewport: { width: 1440, height: 900 } }, small = { viewport: { width: 390, height: 844 } };
+/** A filmed set, played as the camera, through the real body tracker. */
+async function camera() {
+  const reps = Number(opt.reps), t = await open({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${opt.clip}`], context: { ...big, permissions: ['camera'] } });
+  await t.ready(); await t.page.click('#to-build'); await t.page.click('[data-to=studio]');
+  await t.page.locator('input[aria-label=Reps]').fill(String(reps)); await t.page.locator('input[aria-label=Sets]').fill('2');
+  await t.page.click('#start');
+  await t.until(() => heard.some(e => e.type === 'summary'), null, 75000).catch(() => {}); await t.page.waitForTimeout(3000); await t.shot('camera-rest');
+  const said = await t.said(), d = delays(said), seen = delays(said, 'fromFrame'), set = await t.page.evaluate(() => heard.find(e => e.type === 'summary')?.summary), each = await t.page.evaluate(() => heard.filter(e => e.type === 'rep').map(({ rep: r, faults }) => `${r.extreme.toFixed(0)}° deep, ${r.far.lean.toFixed(0)}° lean${faults.length ? ` (${faults.join()})` : ''}, unseen ${r.missed.toFixed(0)}, gap ${r.gap.toFixed(2)}`));
+  console.log(`     heard: ${said.map(s => s.text).join(' ')}`);
+  console.log(`     each rep: ${each.join('; ')}`);
+  check('real clip: counts every rep', set?.reps === reps && set.notCounted === 0, `${set?.reps} of ${reps}, ${set?.notCounted} not counted`);
+  // Expects a clean set. Film one, or read the list above to see whether a correction was fair.
+  check('real clip: corrects nothing', !Object.keys(set?.faults ?? { none: 1 }).length, JSON.stringify(set?.faults));
+  check('real clip: cues start within 200 ms', d.length > 0 && d.at(-1) <= 200, `median ${Math.round(d[d.length >> 1])} ms, slowest ${Math.round(d.at(-1))} ms (${said.filter(s => !s.waited).sort((a, b) => b.delay - a.delay)[0]?.line})`);
+  console.log(`     from camera frame to sound: median ${Math.round(seen[seen.length >> 1])} ms on this machine`);
+  // A picture freezes a machine without a graphics card for a second, so it waits for the second set, which isn't measured.
+  await t.page.click('#skip'); await t.until(n => heard.filter(e => e.type === 'rep').length >= n, each.length + 2, 20000).catch(() => {}); await t.shot('camera-set');
+  clean('real clip', t); await t.browser.close();
+}
+
 try {
-  if (opt.clip) await camera('camera');
-  else await Promise.all([demo('computer', big), demo('phone', small), demo('no sound files', big, true)]);
-} finally { await server.close(); }
-console.log(failures.length ? `\n${failures.length} failed` : '\nAll passed');
+  const names = opt.clip ? [] : opt.only ? opt.only.split(',') : Object.keys(tests), run = async n => { try { await tests[n](); } catch (e) { check(`${n}: finished`, false, e.message.split('\n')[0]); } };
+  if (opt.clip) await camera();
+  // A few at a time, so timings stay honest on a small machine.
+  const queue = [...names]; await Promise.all(Array.from({ length: 3 }, async () => { for (let n; (n = queue.shift()); ) await run(n); }));
+} finally { server.close(); }
+console.log(failures.length ? `\n${failures.length} failed: ${failures.join(', ')}` : '\nAll passed');
 process.exit(failures.length ? 1 : 0);

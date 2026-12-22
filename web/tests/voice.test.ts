@@ -2,12 +2,16 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { EXERCISES, type ExerciseId, type FaultId } from '../src/engine/exercises';
 import type { SetSummary } from '../src/engine/session';
-import { talk } from '../src/engine/talk';
+import { RANGE, talk } from '../src/engine/talk';
+import { WRONG } from './wrong';
 
 const HOME = new URL('../public/voice/', import.meta.url);
 const { clips } = JSON.parse(readFileSync(new URL('manifest.json', HOME), 'utf8')) as { clips: Record<string, { file: string; text: string }[]> };
-const FAULTS: Record<ExerciseId, FaultId[]> = { squat: ['shallow', 'knees', 'lean', 'dive'], press: ['lockout', 'arch'], curl: ['short', 'swing', 'elbows'] };
-const RANGE = ['shallow', 'lockout', 'short'];
+const IDS = Object.keys(EXERCISES) as ExerciseId[], TIMED = IDS.filter(e => EXERCISES[e].timed);
+/** Every fault each exercise can have. `wrong.ts` holds one of each, and another test makes sure none is missing. */
+const FAULTS = Object.fromEntries(IDS.map(e => [e, EXERCISES[e].timed ? ['sag', 'pike'] : WRONG.filter(w => w[0] === e).map(w => w[1])])) as Record<ExerciseId, FaultId[]>;
+const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '), TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty'];
+const NUMBERS = new Map(Array.from({ length: 51 }, (_, n) => [n < 20 ? ONES[n] : TENS[Math.floor(n / 10)] + (n % 10 ? `-${ONES[n % 10]}` : ''), n]));
 const set = (o: Partial<SetSummary> = {}): SetSummary => ({
   exercise: 'squat', name: 'Squat', set: 1, sets: 3, target: 8, reps: 8, notCounted: 0, range: 88, fullRange: 100, lowerSeconds: 1.4, liftSeconds: 1.1, slowdown: 12, faults: {}, mainFault: null, ...o,
 });
@@ -23,32 +27,44 @@ describe('the talk between sets', () => {
     expect(say(set({ set: 3, reps: 5, faults: { knees: 2 }, mainFault: 'knees' }))).toBe("That's five reps. Your knees drifted in on two reps. Next time, push your knees out over your toes.");
     expect(say(set({ reps: 0, notCounted: 4, faults: { shallow: 4 }, mainFault: 'shallow' }))).toBe('None of those reached full range. Next set, sit down until your thighs are level.');
     expect(say(set({ faults: { lean: 1 } }))).toBe("That's all eight reps. Mostly clean. Keep it up.");
+    expect(say(set({ reps: 1, notCounted: 1, faults: { shallow: 1 } }))).toBe("That's one rep. Next set, sit down until your thighs are level.");
     expect(say(set({ slowdown: 80 }))).toContain('that was a hard set');
   });
 
   it('has a recording for every possible set, and every number in it is true', () => {
-    const words = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
+    const inside = new Map(Object.entries(clips).map(([l, c]) => [l, /\.\d+$/.test(l) ? c.map(x => (x.text.toLowerCase().match(/[a-z]+(-[a-z]+)*/g) ?? []).flatMap(w => NUMBERS.get(w) ?? [])) : []]));
     let tried = 0;
-    for (const exercise of Object.keys(EXERCISES) as ExerciseId[]) for (const id of [null, ...FAULTS[exercise]]) for (let reps = 0; reps <= 20; reps++) for (let n = 2; n <= 20; n++) {
+    for (const exercise of IDS) if (!TIMED.includes(exercise)) for (const id of [null, ...FAULTS[exercise]]) for (const reps of [...Array(26).keys(), 30, 31, 39, 40, 49, 50]) for (let n = 2; n <= 20; n++) {
       if (id && !RANGE.includes(id) && n > reps) continue;
       for (const before of [undefined, ...FAULTS[exercise]]) for (const last of [1, 3]) {
         const s = set({ exercise, reps, target: 12, set: last, faults: id ? { [id]: n } : {}, mainFault: id }), previous = before && set({ exercise, faults: { [before]: 5 }, mainFault: before });
-        const lines = talk(s, previous), spoken = lines.flatMap(l => (/\.(\d+)$/.test(l) ? (clips[l]?.[0].text.toLowerCase().match(/[a-z]+/g) ?? []).filter(w => words.includes(w)).map(w => words.indexOf(w)) : []));
+        const lines = talk(s, previous), spoken = lines.flatMap(l => inside.get(l)?.flat() ?? []);
         const missing = lines.filter(l => !clips[l]);
         if (missing.length || !spoken.every(v => v === reps || v === n)) throw new Error(`${JSON.stringify(s)} said ${lines} (${spoken})`);
         tried++;
       }
     }
-    expect(tried).toBeGreaterThan(5000);
+    expect(tried).toBeGreaterThan(50000);
+  });
+
+  it('has a recording for every timed hold', () => {
+    for (const exercise of TIMED) for (const reps of [0, 12, 30]) for (const again of [1, 3]) for (const id of [null, 'sag', 'pike'] as const) for (const count of [1, 3])
+      for (const line of talk(set({ exercise, timed: true, target: 30, reps, set: again, faults: id ? { [id]: count } : {}, mainFault: id }))) expect(clips[line], line).toBeDefined();
+  });
+  it('knows a way to get every fault wrong', () => {
+    const source = readFileSync(new URL('../src/engine/exercises.ts', import.meta.url), 'utf8'), named = [...source.matchAll(/&& '(\w+)'/g)].map(m => m[1]);
+    expect(named.length).toBeGreaterThan(20);
+    expect(named.filter(f => !Object.values(FAULTS).flat().includes(f as FaultId))).toEqual([]);
   });
 });
 
 describe('the recordings', () => {
   it('cover every line the workout can ask for', () => {
-    const source = ['session.ts', 'cues.ts'].map(f => readFileSync(new URL(`../src/engine/${f}`, import.meta.url), 'utf8')).join();
-    const fixed = [...source.matchAll(/'((?:ready|grind|last|finish|rest\.ten|next\.\w+|set\.\w+|praise\.\w+|frame\.\w+))'/g)].map(m => m[1]);
-    expect(fixed.length).toBeGreaterThan(9);
-    const made = [...(Object.keys(EXERCISES).map(e => `intro.${e}`)), 'frame.feet', 'frame.arms', ...Object.values(FAULTS).flat().map(f => `cue.${f}`), ...Array.from({ length: 20 }, (_, i) => `count.${i + 1}`)];
+    const source = ['engine/session.ts', 'engine/cues.ts', 'engine/freeplay.ts', 'main.ts'].map(f => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')).join();
+    const fixed = [...source.matchAll(/'((?:ready|grind|last|finish|replay|rest\.ten|(?:next|set|praise|frame|hold|free)\.\w+))'/g)].map(m => m[1]);
+    expect(new Set(fixed).size).toBeGreaterThan(20);
+    const made = [...IDS.map(e => `intro.${e}`), 'frame.feet', 'frame.body', 'frame.arms', ...Object.values(FAULTS).flat().map(f => `cue.${f}`), ...[...NUMBERS.values()].slice(1).map(n => `count.${n}`),
+      ...IDS.filter(e => !TIMED.includes(e)).map(e => `free.name.${e}`), ...[2, 3, 4].map(n => `free.got.${n}`), ...[...NUMBERS.values()].slice(1).map(n => `talk.got.${n}`)];
     expect([...fixed, ...made].filter(l => !clips[l])).toEqual([]);
   });
   it('are all there, match lines.json, and leave nothing behind', () => {
