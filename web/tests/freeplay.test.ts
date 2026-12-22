@@ -47,7 +47,21 @@ describe('free mode', () => {
     const a = set('squat', Array(5).fill({})), b = set('press', Array(6).fill({}));
     const { p, said } = play(t => (t < 14 ? a(t) : { ...b(t - 14), t }), 34);
     expect(p.sets.map(s => [s.exercise, s.reps.length])).toEqual([['squat', 5], ['press', 6]]);
-    expect(said).toContain('free.new');
+    const at = said.lastIndexOf('free.got.3');
+    expect(said.slice(at, at + 2)).toEqual(['free.got.3', 'free.name.press']);
+    expect(said).not.toContain('free.new');
+  });
+  it('says so when the new movement is one it does not know', () => {
+    const a = set('squat', Array(5).fill({}));
+    const wave = (t: number) => { // one hand swings across the body, and everything else stays still
+      const k = (1 - Math.cos((t / 2.2) * 2 * Math.PI)) / 2, rest = pose(partway('raise', 0)), up = pose(partway('press', k)), bent = pose(partway('squat', 0.25 * k));
+      return shoot(t, bent.map((p, i) => ([13, 15, 17, 19, 21].includes(i) ? up[i] : i < 11 ? rest[i] : p) as P), CAM);
+    };
+    const { p, said } = play(t => (t < 14 ? a(t) : { ...wave(t - 14), t }), 32);
+    expect(p.sets.map(s => s.exercise)).toEqual(['squat', null]);
+    const at = said.indexOf('free.new');
+    expect(at).toBeGreaterThan(0);
+    expect(said[at + 1]).toMatch(/^count\./);
   });
   it('admits it when nothing repeated', () => {
     const { p } = play(t => film(t, still('raise'), CAM), 6);

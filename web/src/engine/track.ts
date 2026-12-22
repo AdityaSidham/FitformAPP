@@ -1,6 +1,6 @@
 // The athlete who copies you: turns each camera frame into a posture that moves smoothly and stands on its feet.
 import { Vector3 } from 'three';
-import { len, mid, sub, type Frame, type Landmark } from './geometry';
+import { angleAt, len, mid, sub, type Frame, type Landmark } from './geometry';
 import { scaleOf } from './free';
 import { BONES, Skeleton, toPoints, type BoneName, type Build, type Posture, type Shape, type Side } from './skeleton';
 
@@ -12,6 +12,14 @@ const NEEDS: Partial<Record<string, number[]>> = { upperArm: [11, 13], upperArm2
 
 /** A foot on the floor: its place in the room, and where the camera saw it then. */
 interface Planted { at: Vector3; seen: { x: number; y: number }; flat: boolean; /** Seconds the picture has shown it somewhere else. */ off: number }
+
+/** The camera often thinks a flat foot is on tiptoe. The legs say more: when both knees bend together with the feet side by side, the feet are flat. */
+function stanceOf(w: Landmark[]): 'squat' | 'split' | 'other' | 'down' {
+  const across = sub(w[23], w[24]), wide = Math.hypot(across.x, across.z) || 1, feet = sub(w[27], w[28]), apart = Math.abs(feet.x * -across.z + feet.z * across.x) / wide;
+  if (mid(w[23], w[24]).y - mid(w[11], w[12]).y < 0.15) return 'down'; // lying down, or on hands and toes
+  if (apart > 0.28) return 'split';
+  return Math.max(angleAt(w[23], w[25], w[27]), angleAt(w[24], w[26], w[28])) < 155 ? 'squat' : 'other';
+}
 
 export class Mirror {
   readonly sk: Skeleton;
@@ -35,7 +43,13 @@ export class Mirror {
     this.measure(f.world);
     const p = toPoints(f.world, true);
     // Heels and toes jitter. A foot that's nearly flat is flat.
-    for (const i of [0, 1]) { const heel = p[29 + i], toe = p[31 + i], long = Math.max(0.05, Math.hypot(toe.x - heel.x, toe.z - heel.z)), pitch = Math.atan2(toe.y - heel.y, long); toe.y = heel.y + (this.planted[i ? 'R' : 'L']?.flat ? 0 : 1) * long * Math.tan(clamp(pitch * ease(Math.abs(pitch), 0.25, 0.75), -1.45, 1.45)); }
+    const stance = stanceOf(f.world);
+    const floor = Math.min(p[27].y, p[28].y);
+    for (const i of [0, 1]) {
+      const heel = p[29 + i], toe = p[31 + i], long = Math.max(0.05, Math.hypot(toe.x - heel.x, toe.z - heel.z)), pitch = Math.atan2(toe.y - heel.y, long);
+      const down = stance === 'squat' || this.planted[i ? 'R' : 'L']?.flat, near = stance === 'other' && p[27 + i].y < floor + 0.12;
+      toe.y = heel.y + (down ? 0 : long * Math.tan(clamp(pitch * (near ? ease(-pitch, 0.6, 0.95) : ease(Math.abs(pitch), 0.25, 0.75)), -1.45, 1.45)));
+    }
     const next = sk.solve(p);
     this.place(f, next, seen);
     this.target = next;
@@ -73,15 +87,16 @@ export class Mirror {
     else { const home = Math.exp(-dt * 0.5); this.root.x = clamp(this.root.x + drift, -0.9, 0.9) * home; this.root.z *= home; } // drift home, or many small errors would walk him off the platform
     p.at.hips.x = this.root.x; p.at.hips.z = this.root.z;
     sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips);
-    const spots: Partial<Record<Side, Vector3>> = {};
+    const spots: Partial<Record<Side, Vector3>> = {}, stance = stanceOf(f.world);
     SIDES.forEach((s, i) => {
+      const slope = new Vector3(0, 0, 1).applyQuaternion(p.turn[`foot.${s}`]).y, level = stance === 'squat' || slope > (stance === 'other' ? -0.66 : -0.5);
       const foot = p.at[`foot.${s}`], now = f.image[i ? 27 : 28];
       if (!this.planted[s] && this.still[s] >= 0.12 && foot.y < sole + 0.1) {
-        const flat = new Vector3(0, 0, 1).applyQuaternion(p.turn[`foot.${s}`]).y > -0.5;
-        this.planted[s] = { at: new Vector3(foot.x, flat ? sole : foot.y, foot.z), seen: { x: now.x, y: now.y }, flat, off: 0 };
+        this.planted[s] = { at: new Vector3(foot.x, level ? sole : foot.y, foot.z), seen: { x: now.x, y: now.y }, flat: level, off: 0 };
       }
       const down = this.planted[s];
       if (!down) return;
+      if (level && !down.flat && (stance === 'squat' || stance === 'other')) { down.flat = true; down.at.y = sole; }
       const off = Math.hypot(foot.x - down.at.x, foot.z - down.at.z);
       if (off > 0.12) down.at.lerp(new Vector3(foot.x, down.at.y, foot.z), clamp(dt * 0.4 * (off / 0.12 - 1), 0, 0.1)); // if the depth guess keeps disagreeing, give way slowly
       spots[s] = down.at.clone();

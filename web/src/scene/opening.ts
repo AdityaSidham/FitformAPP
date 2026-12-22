@@ -16,7 +16,8 @@ export function opening(show: Show, title: HTMLElement, line: HTMLElement, onHal
   const finish = () => { if (over) return; over = true; put(0); show.script = null; show.catchBar(); if (!hall) onHall(); resolve(); };
 
   // The room the letters need when they're flattest, so the plates never cut into them.
-  put(0.8); const left = line.getBoundingClientRect().left - 6, right = Math.max(...[...title.children].map(l => l.getBoundingClientRect().right)) + 14; put(0);
+  const small = innerWidth <= 760; // on a phone the words fill the screen, so the plates stand behind their ends
+  put(0.8); const left = small ? 40 : line.getBoundingClientRect().left - 30, right = small ? innerWidth - 40 : Math.max(...[...title.children].map(l => l.getBoundingClientRect().right)) + 14; put(0);
 
   /** The bar resting on top of the letters, seen exactly where they are on screen. */
   const rest = (above: number) => {

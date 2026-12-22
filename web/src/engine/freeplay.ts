@@ -63,18 +63,19 @@ export class FreePlay {
   private learn(reps: FreeRep[], same: boolean, out: PlayEvent[]) {
     const L = this.counter.learned!, fresh = !this.set || !same;
     if (fresh) {
-      const id = recognise(L), first = !this.set;
+      const id = recognise(L);
       this.set = { exercise: id, name: id ? EXERCISES[id].name : 'Your movement', reps: [] };
       this.sets.push(this.set); this.far = []; this.told = -9;
       const start = sides(reps[0], L);
       this.twoSided = !!start && Math.min(start.left, start.right) > 0.6; // a one-armed curl isn't uneven, it's one-armed
       out.push({ type: 'movement', set: this.set });
-      if (!first) out.push({ type: 'say', line: 'free.new' });
     }
     for (const r of reps) this.log(r, L);
     const n = this.reps;
     out.push({ type: 'rep', reps: n, compared: this.set!.reps[n - 1] });
-    if (fresh && reps.length <= 4) out.push({ type: 'say', line: `free.got.${reps.length}` });
+    // Fast reps leave little time to talk, so a new movement gets one short introduction: its name, or that it's new.
+    if (fresh && this.sets.length > 1 && !this.set!.exercise) out.push({ type: 'say', line: 'free.new' });
+    else if (fresh && reps.length <= 4) out.push({ type: 'say', line: `free.got.${reps.length}` });
     else if (n <= MOST) out.push({ type: 'say', line: `count.${n}`, urgent: true });
     if (fresh && this.set!.exercise) out.push({ type: 'say', line: `free.name.${this.set!.exercise}` });
   }

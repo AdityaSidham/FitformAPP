@@ -6,6 +6,7 @@ interface Item { line: string; expires: number; play(): Promise<void> }
 
 const HOME = `${import.meta.env.BASE_URL}voice/`;
 const FIRST = /^(count\.\d$|count\.1\d$|ready|frame\.|last)/, LATE = /^(talk\.|intro\.|free\.name|count\.[2-5]\d)/;
+const WHOLE = /^free\.(got|name|new)/; // introduces a movement, so it's never cut off by a count
 const SHORT = /^(cue\.|praise|grind|last)/; // worthless a moment later, so never kept waiting for long
 
 /** Where the sound really begins. mp3 files start with a little silence, and that would add to the delay. */
@@ -25,6 +26,7 @@ export class Player {
   private queue: Item[] = [];
   private busy = false;
   private stopCurrent: (() => void) | null = null;
+  private current = '';
 
   constructor() { this.out.connect(this.ctx.destination); }
 
@@ -53,20 +55,21 @@ export class Player {
     }).catch(e => { console.warn('voice:', e); c.sound = undefined; return null; }));
   }
 
-  /** Says a line. `now` clears whatever is playing, which only the rep count may do. `frame` is when its camera frame arrived. */
+  /** Says a line. `now` clears whatever is playing, which only the rep count may do. It can't cut off a movement's introduction: then it's said straight after, or not at all if that's too late. `frame` is when its camera frame arrived. */
   say(line: string, now = false, frame = performance.now()) {
-    if (now) this.hush();
+    const wait = now && [this.current, ...this.queue.map(i => i.line)].some(l => WHOLE.test(l));
+    if (now && !wait) this.hush();
     const clip = this.pick(line), asked = performance.now();
     if (!clip) return console.warn('voice: no recording for', line);
     void this.fetch(clip);
-    this.queue.push({ line, expires: asked + (SHORT.test(line) ? 1200 : 30000), play: () => this.play(line, clip, asked, frame) });
+    this.queue.push({ line, expires: asked + (wait ? 350 : SHORT.test(line) ? 1200 : 30000), play: () => this.play(line, clip, asked, frame) });
     if (!this.busy) void this.drain();
   }
   hush() { this.queue = []; this.stopCurrent?.(); }
 
   private async drain() {
     this.busy = true;
-    for (let item; (item = this.queue.shift()); ) if (performance.now() <= item.expires) await item.play().catch(e => console.error('voice:', e));
+    for (let item; (item = this.queue.shift()); ) if (performance.now() <= item.expires) { this.current = item.line; await item.play().catch(e => console.error('voice:', e)); this.current = ''; }
     this.busy = false;
   }
   private pick(line: string): Clip | undefined {
