@@ -7,9 +7,9 @@ let landmarker: Promise<PoseLandmarker> | null = null;
 export function loadPose(): Promise<PoseLandmarker> {
   return (landmarker ??= (async () => {
     const { FilesetResolver, PoseLandmarker } = await import('@mediapipe/tasks-vision');
-    const files = await FilesetResolver.forVisionTasks('/pose');
+    const files = await FilesetResolver.forVisionTasks(`${import.meta.env.BASE_URL}pose`);
     const make = (delegate: 'GPU' | 'CPU') => PoseLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetPath: '/pose/pose_landmarker_full.task', delegate }, runningMode: 'VIDEO', numPoses: 1,
+      baseOptions: { modelAssetPath: `${import.meta.env.BASE_URL}pose/pose_landmarker_full.task`, delegate }, runningMode: 'VIDEO', numPoses: 1,
     });
     const pose = await make('GPU').catch(() => make('CPU'));
     // The first picture takes seconds longer than the rest, so get it over with on the loading screen.

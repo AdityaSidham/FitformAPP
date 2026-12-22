@@ -9,6 +9,7 @@ import { film, perform, type Camera } from './engine/figure';
 import type { Frame } from './engine/geometry';
 import { MIN_CONFIDENCE } from './engine/reps';
 import { Session, type Block, type SessionEvent, type SetSummary } from './engine/session';
+import { talk } from './engine/talk';
 import { CameraError, closeCamera, loadPose, openCamera, watch } from './pose';
 import { Player, type Said } from './voice/player';
 
@@ -62,12 +63,14 @@ function planForm() {
 /* The workout */
 
 let player: Player | null = null, session: Session | null = null, stop: (() => void) | null = null, isDemo = false;
-let liveOff = false, fault: FaultId | null = null, wake: WakeLockSentinel | null = null, lastFrame = 0, fps = 0;
+let lastSaid = '', fault: FaultId | null = null, wake: WakeLockSentinel | null = null, lastFrame = 0, fps = 0;
 const tell = (detail: object) => document.dispatchEvent(new CustomEvent('coach', { detail })); // lets tests follow along
 
 function onSaid(s: Said) {
-  $('words').textContent = s.text;
-  if (s.by === 'clip' && !s.waited) $('timing').textContent = `Voice started ${Math.round(s.fromFrame)} ms after the camera saw it. ${Math.round(fps)} frames a second.`;
+  // The talk between sets comes in pieces, so let it build up on screen.
+  $('words').textContent = [lastSaid, s.line].every(l => l.startsWith('talk.')) ? `${$('words').textContent} ${s.text}` : s.text;
+  lastSaid = s.line;
+  if (!s.waited) $('timing').textContent = `Voice started ${Math.round(s.fromFrame)} ms after the camera saw it. ${Math.round(fps)} frames a second.`;
   tell({ type: 'said', ...s });
 }
 
@@ -85,7 +88,7 @@ async function begin(demo: boolean) {
       $('status').textContent = 'Starting the camera and loading the tracker.';
       [, pose] = await Promise.all([openCamera(video), loadPose()]);
     }
-    await Promise.all([ready, player.recorded ? null : player.load()]);
+    await Promise.all([ready, player.load()]);
     $('status').textContent = '';
     session = new Session(demo ? DEMO.plan : plan.filter(b => b.sets > 0).map(b => ({ ...b })));
     document.body.dataset.source = demo ? 'drawn' : 'camera';
@@ -99,7 +102,7 @@ async function begin(demo: boolean) {
   } catch (e) {
     closeCamera(video);
     if (!(e instanceof CameraError)) console.error(e);
-    $('status').textContent = e instanceof CameraError ? e.message : 'The body tracker did not load. Check your connection and start again.';
+    $('status').textContent = e instanceof CameraError ? e.message : 'The coach did not load. Check your connection and start again.';
     view('setup');
     idle();
   } finally {
@@ -155,7 +158,7 @@ function handle(events: SessionEvent[], since: number) {
     tell(e);
     if (e.type === 'say') player!.say(e.line, e.urgent, since);
     if (e.type === 'rep') fault = e.faults[0] ?? null;
-    if (e.type === 'summary') { rested(e.summary); if (s.phase === 'rest') talkAbout(e.summary, e.previous); }
+    if (e.type === 'summary') { rested(e.summary); if (s.phase === 'rest') for (const line of talk(e.summary, e.previous)) player!.say(line); }
     if (e.type === 'phase') {
       if (e.phase === 'rest') { view('rest'); fault = null; }
       else if (e.phase === 'done') setTimeout(() => { if (session === s) finish(); }, 3200); // let the last line land
@@ -163,15 +166,6 @@ function handle(events: SessionEvent[], since: number) {
       progress();
     }
   }
-}
-
-/** Between sets: a line made for this set if the server can, or a recorded one about the same fault. */
-function talkAbout(summary: SetSummary, previous?: SetSummary) {
-  const instead = `rest.${summary.mainFault ?? 'clean'}`, s = session!, set = s.summaries.length;
-  if (isDemo || liveOff) return player!.say(instead);
-  const reply = fetch('/api/coach', { method: 'POST', headers: { 'content-type': 'application/json', 'x-coach-passcode': $<HTMLInputElement>('passcode').value }, body: JSON.stringify({ summary, previous }) })
-    .then(r => { if ([401, 404, 405, 503].includes(r.status)) liveOff = true; return r; });
-  player!.live(reply, instead, () => session === s && s.phase === 'rest' && s.summaries.length === set);
 }
 
 /* The screen */
@@ -240,8 +234,6 @@ $('end').onclick = finish;
 const skip = () => { if (session && stop) { const now = performance.now(); player!.hush(); handle(session.skip(now / 1000), now); } };
 $('skip').onclick = skip;
 $('mute').onclick = e => { const b = e.currentTarget as HTMLButtonElement, on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Unmute' : 'Mute'; if (player) player.muted = on; };
-$<HTMLInputElement>('passcode').value = localStorage.getItem('passcode') ?? '';
-$('passcode').onchange = e => { localStorage.setItem('passcode', (e.target as HTMLInputElement).value); liveOff = false; };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && stop && session) navigator.wakeLock?.request('screen').then(w => { wake = w; }, () => {}); });
 planForm();
 idle();

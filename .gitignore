@@ -11,3 +11,5 @@ __pycache__/
 
 web/public/pose/
 web/test-results/
+voice/models/
+voice/try-*.mp3

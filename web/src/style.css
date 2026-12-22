@@ -59,10 +59,6 @@ legend { padding: 0; margin-bottom: .5rem; font-size: 1.0625rem; font-weight: 68
 .step { display: grid; grid-template-columns: 1fr 2.75rem 3.75rem 2.75rem; align-items: center; }
 .step button { width: 2.75rem; padding: 0; font-size: 1.25rem; line-height: 1; }
 .step output { text-align: center; font-variant-numeric: tabular-nums; font-weight: 700; }
-details { margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--line); }
-summary { min-height: 2rem; cursor: pointer; }
-details p { margin: .5rem 0 1rem; color: var(--mist); font-size: .9375rem; }
-input { display: block; width: 100%; min-height: 2.75rem; margin-top: .35rem; padding: 0 .75rem; border: 1.5px solid var(--line); border-radius: .5rem; background: var(--slate); }
 
 /* While you train: read from across the room */
 .live { position: absolute; left: var(--pad); right: var(--pad); bottom: calc(var(--pad) + 1.5rem); flex-direction: column; align-items: flex-start; text-shadow: 0 0 1.2rem var(--navy), 0 0 .3rem var(--navy); }
@@ -80,7 +76,7 @@ input { display: block; width: 100%; min-height: 2.75rem; margin-top: .35rem; pa
 #skip { display: none; margin-top: 1rem; }
 [data-view=rest] #skip, [data-view=rest] .facts { display: block; }
 [data-view=rest] .number { font-size: clamp(8rem, 32vh, 20rem); }
-.timing { position: absolute; left: var(--pad); bottom: calc(var(--pad) * .6); }
+.timing { position: absolute; left: var(--pad); right: var(--pad); bottom: calc(var(--pad) * .6); }
 
 /* Afterwards */
 .results { align-content: center; gap: 2rem; min-height: 100dvh; max-width: 62rem; margin: 0 auto; padding: var(--pad); }

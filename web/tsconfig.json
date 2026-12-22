@@ -4,5 +4,5 @@
     "strict": true, "noUnusedLocals": true, "noUnusedParameters": true, "skipLibCheck": true, "noEmit": true,
     "resolveJsonModule": true, "types": ["node", "vite/client"]
   },
-  "include": ["src", "server", "api", "tests", "vite.config.ts"]
+  "include": ["src", "tests", "vite.config.ts"]
 }
