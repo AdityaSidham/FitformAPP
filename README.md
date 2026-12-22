@@ -65,7 +65,7 @@ Open the address it prints. **Watch a demo** needs no camera.
 
 ### Change the voice or the words
 
-The coach's 804 recordings are already made, in the Heart voice from [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), an open speech model. To change them, edit [`voice/lines.json`](voice/lines.json) and record again. That's free too, and runs on your computer with Python 3.11 to 3.13.
+The coach's 792 recordings are already made, in the Heart voice from [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), an open speech model. To change them, edit [`voice/lines.json`](voice/lines.json) and record again. That's free too, and runs on your computer with Python 3.11 to 3.13.
 
 ```bash
 pip install -r voice/requirements.txt
