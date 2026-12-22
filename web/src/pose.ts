@@ -1,23 +1,78 @@
-// Finds the body in each camera frame. The video is processed here in the browser and goes nowhere else.
-import type { PoseLandmarker } from '@mediapipe/tasks-vision';
+// The camera and the body tracker. The video is processed here in the browser and goes nowhere else.
 import type { Frame } from './engine/geometry';
+import type { Answer, Ask } from './pose.worker';
+import type { Body, Chip } from './tracker';
 
-let landmarker: Promise<PoseLandmarker> | null = null;
+export type Shot = ImageBitmap | HTMLCanvasElement;
+export interface Tracker {
+  /** Where it runs, for the test page. */
+  readonly place: 'background' | 'page'; readonly chip: Chip;
+  /** Finds the body in what the video shows right now, and hands back the picture it looked at. */
+  look(video: HTMLVideoElement, at: number): Promise<{ body: Body | null; shot: Shot; took: number }>;
+  /** Call when nobody is mid-set. It's the only time the tracker may try something that holds things up. */
+  pause(): void;
+}
 
-export function loadPose(): Promise<PoseLandmarker> {
-  return (landmarker ??= (async () => {
-    const { FilesetResolver, PoseLandmarker } = await import('@mediapipe/tasks-vision');
-    const files = await FilesetResolver.forVisionTasks(`${import.meta.env.BASE_URL}pose`);
-    const make = (delegate: 'GPU' | 'CPU') => PoseLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetPath: `${import.meta.env.BASE_URL}pose/pose_landmarker_full.task`, delegate }, runningMode: 'VIDEO', numPoses: 1,
-    });
-    const pose = await make('GPU').catch(() => make('CPU'));
-    // The first picture takes seconds longer than the rest, so get it over with on the loading screen.
-    const blank = Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
-    blank.getContext('2d')!.fillRect(0, 0, 256, 256);
-    pose.detectForVideo(blank, performance.now());
-    return pose;
-  })().catch(e => { landmarker = null; throw e; }));
+const asked = new URLSearchParams(location.search).get('tracker'); // page, cpu or gpu, for testing
+const folder = () => new URL(`${import.meta.env.BASE_URL}pose`, document.baseURI).href;
+const fixed: Chip | undefined = asked === 'cpu' ? 'CPU' : asked === 'gpu' ? 'GPU' : undefined;
+let tracker: Promise<Tracker> | null = null;
+
+export function loadPose(): Promise<Tracker> {
+  return (tracker ??= (asked === 'page' ? onPage() : inBackground().catch(e => { console.warn('tracker: running on the page instead,', e); return onPage(); })).catch(e => { tracker = null; throw e; }));
+}
+
+/** One worker with the tracker running on one chip. */
+interface Runner { chip: Chip; times: number[]; look: Tracker['look']; stop(): void }
+async function runner(chip: Chip): Promise<Runner> {
+  const worker = new Worker(new URL('./pose.worker.ts', import.meta.url), { type: 'module' });
+  let heard: ((a: Answer) => void) | null = null;
+  worker.onmessage = (e: MessageEvent<Answer>) => { const h = heard; heard = null; h?.(e.data); };
+  worker.onerror = e => { e.preventDefault(); const h = heard; heard = null; h?.({ failed: e.message || 'the worker did not start' }); };
+  const ask = <T extends Answer>(m: Ask, hand: Transferable[] = []) => new Promise<T>((yes, no) => { heard = a => ('failed' in a ? no(new Error(a.failed)) : yes(a as T)); worker.postMessage(m, hand); });
+  const started = await ask<{ ready: Chip }>({ folder: folder(), chip }).catch(e => { worker.terminate(); throw e; }), times: number[] = [];
+  return {
+    chip: started.ready, times, stop: () => worker.terminate(),
+    look: async (video, at) => {
+      const shot = await createImageBitmap(video), found = await ask<Extract<Answer, { shot: ImageBitmap }>>({ shot, at }, [shot]);
+      if (found.body) { times.push(found.took); if (times.length > ENOUGH) times.shift(); } // an empty picture is quicker, so it says nothing
+      return found;
+    },
+  };
+}
+
+const ENOUGH = 24, KEEPS_UP = 30; // frames to judge by, and the milliseconds that still allow 30 a second
+const typical = (r: Runner) => (r.times.length < ENOUGH ? NaN : [...r.times].sort((a, b) => a - b)[ENOUGH >> 1]);
+const remembered = { get: () => { try { return localStorage.getItem('tracker') === 'GPU' ? 'GPU' as const : 'CPU' as const; } catch { return 'CPU' as const; } }, set: (c: Chip) => { try { localStorage.setItem('tracker', c); } catch { /* private window */ } } };
+
+/** Runs on the processor, which leaves the graphics chip to the 3D scene. If that turns out too slow for 30 frames a second, it tries the graphics
+ *  chip in the next rest, because starting it can hold everything up for seconds, and then stays with whichever is quicker. */
+async function inBackground(): Promise<Tracker> {
+  if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') throw new Error('no background drawing in this browser');
+  let now = await runner(fixed ?? remembered.get()), other: Runner | null = null, tried = !!fixed || now.chip === 'GPU';
+  return {
+    place: 'background', get chip() { return now.chip; },
+    look: async (video, at) => {
+      const found = await now.look(video, at), t = typical(now);
+      if (other && !Number.isNaN(t)) { const slower = t < 0.8 * typical(other) ? other : now; now = slower === now ? other : now; slower.stop(); other = null; remembered.set(now.chip); }
+      return found;
+    },
+    pause: () => { if (!tried && typical(now) > KEEPS_UP) { tried = true; void runner('GPU').then(r => { if (r.chip === 'GPU') { other = now; now = r; } else r.stop(); }, () => {}); } },
+  };
+}
+
+async function onPage(): Promise<Tracker> {
+  const { start } = await import('./tracker'), finder = await start(folder(), fixed), shot = document.createElement('canvas'), ctx = shot.getContext('2d')!;
+  return {
+    place: 'page', chip: finder.chip,
+    look: async (video, at) => {
+      if (shot.width !== video.videoWidth || shot.height !== video.videoHeight) { shot.width = video.videoWidth; shot.height = video.videoHeight; }
+      ctx.drawImage(video, 0, 0);
+      const began = performance.now(), body = finder.find(shot, at);
+      return { body, shot, took: performance.now() - began };
+    },
+    pause: () => {},
+  };
 }
 
 export class CameraError extends Error {}
@@ -42,27 +97,23 @@ export function closeCamera(video: HTMLVideoElement) {
   video.srcObject = null;
 }
 
-/** Calls back with a pose for each new video frame until the returned function is called. `shot` is the picture the pose belongs to. */
-export function watch(video: HTMLVideoElement, pose: PoseLandmarker, each: (f: Frame | null, now: number, shot: HTMLCanvasElement) => void): () => void {
-  const shot = document.createElement('canvas'), ctx = shot.getContext('2d')!;
-  let on = true, last = -1;
-  const next = () => ('requestVideoFrameCallback' in video ? video.requestVideoFrameCallback(look) : requestAnimationFrame(look));
-  const look = () => {
-    if (!on) return;
+/** Calls back with a pose for each new video frame until the returned function is called. `shot` is the picture the pose belongs to, `now` when it was
+ *  taken and `took` how long the tracker needed. A frame that arrives while it's busy waits, and only the newest one does. */
+export function watch(video: HTMLVideoElement, tracker: Tracker, each: (f: Frame | null, now: number, shot: Shot, took: number) => void, broken: (e: unknown) => void): () => void {
+  let on = true, busy = false, waiting = false, last = -1;
+  const next = () => { if (on) 'requestVideoFrameCallback' in video ? video.requestVideoFrameCallback(fresh) : requestAnimationFrame(fresh); };
+  const fresh = () => { waiting = true; void look(); next(); };
+  async function look() {
     const now = performance.now();
-    if (video.videoWidth && now > last) {
-      last = now;
-      if (shot.width !== video.videoWidth || shot.height !== video.videoHeight) { shot.width = video.videoWidth; shot.height = video.videoHeight; }
-      ctx.drawImage(video, 0, 0);
-      const r = pose.detectForVideo(shot, now), image = r.landmarks[0], world = r.worldLandmarks[0], w = video.videoWidth, h = video.videoHeight;
-      each(image && world ? {
-        t: now / 1000,
-        image: image.map(p => ({ x: p.x * w, y: p.y * h, z: p.z * w, visibility: p.visibility ?? 0 })),
-        world: world.map(p => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility ?? 0 })),
-      } : null, now, shot);
-    }
-    next();
-  };
+    if (!on || busy || !waiting || !video.videoWidth || now <= last) return;
+    busy = true; waiting = false; last = now;
+    try {
+      const { body, shot, took } = await tracker.look(video, now);
+      if (on) each(body && { t: now / 1000, ...body }, now, shot, took);
+      if ('close' in shot) shot.close();
+    } catch (e) { if (on) { on = false; broken(e); } return; }
+    busy = false; void look();
+  }
   next();
   return () => { on = false; };
 }

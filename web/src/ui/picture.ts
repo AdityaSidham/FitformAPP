@@ -2,6 +2,7 @@
 import { SHOW } from '../engine/correct';
 import type { FaultId } from '../engine/exercises';
 import type { Frame, Landmark } from '../engine/geometry';
+import type { Shot } from '../pose';
 
 const LINKS: [number, number][] = [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32]];
 const LIMBS: [number, number, number][] = [[24, 26, 0.15], [26, 28, 0.11], [28, 32, 0.07], [12, 14, 0.09], [14, 16, 0.075], [23, 25, 0.15], [25, 27, 0.11], [27, 31, 0.07], [11, 13, 0.09], [13, 15, 0.075]];
@@ -9,7 +10,7 @@ const DOTS = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 /** The tracked points behind each marked part of the body. */
 const POINTS: Record<string, number[]> = { shin: [25, 26], thigh: [23, 24], foreArm: [13, 14], hand: [15, 16], foot: [27, 28], spine: [23, 24], chest: [11, 12], hips: [23, 24] };
 
-export function picture(ctx: CanvasRenderingContext2D, f: Frame | null, shot: HTMLCanvasElement | undefined, fault: FaultId | null, clear: boolean) {
+export function picture(ctx: CanvasRenderingContext2D, f: Frame | null, shot: Shot | undefined, fault: FaultId | null, clear: boolean) {
   const { width: w, height: h } = ctx.canvas;
   ctx.setTransform(-1, 0, 0, 1, w, 0); // a mirror, so your left is on the left
   if (shot) ctx.drawImage(shot, 0, 0, w, h); else { ctx.fillStyle = '#353d42'; ctx.fillRect(0, 0, w, h); }

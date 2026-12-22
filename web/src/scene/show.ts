@@ -92,9 +92,9 @@ export class Show {
   effort = 0;
   private gone = false;
 
-  static async make(canvas: HTMLCanvasElement, build: Build, calm: boolean, quality?: Quality): Promise<Show> {
-    const show = new Show(new Stage(canvas, quality), calm);
-    await show.cast(build);
+  static async make(canvas: HTMLCanvasElement, build: Build, calm: boolean, quality?: Quality, sharp?: boolean): Promise<Show> {
+    const show = new Show(new Stage(canvas, quality, sharp), calm);
+    await show.cast(build); await show.stage.warm();
     return show;
   }
   private constructor(stage: Stage, readonly calm: boolean) {

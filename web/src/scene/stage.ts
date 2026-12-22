@@ -1,6 +1,7 @@
 // One room that is really two: a weight hall with a competition platform, and a daylight studio.
 // Changing room sends a ring of the new one outward from the athlete's feet while the lights go down and come back up.
 import {
+  type Object3D,
   AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, Group, HemisphereLight, LatheGeometry, LinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PMREMGenerator, PlaneGeometry, Points, Scene, ShaderMaterial, SphereGeometry, SpotLight, SRGBColorSpace, TextureLoader, Vector2, Vector3, Vector4, WebGLRenderer, type Texture,
 } from 'three';
@@ -49,13 +50,13 @@ export class Stage {
   private gobo = { hall: GOBO.hall(), studio: GOBO.studio() };
   private env: Record<Room, Texture>;
   private dust: Points; private lamps: Mesh[] = []; private lit = false; private board = new Group(); private glow: Mesh;
-  private slow = 0; private ratio = 1;
+  /** Pixels drawn for each point on the page. It moves up and down to keep the picture smooth. */
+  private ratio = 1; private pace = new Pace();
 
-  constructor(canvasEl: HTMLCanvasElement, readonly quality: Quality = 'high') {
+  constructor(canvasEl: HTMLCanvasElement, readonly quality: Quality = 'high', private sharp = false) {
     this.renderer = new WebGLRenderer({ canvas: canvasEl, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = PCFShadowMap;
-    this.ratio = Math.min(devicePixelRatio, quality === 'high' ? 2 : 1.25);
     this.env = this.reflections(); this.scene.background = new Color();
     this.u.uWood.value = new TextureLoader().load(`${import.meta.env.BASE_URL}room/wood.webp`, t => { t.colorSpace = SRGBColorSpace; t.anisotropy = this.renderer.capabilities.getMaxAnisotropy(); t.needsUpdate = true; });
 
@@ -114,7 +115,7 @@ export class Stage {
         }`)
         .replace('#include <color_fragment>', /* glsl */`
           float edge = length(vAt.xz) + vAt.y * .8 + .25 * n2(vec2(atan(vAt.x, vAt.z) * 3., uTime * 2.)), s1, s2;
-          vec3 fresh = paint(uNew, vAt, s1), old = paint(uOld, vAt, s2); float k = ss(uRing + .03, uRing - .03, edge);
+          float k = ss(uRing + .03, uRing - .03, edge); vec3 fresh = paint(uNew, vAt, s1), old = fresh; s2 = s1; if (k < 1.) old = paint(uOld, vAt, s2); // both rooms only while the ring travels
           diffuseColor.rgb = mix(old, fresh, k); gloss = mix(s2, s1, k);
           float chalk = exp(-25. * (edge - uRing) * (edge - uRing)) * step(uRing, 20.);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93), chalk * .85);
@@ -213,9 +214,14 @@ export class Stage {
   }
 
   resize(w: number, h: number) {
+    const top = Math.min(devicePixelRatio, 2, Math.sqrt(MOST / (w * h)));
+    this.ratio = this.sharp ? devicePixelRatio : this.pace.fit(Math.min(top, Math.sqrt(FIRST / (w * h))), top);
     this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h;
     (this.dust.material as ShaderMaterial).uniforms.uSize.value = (h * this.ratio) / Math.tan((this.camera.fov * Math.PI) / 360) / 2;
   }
+
+  /** Gets everything ready to draw while the page stays responsive. */
+  async warm() { const hidden: Object3D[] = []; this.scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } }); const ready = this.renderer.compileAsync(this.scene, this.camera); hidden.forEach(o => { o.visible = false; }); await ready; }
 
   /** Draws one frame. */
   draw(dt: number) {
@@ -241,11 +247,42 @@ export class Stage {
     this.board.position.set(-Math.sin(a) * 4.7, 2.5, -Math.cos(a) * 4.7); this.board.rotation.y = a;
     this.camera.setViewOffset(size.x, size.y, -v.aside * size.x, v.up * size.y, size.x, size.y);
     this.renderer.render(this.scene, this.camera);
-    this.ease(dt);
+    const next = this.sharp ? null : this.pace.beat(dt);
+    if (next !== null && Math.abs(next - this.ratio) > 0.01) { const s = this.renderer.getSize(new Vector2()); this.resize(s.x, s.y); }
   }
-  /** Draws fewer pixels when the device can't keep up. */
-  private ease(dt: number) {
-    this.slow = spring(this.slow, dt > 1 / 28 && dt < 0.25 ? 1 : 0, 0.8, Math.min(dt, 0.1));
-    if (this.slow > 0.75 && this.ratio > 0.75) { this.ratio = Math.max(0.75, this.ratio * 0.8); this.slow = 0; const s = this.renderer.getSize(new Vector2()); this.resize(s.x, s.y); }
+  /** How many pixels each picture has. */
+  get pixels() { const c = this.renderer.domElement; return c.width * c.height; }
+}
+
+/** How many pixels a picture starts with, and the most it can grow to. */
+const FIRST = 2.0e6, MOST = 4.2e6, LEAST = 0.6;
+
+/** Keeps the picture smooth: fewer pixels when frames come late, more when there's time to spare. */
+export class Pace {
+  private at = 0; private top = 1; private clock = 0; private n = 0; private late = 0; private skip = true;
+  private good = 0; private held = 0; private stuck = 0; private wait = 30; private drops: { from: number; share: number }[] = [];
+  /** Sets the range for a new size. What it learned about this device still holds. */
+  fit(first: number, top: number): number { this.top = top; this.at = this.at ? Math.min(this.at, top) : first; return this.at; }
+  /** Takes the time since the last picture. Gives the new size once a second, or null. */
+  beat(dt: number): number | null {
+    if (dt > 0.25 || dt <= 0) return null; // the tab was hidden
+    this.clock += dt; this.n++; if (dt > 1 / 45) this.late++;
+    if (this.clock < 1) return null;
+    const share = this.late / this.n, was = this.at; this.clock = this.n = this.late = 0; this.held = Math.max(0, this.held - 1); this.stuck = Math.max(0, this.stuck - 1);
+    if (this.skip) { this.skip = false; return null; } // the second after a change isn't typical
+    if (share > 0.2) {
+      this.good = 0;
+      const first = this.drops[0];
+      // As few pixels as it goes, and still no better: something else is slow, or the browser holds back. A blurry picture won't help.
+      if (first && this.at <= LEAST) { if (share < first.share * 0.8) return null; this.at = first.from; this.drops = []; this.stuck = this.held = this.wait; this.wait *= 20; this.skip = true; return this.at; }
+      if (this.stuck) return null;
+      this.drops.push({ from: this.at, share }); this.at = Math.max(LEAST, this.at * 0.8);
+    } else if (share < 0.03) {
+      this.drops = [];
+      if (++this.good >= 5 && !this.held && this.at < this.top) { this.at = Math.min(this.top, this.at * 1.12); this.good = 0; }
+    } else { this.good = 0; this.drops = []; }
+    if (this.at === was) return null;
+    if (this.at < was) this.held = 30; // don't try more again for a while
+    this.skip = true; return this.at;
   }
 }
