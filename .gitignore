@@ -13,3 +13,4 @@ web/public/pose/
 web/test-results/
 voice/models/
 voice/try-*.mp3
+web/tools/body/sources/
