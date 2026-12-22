@@ -1,0 +1,39 @@
+import { Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { right, SHOW, toWorld } from '../src/engine/correct';
+import { EXERCISES, measure, type ExerciseId, type FaultId } from '../src/engine/exercises';
+import { PEAK, film, perform, still, type ScriptedRep } from '../src/engine/figure';
+import { RepCounter } from '../src/engine/reps';
+import { toPoints, type Points } from '../src/engine/skeleton';
+import { WRONG, VIEW } from './wrong';
+
+const good = (ex: ExerciseId, how: Partial<ScriptedRep> = {}): ScriptedRep => ({ peak: PEAK[ex], down: 1.1, up: 0.9, ...how });
+function rep(ex: ExerciseId, how: Partial<ScriptedRep>, yaw: number, change = (p: Points) => p) {
+  const c = new RepCounter(EXERCISES[ex]), frames: Points[] = [], out = [];
+  for (let t = 0; t < 5; t += 1 / 25) { const w = film(t, (t > 1 ? perform(ex, [good(ex, how)], t - 1) : null) ?? { ...still(ex) }, { yaw, width: 640, height: 720 }), p = toPoints(w.world, true); frames.push(p); out.push(...c.update({ ...w, world: toWorld(change(p)) })); }
+  const r = out.find(e => e.type === 'rep'); return { rep: r?.type === 'rep' ? r.rep : null, frames };
+}
+const far = (a: Points, b: Points) => Math.max(...a.map((p, i) => p.distanceTo(b[i])));
+
+describe('the right way', () => {
+  it.each(WRONG.filter(([, f]) => f !== 'dive'))('%s: puts %s right all the way through the rep', (ex, fault, how) => {
+    const yaw = fault === 'knees' ? 15 : VIEW[EXERCISES[ex].stand], bad = rep(ex, how, yaw), usual = rep(ex, {}, yaw).rep!.far.lean, about = { ex: EXERCISES[ex], rep: bad.rep!, usual };
+    expect(EXERCISES[ex].faults(bad.rep!, usual)).toContain(fault);
+    const fixed = rep(ex, how, yaw, p => right(p, fault, about));
+    expect(fixed.rep, 'still a rep').not.toBeNull();
+    expect(EXERCISES[ex].faults(fixed.rep!, usual)).toEqual([]);
+    const after = bad.frames.map(p => right(p, fault, about));
+    expect(Math.max(...after.map((p, i) => far(p, bad.frames[i]))), 'visibly different').toBeGreaterThan(0.05);
+    for (let i = 1; i < after.length; i++) { expect(after[i].every(v => Number.isFinite(v.x + v.y + v.z))).toBe(true); expect(far(after[i], after[i - 1]), `no jumps at frame ${i}`).toBeLessThan(far(bad.frames[i], bad.frames[i - 1]) * 2.2 + 0.03); }
+  });
+  it('leaves the hands and feet alone when they were right', () => {
+    const bad = rep('squat', { peak: 118 }, 40), about = { ex: EXERCISES.squat, rep: bad.rep!, usual: 40 };
+    for (const p of bad.frames) { const q = right(p, 'shallow', about); for (const i of [27, 28, 31, 32]) expect(q[i].distanceTo(p[i])).toBeLessThan(1e-6); }
+  });
+  it('keeps your limbs the same length', () => {
+    for (const [ex, fault, how] of WRONG) { if (fault === 'wide' || fault === 'sag' || fault === 'pike' || fault === 'drive') continue; const bad = rep(ex, how, 60), p = bad.frames[52], q = right(p, fault, { ex: EXERCISES[ex], rep: bad.rep!, usual: 40 }); for (const [a, b] of [[11, 13], [13, 15], [23, 25], [25, 27], [11, 23]]) expect(Math.abs(q[a].distanceTo(q[b]) - p[a].distanceTo(p[b])), `${ex} ${fault} ${a}-${b}`).toBeLessThan(0.012); }
+  });
+  it('knows where to look for every fault', () => {
+    const all = new Set(WRONG.map(([, f]) => f as FaultId)); expect([...all].every(f => SHOW[f].marks.length)).toBe(true); expect(measure(toWorld(Array.from({ length: 33 }, () => new Vector3()))).lean).toBeDefined();
+  });
+});

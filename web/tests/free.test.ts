@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { EXERCISES, type ExerciseId } from '../src/engine/exercises';
 import { PEAK, bend, film, perform, pose, shoot, still, type P, type ScriptedRep } from '../src/engine/figure';
 import { FreeCounter, type FreeEvent } from '../src/engine/free';
-import { PoseFilter } from '../src/engine/filter';
+import { Clean } from '../src/engine/clean';
 import type { Frame } from '../src/engine/geometry';
 import { stray } from '../eval/stray';
+import { squatClip } from './clip';
 
 const FPS = 25;
 function noise(size = 0.012, seed = 7) { let s = seed; return () => { s = (s * 48271) % 2147483647; return (s / 2147483647 - 0.5) * 2 * size; }; }
 const cam = (yaw: number, seed = 7) => ({ yaw, width: 640, height: 720, noise: noise(0.012, seed) });
-function watch(frames: Iterable<Frame>) { const c = new FreeCounter(), f = new PoseFilter(), log: (FreeEvent & { t: number })[] = []; for (const x of frames) for (const e of c.update(f.apply(x))) log.push({ t: x.t, ...e }); return { count: c.count, shown: c.count + c.maybe, log }; }
+function watch(frames: Iterable<Frame>) { const c = new FreeCounter(), f = new Clean(), log: (FreeEvent & { t: number })[] = []; for (const x of frames) for (const e of c.update(f.apply(x))) log.push({ t: x.t, ...e }); return { count: c.count, shown: c.count + c.maybe, log }; }
 function* act(exercise: ExerciseId, reps: ScriptedRep[], yaw: number, lead = 2, tail = 3): Generator<Frame> {
   const long = reps.reduce((s, r) => s + r.down + r.up + (r.pause ?? 0) + 0.6, 0) + tail, c = cam(yaw);
   for (let t = 0; t < lead + long; t += 1 / FPS) yield film(t, (t > lead ? perform(exercise, reps, t - lead) : null) ?? still(exercise), c);
@@ -53,6 +54,11 @@ describe('free counting', () => {
   it.each([11, 23, 47, 81, 99, 1234])('counts nothing in a minute and a half of not exercising (%i)', seed => {
     const c = cam(0, seed), frames = function* () { for (const s of stray(90, FPS, seed)) yield shoot(s.t, s.pts, c); }, { log } = watch(frames());
     expect(log.filter(e => e.type === 'rep' || e.type === 'learned').map(e => `${e.t.toFixed(0)}s ${e.type}`)).toEqual([]);
+  });
+  it('counts the squats in a real phone clip', () => {
+    const { count, log } = watch(squatClip());
+    expect(count).toBe(9); // eight whole ones, and a ninth that the clip cuts off just before standing
+    expect(log.filter(e => e.type === 'rep').at(-1)!.t).toBeGreaterThan(17);
   });
   it('is quick enough for a phone', () => {
     const frames = [...act('squat', reps('squat', 30), 40)], t0 = performance.now(); watch(frames);

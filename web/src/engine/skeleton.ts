@@ -66,9 +66,12 @@ export class Skeleton {
   shape: Shape = { ...AVERAGE };
   /** How thick the body is around each joint, for resting on the floor. */
   private sole: number;
+  /** From between the hips to between the shoulders, in the starting pose. It leans a little, as people do. */
+  private trunk: Vector3;
   constructor(readonly build: Build = 'man') {
     this.rest = REST[build];
     this.sole = this.rest['foot.L'].y;
+    this.trunk = between(this.rest['thigh.L'], this.rest['upperArm.L']).setX(0).normalize();
   }
 
   /** The angles come from `p`. The lengths come from this body, adjusted by `shape`. */
@@ -77,11 +80,11 @@ export class Skeleton {
     const [sl, sr, hl, hr] = [p[11], p[12], p[23], p[24]], hips = middle(hl, hr), chestTop = middle(sl, sr), up = between(hips, chestTop).normalize();
 
     // Trunk. The camera only sees shoulders and hips, so the spine shares out the difference between them.
-    const chest = aim(LEFT, UP, between(sr, sl), up), thighs = between(hl, p[25]).normalize().add(between(hr, p[26]).normalize());
+    const chest = aim(LEFT, this.trunk, between(sr, sl), up), thighs = between(hl, p[25]).normalize().add(between(hr, p[26]).normalize());
     const facing = between(hr, hl).cross(up).normalize(); // the way the hips face
     const tuck = clamp(up.clone().multiplyScalar(-1).angleTo(thighs.lengthSq() > 1e-6 ? thighs.clone() : up.clone().negate()), 0, 2.4);
     const pelvisUp = up.clone().addScaledVector(facing, -0.16 * smooth(tuck, 1.3, 2.4)); // the pelvis rolls under a little at the bottom of a squat
-    turn.hips = aim(UP, LEFT, pelvisUp, between(hr, hl));
+    turn.hips = aim(this.trunk, LEFT, pelvisUp, between(hr, hl));
     turn.chest = blend(turn.hips, chest, 1);
     turn.spine = blend(turn.hips, turn.chest, 0.5);
 
@@ -209,6 +212,35 @@ export class Skeleton {
         this.place(at, turn, stretch, shape, at.hips);
       }
     }
+  }
+
+  /** Moves the ankles to exact spots by re-bending the legs. */
+  stand(posture: Posture, to: Partial<Record<Side, Vector3>>) {
+    const { at, turn, stretch } = posture, { rest, shape } = this, facing = FRONT.clone().applyQuaternion(turn.hips);
+    for (const [i, s] of (['L', 'R'] as Side[]).entries()) if (to[s]) {
+      const b = (n: string) => `${n}.${s}` as BoneName, p: Points = Array.from({ length: 33 }, () => v()), foot = turn[b('foot')];
+      const l1 = between(rest[b('thigh')], rest[b('shin')]).length() * shape.thigh, l2 = between(rest[b('shin')], rest[b('foot')]).length() * shape.shin, now = pole(at[b('thigh')], at[b('shin')], at[b('foot')]);
+      const way = now.bend > 0.12 ? now.way : facing;
+      p[23 + i] = at[b('thigh')].clone(); p[27 + i] = to[s]!.clone(); p[25 + i] = joint(p[23 + i], p[27 + i], l1, l2, way);
+      p[29 + i] = v(); p[31 + i] = FRONT.clone().applyQuaternion(foot);
+      this.leg(p, i, s, turn, facing);
+    }
+    this.place(at, turn, stretch, shape, at.hips);
+  }
+
+  /** The posture as tracked points again, but with this body's own lengths. */
+  points({ at, turn }: Posture): Points {
+    const p: Points = Array.from({ length: 33 }, () => v()), head = (x: number, y: number, z: number) => v(x, y, z).applyQuaternion(turn.head).add(at.head);
+    p[0] = head(0, 0.06, 0.12);
+    for (const i of [1, 2, 3]) { p[i] = head(0.035, 0.09, 0.1); p[i + 3] = head(-0.035, 0.09, 0.1); }
+    p[7] = head(0.075, 0.07, 0.01); p[8] = head(-0.075, 0.07, 0.01); p[9] = head(0.025, 0.02, 0.1); p[10] = head(-0.025, 0.02, 0.1);
+    for (const [i, s] of (['L', 'R'] as Side[]).entries()) {
+      const b = (n: string) => `${n}.${s}` as BoneName, hand = (n: string) => between(this.rest[b('hand')], this.rest[b(n)]).applyQuaternion(turn[b('hand')]).add(at[b('hand')]), foot = (z: number) => v(0, -this.sole, z).applyQuaternion(turn[b('foot')]).add(at[b('foot')]);
+      p[11 + i] = at[b('upperArm')].clone(); p[13 + i] = at[b('foreArm')].clone(); p[15 + i] = at[b('hand')].clone();
+      p[17 + i] = hand('finger51'); p[19 + i] = hand('finger21'); p[21 + i] = hand('finger11');
+      p[23 + i] = at[b('thigh')].clone(); p[25 + i] = at[b('shin')].clone(); p[27 + i] = at[b('foot')].clone(); p[29 + i] = foot(-0.055); p[31 + i] = foot(0.16);
+    }
+    return p;
   }
 
   /** The lowest point of the body, allowing for how thick it is there. */

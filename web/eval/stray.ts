@@ -19,9 +19,11 @@ export function* stray(seconds: number, fps: number, seed = 11): Generator<{ t: 
     'look at a phone': () => ({ long: between(4, 10), act: k => ({ hands: [mix(rest[15], [0.04, 1.2, 0.3], hold(k, 0.12)), mix(rest[16], [-0.04 + 0.015 * Math.sin(k * 50), 1.18, 0.3], hold(k, 0.12))] }) }),
     'stretch an arm': () => ({ long: between(5, 9), act: k => ({ hands: [mix(rest[15], [-0.35, 1.38, 0.2], hold(k, 0.15)), mix(rest[16], [-0.1, 1.3, 0.28], hold(k, 0.15))] }) }),
   };
-  let x = 0, t = 0;
+  let x = 0, t = 0, last = '', again = 0;
   while (t < seconds) {
-    const walk = r() < 0.4, names = Object.keys(acts), name = walk ? 'walk' : names[Math.floor(r() * names.length)];
+    const walk = r() < 0.4, names = Object.keys(acts).filter(n => n !== last || !again), name = walk ? 'walk' : names[Math.floor(r() * names.length)];
+    // The same thing three times over is a rep to any camera, so nobody here does that.
+    if (!walk) { again = name === last ? 1 : 0; last = name; }
     const goal = between(-0.9, 0.9), from = x, pace = between(0.5, 1.1), beat = between(0.95, 1.25), big = between(0.14, 0.26);
     const { long, act } = walk ? { long: Math.max(1, Math.abs(goal - x) / pace), act: null } : acts[name]();
     for (let end = t + long, start = t; t < end && t < seconds; t += 1 / fps) {

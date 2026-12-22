@@ -55,11 +55,12 @@ const T = {
   motion: 0.55, // the least movement worth looking at
   turn: 0.42, // share of the movement that makes a turning point
   even: 0.42, // the smaller of two reps against the bigger
-  shortest: 0.3, longest: 12, // seconds for one rep
-  alike: [0.75, 0.62, 0.5, 0.42, 0.36, 0.3], // how closely two, three, four and more reps must match
-  paced: 2, // the longest rep of a new movement against the shortest next to it
+  shortest: 0.3, // seconds for one rep
+  alike: [0.7, 0.75, 0.6, 0.48, 0.4, 0.34], // how closely two, three, four and more reps must match
+  paced: 2, // the longest rep of a new movement against the shortest
   hurry: 3, // the same for later reps, against the usual one
-  slow: 0.62, // the same for reps longer than three seconds
+  slow: 0.72, // the same for reps longer than three seconds
+  first: 6, // the longest a rep can take while it's still learning
   chain: 0.2, // the worst match allowed between neighbours in a longer run
   uneven: 0.5, // how much uneven timing counts against a run
   keep: 0.42, loose: 0.6, // how closely each later rep must match: this much, or this share of how well the learned ones matched
@@ -67,6 +68,7 @@ const T = {
   size: 0.45, // the smallest rep that counts, against the learned one
   part: 0.92, // how much less to trust one part of the body than all of it
   body: 0.6, // how much the height in the picture says, against a joint
+  pause: 3, // seconds between reps while it's still learning
   roam: 0.65, // metres the hips can move sideways before it's walking, not a rep
   idle: 9, // seconds without a rep before it starts looking again
 };
@@ -272,10 +274,10 @@ export class FreeCounter {
     let total = 0;
     for (let e = ends.length - 1; e >= 2; e -= 2) {
       const [a, b, c] = [ends[e - 2], ends[e - 1], ends[e]], r = this.rep(i => s[i - first] * sign, first + a.i, first + b.i, first + c.i, weight), long = r.end - r.start, out = Math.abs(b.v - a.v), home = Math.abs(b.v - c.v);
-      if (long < k.shortest || long > k.longest || Math.min(out, home) / Math.max(out, home) < k.even) break;
+      if (long < k.shortest || long > k.first || Math.min(out, home) / Math.max(out, home) < k.even) break;
       if (reps.length) {
-        const near = reps[reps.length - 1], match = alike(r.path, near.path, weight), whole = near.end - near.start;
-        if (match < k.chain || Math.min(r.size, near.size) / Math.max(r.size, near.size) < k.even || Math.max(long, whole) / Math.min(long, whole) > k.paced) break;
+        const near = reps[reps.length - 1], match = alike(r.path, near.path, weight);
+        if (match < k.chain || near.start - r.end > k.pause || Math.min(r.size, near.size) / Math.max(r.size, near.size) < k.even || Math.max(long, ...reps.map(x => x.end - x.start)) / Math.min(long, ...reps.map(x => x.end - x.start)) > k.paced) break;
         total += match; r.alike = match;
       }
       reps.push(r);
