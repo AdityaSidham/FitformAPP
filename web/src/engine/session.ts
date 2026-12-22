@@ -34,6 +34,7 @@ const NUDGE = 7; // seconds between "step back" reminders
 const IDLE = 9; // seconds without moving that end a set early
 
 const mean = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0);
+const PAUSED = 6; // seconds: longer than this and you stopped mid-rep, which says nothing about tempo
 const round = (v: number, places = 0) => Math.round(v * 10 ** places) / 10 ** places;
 
 export class Session {
@@ -139,21 +140,21 @@ export class Session {
 
   /** Slowing down is the best sign from video that you're close to your limit. */
   private grinding() {
-    const lifts = this.log.filter(l => l.rep.full).map(l => this.liftTime(l.rep)), last = lifts[lifts.length - 1];
+    const lifts = this.log.filter(l => l.rep.full).map(l => this.liftTime(l.rep)).filter(s => s < PAUSED), last = lifts[lifts.length - 1];
     return lifts.length >= 3 && last > 1.2 && last > 1.6 * Math.min(...lifts);
   }
 
   private finishSet(t: number, out: SessionEvent[], line: string) {
     out.push({ type: 'say', line });
     const ex = this.exercise, full = this.log.filter(l => l.rep.full).map(l => l.rep), all = this.log.map(l => l.rep);
-    const lifts = full.map(r => this.liftTime(r)), faults: SetSummary['faults'] = {};
+    const lifts = full.map(r => this.liftTime(r)).filter(s => s < PAUSED), lowers = all.map(r => this.lowerTime(r)).filter(s => s < PAUSED), faults: SetSummary['faults'] = {};
     for (const l of this.log) for (const id of l.faults) faults[id] = (faults[id] ?? 0) + 1;
     const worst = (Object.entries(faults) as [FaultId, number][]).sort((a, b) => b[1] - a[1])[0];
     const summary: SetSummary = {
       exercise: ex.id, name: ex.name, set: this.set, sets: this.current.sets,
       target: this.current.reps, reps: this.reps, notCounted: all.length - full.length,
       range: round(mean(all.map(r => r.extreme))), fullRange: ex.full,
-      lowerSeconds: round(mean(all.map(r => this.lowerTime(r))), 1), liftSeconds: round(mean(lifts), 1),
+      lowerSeconds: round(mean(lowers), 1), liftSeconds: round(mean(lifts), 1),
       slowdown: lifts.length >= 3 ? Math.max(0, round((lifts[lifts.length - 1] / Math.min(...lifts) - 1) * 100)) : 0,
       faults, mainFault: worst && worst[1] >= 2 ? worst[0] : null,
     };

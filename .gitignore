@@ -8,3 +8,6 @@ __pycache__/
 .vercel/
 *.wav
 !.env.example
+
+web/public/pose/
+web/test-results/

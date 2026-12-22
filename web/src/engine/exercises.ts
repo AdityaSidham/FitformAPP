@@ -8,6 +8,8 @@ export type FaultId = 'shallow' | 'knees' | 'lean' | 'dive' | 'lockout' | 'arch'
 export interface Rep {
   full: boolean;
   start: number; peak: number; end: number;
+  /** The longest gap between frames on the way in. Timings can't be trusted to better than this. */
+  gap: number;
   /** The driving joint's angle at its furthest point. */
   extreme: number;
   leanStart: number; leanPeak: number; leanMax: number;
@@ -51,7 +53,7 @@ export const EXERCISES: Record<ExerciseId, Exercise> = {
       !r.full && 'shallow',
       r.kneeRatio !== undefined && r.kneeRatio < 0.75 && 'knees',
       (r.leanPeak > 62 || r.leanPeak > usual + 14) && 'lean',
-      r.full && r.peak - r.start < 0.5 && 'dive',
+      r.full && r.peak - r.start < 0.5 - r.gap / 2 && 'dive',
     ].filter(Boolean) as FaultId[],
   },
   press: {

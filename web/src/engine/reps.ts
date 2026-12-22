@@ -13,14 +13,19 @@ const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length
 export class RepCounter {
   angle = NaN;
   moving = false;
+  /** True once the rep in progress has been counted. */
+  counted = false;
   private armed = false; // seen at the start position, so the next move can be a rep
-  private counted = false;
   private seen = 0;
+  private before = { t: 0, angle: NaN };
   private standing: number[] = [];
   private bottom: { angle: number; gap: number }[] = [];
-  private rep!: Rep;
+  private rep?: Rep;
 
   constructor(readonly ex: Exercise) {}
+
+  /** The furthest the joint has gone in the rep in progress. */
+  get extreme() { return this.rep?.extreme ?? NaN; }
 
   /** Is angle `a` at or past `b` in the working direction? */
   private past(a: number, b: number) { return (a - b) * this.ex.dir >= 0; }
@@ -33,7 +38,8 @@ export class RepCounter {
     }
     this.seen = t;
     if (!ex.valid(w)) { this.reset(); return out; }
-    const a = (this.angle = ex.angle(w)), lean = trunkLean(w), facing = turnedAway(w) < FACING;
+    const { before } = this, a = (this.angle = ex.angle(w)), lean = trunkLean(w), facing = turnedAway(w) < FACING;
+    this.before = { t, angle: a };
 
     if (!this.moving) {
       if (!this.past(a, ex.rest)) {
@@ -41,14 +47,16 @@ export class RepCounter {
         if (facing) { this.standing.push(kneeGap(w)); if (this.standing.length > 45) this.standing.shift(); }
       } else if (this.armed && this.past(a, ex.begin)) {
         this.moving = true; this.counted = false; this.bottom = [];
-        this.rep = { full: false, start: t, peak: t, end: t, extreme: a, leanStart: lean, leanPeak: lean, leanMax: lean, armPeak: armAngle(w) };
+        // The move began somewhere between the last frame and this one.
+        const k = (before.angle - ex.begin) / (before.angle - a), start = k >= 0 && k <= 1 ? before.t + k * (t - before.t) : t;
+        this.rep = { full: false, start, gap: t - before.t, peak: t, end: t, extreme: a, leanStart: lean, leanPeak: lean, leanMax: lean, armPeak: armAngle(w) };
         out.push({ type: 'start' });
       }
       return out;
     }
 
-    const r = this.rep;
-    if (this.past(a, r.extreme)) { r.extreme = a; r.peak = t; r.leanPeak = lean; r.armPeak = armAngle(w); }
+    const r = this.rep!;
+    if (this.past(a, r.extreme)) { r.gap = Math.max(r.gap, t - before.t); r.extreme = a; r.peak = t; r.leanPeak = lean; r.armPeak = armAngle(w); }
     r.leanMax = Math.max(r.leanMax, lean);
     if (facing) this.bottom.push({ angle: a, gap: kneeGap(w) });
     if (!r.full && this.past(r.extreme, ex.full)) r.full = true;

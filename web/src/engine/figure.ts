@@ -15,7 +15,7 @@ export interface Move {
 }
 export interface Camera { yaw: number; width: number; height: number; noise?: () => number }
 
-const L = { shin: 0.43, thigh: 0.42, trunk: 0.5, neck: 0.22, upper: 0.29, fore: 0.26, foot: 0.2, hips: 0.12, shoulders: 0.18, stance: 0.2 };
+const L = { shin: 0.43, thigh: 0.42, trunk: 0.5, neck: 0.19, upper: 0.29, fore: 0.26, foot: 0.2, hips: 0.12, shoulders: 0.18, stance: 0.2 };
 const rad = (d: number) => (d * Math.PI) / 180;
 type P = [number, number, number]; // x to the lifter's left, y up, z forward
 
@@ -27,7 +27,8 @@ export function pose(m: Move): P[] {
   const shY = hipY + L.trunk * Math.cos(lean), shZ = hipZ + L.trunk * Math.sin(lean);
   const headY = shY + L.neck * Math.cos(lean * 0.5), headZ = shZ + L.neck * Math.sin(lean * 0.5) + 0.06;
   for (let i = 0; i <= 10; i++) pts[i] = [i === 0 ? 0 : (i % 2 ? 0.03 : -0.03), headY + (i > 8 ? -0.04 : 0.02), headZ];
-  pts[0] = [0, headY, headZ + 0.03];
+  pts[0] = [0, headY, headZ + 0.05];
+  for (const s of [0, 1]) pts[7 + s] = [s === 0 ? 0.075 : -0.075, headY + 0.02, headZ - 0.06];
   for (const s of [0, 1]) {
     const side = s === 0 ? 1 : -1, x = side * L.stance, e = rad(m.angle);
     const knee: P = [x * (1 - (m.cave ?? 0)), kneeY, kneeZ], shoulder: P = [side * L.shoulders, shY, shZ];

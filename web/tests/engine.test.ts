@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EXERCISES, type ExerciseId } from '../src/engine/exercises';
-import { film, perform, still, type Camera, type ScriptedRep } from '../src/engine/figure';
+import { DEMO, DrawnLifter } from '../src/engine/demo';
+import { film, still, type Camera, type ScriptedRep } from '../src/engine/figure';
 import { angleAt, trunkLean, turnedAway, type Frame, type Landmark } from '../src/engine/geometry';
 import { CuePicker } from '../src/engine/cues';
 import { Session, type Block, type SessionEvent } from '../src/engine/session';
@@ -13,15 +14,8 @@ const clean = () => 0;
 const cam = (yaw = 40, n: Camera['noise'] = noise()): Camera => ({ yaw, width: 640, height: 720, noise: n });
 
 function run(plan: Block[], sets: ScriptedRep[][], camera = cam(), limit = 600) {
-  const session = new Session(plan), log: (SessionEvent & { t: number })[] = [];
-  let i = -1, began = 0;
-  for (let k = 0; k < limit * FPS && session.phase !== 'done'; k++) {
-    const t = k / FPS, ex = session.current.exercise;
-    if (session.phase === 'ready' && (i < 0 || began < 0)) { i++; began = t + 0.6; }
-    const move = began > 0 && t >= began && (session.phase === 'ready' || session.phase === 'set') ? perform(ex, sets[i] ?? [], t - began) : null;
-    for (const e of session.tick(t, film(t, move ?? still(ex), camera))) log.push({ t, ...e });
-    if (session.phase === 'rest' || session.phase === 'framing') began = -1;
-  }
+  const session = new Session(plan), log: (SessionEvent & { t: number })[] = [], lifter = new DrawnLifter(session, sets, camera);
+  for (let t = 0; t < limit && session.phase !== 'done'; t += 1 / FPS) for (const e of session.tick(t, lifter.frame(t))) log.push({ t, ...e });
   return { session, log, said: log.flatMap(e => (e.type === 'say' ? [e.line] : [])) };
 }
 const good = (peak: number, n: number, extra: Partial<ScriptedRep> = {}): ScriptedRep[] => Array.from({ length: n }, () => ({ peak, down: 1.1, up: 0.9, ...extra }));
@@ -102,6 +96,19 @@ describe('form cues', () => {
   it('does not judge the knees from the side, where the camera cannot tell', () => {
     expect(faulty('squat', 85, { cave: 0.45 }, 75)).not.toContain('cue.knees');
   });
+  it('does not call a normal squat fast when the camera is slow', () => {
+    for (const fps of [5, 7, 10, 30]) {
+      const session = new Session(one('squat', 6)), lifter = new DrawnLifter(session, [good(85, 6, { down: 1.0 })], cam()), said: string[] = [];
+      for (let t = 0; t < 60 && session.phase !== 'done'; t += 1 / fps) for (const e of session.tick(t, lifter.frame(t))) if (e.type === 'say') said.push(e.line);
+      expect(session.summaries[0].reps).toBe(6);
+      expect(said).not.toContain('cue.dive');
+    }
+  });
+  it('leaves a long pause mid-rep out of the tempo', () => {
+    const { session } = run(one('squat', 5), [[...good(85, 4), { peak: 85, down: 1.1, up: 20 }]]);
+    expect(session.summaries[0]).toMatchObject({ reps: 5, slowdown: 0 });
+    expect(session.summaries[0].liftSeconds).toBeLessThan(2);
+  });
   it('notices when your form changes from your own usual', () => {
     const said = run(one('squat', 6), [[...good(85, 3), ...good(85, 3, { lean: 18 })]]).said;
     expect(said).toContain('cue.lean');
@@ -134,6 +141,11 @@ describe('session', () => {
     }
     expect(said).toEqual(['intro.squat', 'frame.feet', 'frame.feet']);
     expect(s.phase).toBe('framing');
+  });
+  it('the demo workout shows a cue, a fix and a finish', () => {
+    const { said, session } = run(DEMO.plan, DEMO.sets);
+    expect(session.summaries.map(s => [s.reps, s.notCounted, s.mainFault])).toEqual([[4, 2, 'shallow'], [4, 0, null], [4, 0, null]]);
+    for (const line of ['cue.shallow', 'praise.fixed', 'cue.swing', 'finish']) expect(said).toContain(line);
   });
   it('ends the set when you stop early', () => {
     const { said, session } = run(one('squat', 10), [good(85, 4)]);

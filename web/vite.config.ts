@@ -25,5 +25,5 @@ function localCoach(env: Record<string, string | undefined>): Plugin {
 export default defineConfig(({ mode }) => {
   // Only this machine can reach the dev server, so it doesn't need a passcode.
   const env = { COACH_OPEN: '1', ...loadEnv(mode, process.cwd(), '') };
-  return { plugins: [localCoach(env)], build: { target: 'es2022' }, server: { host: '127.0.0.1' } };
+  return { plugins: [localCoach(env)], build: { target: 'es2022' }, server: { host: '127.0.0.1', fs: { allow: ['..'] } } };
 });
