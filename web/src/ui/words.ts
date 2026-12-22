@@ -1,0 +1,21 @@
+// Every word the screens say about an exercise or a mistake.
+import type { ExerciseId, FaultId } from '../engine/exercises';
+
+/** What's wrong, and what to do about it. */
+export const FAULTS: Record<FaultId, [wrong: string, fix: string]> = {
+  shallow: ['Too shallow', 'Sink until you reach your target depth.'], knees: ['Knees caving in', 'Push them out over your toes.'], lean: ['Tipping forward', 'Keep your chest up.'], dive: ['Dropping too fast', 'Take a full second on the way down.'],
+  lockout: ['Arms not straight', 'Press until your elbows lock.'], arch: ['Leaning back', 'Squeeze your glutes and stay tall.'], short: ['Stopping short', 'Bring your hands up to your shoulders.'], swing: ['Swinging the weight', 'Keep your body still.'], elbows: ['Elbows drifting forward', 'Pin them to your sides.'],
+  hinge: ['Not low enough', 'Push your hips further back.'], stand: ['Not standing all the way up', 'Finish tall, with your hips through.'], away: ['Bar drifting away', 'Keep it close to your legs.'], pull: ['Not pulling far enough', 'Pull your hands to your ribs.'], rise: ['Chest coming up', 'Hold the same lean all the way.'],
+  raise: ['Not high enough', 'Lift to shoulder height.'], chest: ['Not low enough', 'Bring your chest closer to the floor.'], sag: ['Hips sagging', 'Brace your stomach and lift your hips.'], pike: ['Hips too high', 'Bring them level with your shoulders.'],
+  reach: ['Hands not high enough', 'Bring them together overhead.'], wide: ['Feet too close', 'Jump them wider than your shoulders.'], sit: ['Not sitting all the way up', 'Bring your chest to your knees.'], drive: ['Hips not high enough', 'Lift until your body makes a straight line.'],
+};
+export const PLACE = { side: 'Turn side-on to the camera', front: 'Face the camera', angle: 'Turn a little to one side' } as const;
+
+/** Depth in words. The number is the joint angle that counts as deep enough. */
+export function depthWord(ex: ExerciseId, angle: number): string {
+  const [high, mid] = ex === 'pushup' ? [106, 90] : ex === 'lunge' ? [113, 98] : [108, 93];
+  const words = ex === 'pushup' ? ['Half way', 'Elbows square', 'Chest low'] : ex === 'lunge' ? ['High', 'Low', 'Knee near the floor'] : ['High', 'Parallel', 'Deep'];
+  return words[angle >= high ? 0 : angle >= mid ? 1 : 2];
+}
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+export const clock = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : String(Math.max(0, Math.ceil(s))));

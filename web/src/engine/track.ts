@@ -90,6 +90,7 @@ export class Mirror {
     const leg = 0.997 * (sk.rest['thigh.L'].distanceTo(sk.rest['shin.L']) * sk.shape.thigh + sk.rest['shin.L'].distanceTo(sk.rest['foot.L']) * sk.shape.shin);
     for (let pass = 0; pass < 3; pass++) for (const s of SIDES) if (spots[s]) { const to = spots[s]!.clone().sub(p.at[`thigh.${s}`]), over = to.length() - leg; if (over > 0) { p.at.hips.addScaledVector(to.normalize(), over); sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips); } }
     if (Object.keys(spots).length) sk.stand(p, spots);
+    sk.lie(p, spots);
     const low = sk.lowest(p);
     if (low < -0.005) { p.at.hips.y -= low; sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips); if (Object.keys(spots).length) sk.stand(p, spots); }
   }

@@ -1,240 +1,331 @@
-// Connects the camera, the coach and the screen.
-import '@fontsource-variable/archivo/wdth.css';
+// Connects the camera, the coach, the stage and the screens.
+import '@fontsource-variable/anybody/standard.css';
 import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
-import './style.css';
-import { draw } from './draw';
-import { DEMO, DrawnLifter } from './engine/demo';
-import { EXERCISES, confidence, type FaultId } from './engine/exercises';
-import { film, perform, type Camera } from './engine/figure';
+import './ui/ui.css';
+import { Clean } from './engine/clean';
+import { SHOW } from './engine/correct';
+import { DEMO, DrawnLifter, wander } from './engine/demo';
+import { EXERCISES, confidence, measure, withDepth, type ExerciseId, type FaultId, type Rep } from './engine/exercises';
+import type { Camera } from './engine/figure';
+import { FreePlay, type Compared, type PlayEvent } from './engine/freeplay';
 import type { Frame } from './engine/geometry';
 import { MIN_CONFIDENCE } from './engine/reps';
 import { Session, type Block, type SessionEvent, type SetSummary } from './engine/session';
+import type { Build } from './engine/skeleton';
 import { talk } from './engine/talk';
+import { Mirror } from './engine/track';
 import { CameraError, closeCamera, loadPose, openCamera, watch } from './pose';
+import { opening } from './scene/opening';
+import { lying, Show, type Angle, type Fix, type Moment } from './scene/show';
+import type { Room, View } from './scene/stage';
+import { Builder } from './ui/builder';
+import { picture } from './ui/picture';
+import { clock, FAULTS, PLACE, plural } from './ui/words';
 import { Player, type Said } from './voice/player';
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const video = $<HTMLVideoElement>('video'), canvas = $<HTMLCanvasElement>('canvas'), ctx = canvas.getContext('2d')!;
-const view = (v: 'setup' | 'work' | 'rest' | 'done') => { document.body.dataset.view = v; };
-const FAULT: Record<FaultId, string> = {
-  shallow: 'too shallow', knees: 'knees drifted in', lean: 'tipped forward', dive: 'dropped too fast', lockout: 'arms not straight', arch: 'leaned away from upright', short: 'stopped short', swing: 'swung the weight', elbows: 'elbows drifted forward',
-};
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T, all = (q: string) => [...document.querySelectorAll<HTMLElement>(q)], body = document.body;
+const video = $<HTMLVideoElement>('video'), canvas = $<HTMLCanvasElement>('camera'), ctx = canvas.getContext('2d')!, stageEl = $<HTMLCanvasElement>('stage');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tell = (detail: object) => document.dispatchEvent(new CustomEvent('coach', { detail })); // lets tests follow along
+type Screen = 'hello' | 'build' | 'live' | 'rest' | 'done';
+type Kind = 'workout' | 'free';
 
-/* The plan */
+/* The stage */
 
-const START: Block[] = [{ exercise: 'squat', sets: 2, reps: 8, rest: 60 }, { exercise: 'press', sets: 2, reps: 8, rest: 60 }, { exercise: 'curl', sets: 2, reps: 10, rest: 45 }];
-const LIMITS = { sets: [0, 6, 1], reps: [1, 20, 1], rest: [15, 180, 15] } as const;
-const saved = (() => { try { return JSON.parse(localStorage.getItem('plan') ?? 'null') as Block[] | null; } catch { return null; } })();
-const plan = START.map(b => {
-  const old = Array.isArray(saved) ? saved.find(s => s?.exercise === b.exercise) : undefined, out = { ...b };
-  for (const k of ['sets', 'reps', 'rest'] as const) if (typeof old?.[k] === 'number') out[k] = Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], old[k]));
-  return out;
-});
+let show: Show | null = null, cast: Build = 'man';
+try { if (localStorage.getItem('athlete') === 'woman') cast = 'woman'; } catch { /* private window */ }
+const builder = new Builder();
+const load = (b: Pick<Block, 'exercise' | 'weight'>) => ({ how: b.weight === undefined ? 'none' as const : EXERCISES[b.exercise].weight?.hold ?? 'none' as const, kg: b.weight ?? 0 });
 
-function planForm() {
-  $('plan').replaceChildren(...plan.map(b => {
-    const set = document.createElement('fieldset'), legend = document.createElement('legend');
-    legend.textContent = EXERCISES[b.exercise].name;
-    set.append(legend, ...(['sets', 'reps', 'rest'] as const).map(k => {
-      const [min, max, step] = LIMITS[k], row = document.createElement('div'), label = document.createElement('span'), out = document.createElement('output');
-      row.className = 'step';
-      label.textContent = { sets: 'Sets', reps: 'Reps', rest: 'Rest' }[k];
-      const show = () => {
-        out.textContent = k === 'rest' ? `${b.rest} s` : String(b[k]);
-        set.dataset.off = String(b.sets === 0);
-        $<HTMLButtonElement>('start').disabled = plan.every(p => p.sets === 0);
-      };
-      const button = (sign: 1 | -1) => {
-        const el = document.createElement('button');
-        el.type = 'button'; el.textContent = sign === 1 ? '+' : '−';
-        el.setAttribute('aria-label', `${sign === 1 ? 'More' : 'Less'} ${k === 'rest' ? 'rest' : k}, ${EXERCISES[b.exercise].name}`);
-        el.onclick = () => { b[k] = Math.min(max, Math.max(min, b[k] + sign * step)); localStorage.setItem('plan', JSON.stringify(plan)); show(); };
-        return el;
-      };
-      row.append(label, button(-1), out, button(1));
-      show();
-      return row;
-    }));
-    return set;
-  }));
+/** Where the camera stands for each screen. */
+function view(screen: Screen, ex: ExerciseId | null): Partial<View> {
+  const small = innerWidth <= 760, flat = !!ex && lying(ex), high = ex === 'press' || ex === 'jack', live = screen === 'live' || screen === 'rest';
+  const v: View = flat ? { turn: live ? 0 : 64, rise: live ? 9 : 11, far: 5.3, look: 0.42, aside: 0.17, up: 0.02 } : { turn: live ? 0 : screen === 'hello' ? 24 : 32, rise: 6, far: high ? 6.6 : 5.7, look: high ? 1.12 : 0.95, aside: screen === 'hello' ? 0.225 : 0.18, up: 0 };
+  if (small) { v.aside = screen === 'live' && !flat ? -0.1 : 0; v.up = screen === 'hello' ? 0.2 : flat ? 0.17 : 0.19; v.far *= flat ? 1.65 : screen === 'hello' ? 1.45 : 1.6; v.rise += 2; }
+  else v.far *= Math.min(1.5, Math.max(1, 1.45 / (innerWidth / innerHeight)));
+  return v;
 }
+function aim(quick = false) {
+  if (show) show.pair = innerWidth <= 760 ? { apart: 0.72, aside: -0.05, far: 1.22 } : { apart: 0.98, aside: -0.1, far: 1.16 };
+  const s = body.dataset.view as Screen; show?.view(view(s, s === 'build' ? builder.chosen : s === 'live' || s === 'rest' ? exercise() : null), quick);
+}
+function go(screen: Screen) { body.dataset.view = screen; aim(); fit(); }
+function fit() { const r = stageEl.getBoundingClientRect(); if (r.width && r.height) show?.resize(r.width, r.height); }
+
+function room(to: Room, quick = calm) {
+  body.dataset.room = to; show?.room(to, quick);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', to === 'hall' ? '#20262a' : '#dfe3e2');
+  for (const b of all('[data-to]')) b.setAttribute('aria-pressed', String(b.dataset.to === to));
+}
+/** The athlete does whatever the builder is set to. */
+function pose() { const b = builder.block; show?.perform(b.exercise, load(b), b.depth); }
+builder.onChange = what => { pose(); if (what === 'depth') show?.linger(); if (what === 'move' || what === 'room') aim(); };
 
 /* The workout */
 
-let player: Player | null = null, session: Session | null = null, stop: (() => void) | null = null, isDemo = false;
-let lastSaid = '', fault: FaultId | null = null, wake: WakeLockSentinel | null = null, lastFrame = 0, fps = 0;
-const tell = (detail: object) => document.dispatchEvent(new CustomEvent('coach', { detail })); // lets tests follow along
+let player: Player | null = null, session: Session | null = null, free: FreePlay | null = null, mirror: Mirror | null = null, clean = new Clean();
+let stop: (() => void) | null = null, isDemo = false, kind: Kind = 'workout', lastFrame = 0, fps = 0, wake: WakeLockSentinel | null = null, attempt = 0;
+let fix: Fix | null = null, squash = 0, speed = 0, bent = 0, judged = 0, lastSaid = '';
+/** Kept through the set, for the replay. */
+let moments: Moment[] = [], log: { rep: Rep; faults: FaultId[]; usual: number }[] = [], shownSet: SetSummary | null = null;
+const exercise = (): ExerciseId | null => (session ? session.current.exercise : free?.set?.exercise ?? null);
 
 function onSaid(s: Said) {
   // The talk between sets comes in pieces, so let it build up on screen.
   $('words').textContent = [lastSaid, s.line].every(l => l.startsWith('talk.')) ? `${$('words').textContent} ${s.text}` : s.text;
-  lastSaid = s.line;
-  if (!s.waited) $('timing').textContent = `Voice started ${Math.round(s.fromFrame)} ms after the camera saw it. ${Math.round(fps)} frames a second.`;
-  tell({ type: 'said', ...s });
+  lastSaid = s.line; tell({ type: 'said', ...s });
 }
+const say = (line: string, urgent = false, since = performance.now()) => player?.say(line, urgent, since);
 
-async function begin(demo: boolean) {
-  stopAll();
-  isDemo = demo;
-  $('status').textContent = '';
-  player ??= Object.assign(new Player(), { onSaid });
-  const ready = player.unlock();
-  const buttons = [$<HTMLButtonElement>('start'), $<HTMLButtonElement>('demo'), $<HTMLButtonElement>('again')];
-  buttons.forEach(b => { b.disabled = true; });
+const CAMERA: Camera = { yaw: 12, width: 640, height: 480 };
+async function begin(what: Kind, demo: boolean) {
+  const mine = ++attempt;
+  stopAll(); note(''); kind = what; isDemo = demo;
+  player ??= Object.assign(new Player(), { onSaid }); player.muted = $('mute').getAttribute('aria-pressed') === 'true';
+  const ready = player.unlock(), plan = demo ? DEMO.plan.map(b => ({ ...b })) : builder.workout;
+  if (demo) room(what === 'workout' ? 'hall' : 'studio');
+  body.dataset.kind = what; body.dataset.phase = 'loading'; body.dataset.big = 'athlete';
+  $('end').textContent = what === 'free' ? 'Finish' : 'End workout';
+  $('what').textContent = what === 'free' ? 'Free mode' : EXERCISES[plan[0].exercise].name;
+  $('hint').textContent = demo ? 'Getting the athlete ready' : 'Starting the camera. Allow it if your browser asks.';
+  $('words').textContent = ''; $('best').hidden = true; $('number').textContent = '0'; wrong(null);
+  if (what === 'free') show?.perform('squat', { how: 'none', kg: 0 }); else show?.perform(plan[0].exercise, load(plan[0]), plan[0].depth);
+  go('live');
   try {
-    let pose;
+    let tracker;
     if (!demo) {
-      $('status').textContent = 'Starting the camera and loading the tracker.';
-      [, pose] = await Promise.all([openCamera(video), loadPose()]);
+      await openCamera(video);
+      if (mine !== attempt) return closeCamera(video);
+      $('hint').textContent = 'Loading the body tracker. It only takes this long the first time.';
+      tracker = await loadPose();
     }
-    await Promise.all([ready, player.load()]);
-    $('status').textContent = '';
-    session = new Session(demo ? DEMO.plan : plan.filter(b => b.sets > 0).map(b => ({ ...b })));
-    document.body.dataset.source = demo ? 'drawn' : 'camera';
-    view('work');
-    progress();
-    if (pose) {
-      canvas.width = video.videoWidth; canvas.height = video.videoHeight;
-      stop = watch(video, pose, onFrame);
-    } else stop = drawn(new DrawnLifter(session, DEMO.sets, CAMERA));
+    await Promise.all([ready, player.load(), show?.prepare()]);
+    if (mine !== attempt) return;
+    clean = new Clean(); mirror = show ? new Mirror(cast) : null; moments = []; log = []; $('hint').textContent = ''; $('words').textContent = '';
+    const start = performance.now() / 1000;
+    if (what === 'workout') { session = new Session(plan, null); live(); }
+    else { free = new FreePlay(); body.dataset.phase = 'ready'; $('hint').textContent = 'Do any exercise. It learns your movement, then counts.'; if (mirror) show?.copy(mirror, null, { how: 'none', kg: 0 }); aim(); lamps(); }
+    if (tracker) stop = watch(video, tracker, onFrame);
+    else {
+      canvas.width = CAMERA.width; canvas.height = CAMERA.height;
+      const lifter = session && new DrawnLifter(session, DEMO.sets, CAMERA);
+      let last = 0;
+      stop = eachFrame(now => { if (now - last < 30) return; last = now; onFrame(lifter ? lifter.frame(now / 1000, player!.talking) : wander(now / 1000 - start, CAMERA), now); });
+    }
     wake = (await navigator.wakeLock?.request('screen').catch(() => null)) ?? null;
+    tell({ type: 'started', kind: what, demo });
   } catch (e) {
-    closeCamera(video);
+    if (mine !== attempt) return;
     if (!(e instanceof CameraError)) console.error(e);
-    $('status').textContent = e instanceof CameraError ? e.message : 'The coach did not load. Check your connection and start again.';
-    view('setup');
-    idle();
-  } finally {
-    buttons.forEach(b => { b.disabled = false; });
+    stopAll(); home(what === 'free' ? 'hello' : 'build');
+    note(e instanceof CameraError ? e.message : 'The coach did not load. Check your connection and start again.', ['Watch a demo', () => begin(what, true)]);
   }
 }
+function eachFrame(f: (now: number) => void): () => void { let id = requestAnimationFrame(function next(now) { id = requestAnimationFrame(next); f(now); }); return () => cancelAnimationFrame(id); }
 
 function stopAll() {
-  stop?.(); stop = null;
-  player?.hush();
-  closeCamera(video);
-  void wake?.release().catch(() => {}); wake = null;
-  fault = null;
+  stop?.(); stop = null; player?.hush(); closeCamera(video);
+  void wake?.release().catch(() => {}); wake = null; session = null; free = null; mirror = null; fix = null; show?.correct(null); show?.stage.judge(null);
+}
+/** Back to a screen where nothing is running. */
+function home(screen: 'hello' | 'build') { delete body.dataset.phase; body.dataset.big = 'athlete'; if (screen === 'build') { builder.draw(); void loadPose().catch(() => {}); } pose(); go(screen); }
+
+/** Shows the set that's about to start. */
+function live() {
+  const s = session!, b = s.current, set = `Set ${s.set} of ${b.sets}`;
+  body.dataset.phase = s.phase; wrong(null);
+  $('what').replaceChildren(EXERCISES[b.exercise].name, Object.assign(document.createElement('small'), { textContent: b.weight ? `${set}, ${b.weight} kg${EXERCISES[b.exercise].weight?.hold === 'each' ? ' in each hand' : ''}` : set }));
+  $('hint').textContent = s.phase === 'framing' ? `${PLACE[EXERCISES[b.exercise].stand]} and step back until I can see all of you.` : s.phase === 'ready' ? 'Ready. Start when you like.' : '';
+  if (mirror) show?.copy(mirror, b.exercise, load(b));
+  if (body.dataset.view !== 'live') go('live'); else aim();
+  if (s.phase !== 'set') { moments = []; log = []; }
+  lamps(); lights([null, null, null]);
 }
 
-const CAMERA: Camera = { yaw: 38, width: 900, height: 1000 };
-function eachFrame(f: (now: number) => void): () => void {
-  let id = requestAnimationFrame(function go(now) { id = requestAnimationFrame(go); f(now); });
-  return () => cancelAnimationFrame(id);
-}
-function drawn(lifter: DrawnLifter) {
-  canvas.width = CAMERA.width; canvas.height = CAMERA.height;
-  return eachFrame(() => { const now = performance.now(); onFrame(lifter.frame(now / 1000, player!.talking), now); });
-}
-/** Before you start, the lifter squats on its own. */
-function idle() {
-  canvas.width = CAMERA.width; canvas.height = CAMERA.height;
-  document.body.dataset.source = 'drawn';
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, show = (t: number) => {
-    const rep = { peak: 84, down: 1.6, up: 1.3, pause: 1.2 };
-    draw(ctx, film(0, perform('squat', [rep], still ? 1.4 : t % 4.1)!, CAMERA), { exercise: 'squat', drawn: true, fault: null, tracking: true });
-  };
-  if (still) show(0); else stop = eachFrame(now => show(now / 1000));
-}
-
-function onFrame(f: Frame | null, now: number, shot?: HTMLCanvasElement) {
+function onFrame(raw: Frame | null, now: number, shot?: HTMLCanvasElement) {
   if (shot && (canvas.width !== shot.width || canvas.height !== shot.height)) { canvas.width = shot.width; canvas.height = shot.height; } // the phone was turned
-  if (!session) return;
+  if (!session && !free) return;
   if (lastFrame) fps += (1000 / Math.max(1, now - lastFrame) - fps) * 0.05;
   lastFrame = now;
-  handle(session.tick(now / 1000, f), now);
-  if (!session || session.phase === 'done') return;
-  const tracking = !!f && confidence(session.exercise, f.world) >= MIN_CONFIDENCE;
-  draw(ctx, f, { shot, exercise: session.current.exercise, drawn: isDemo, fault, tracking });
-  number(now / 1000);
+  const f = raw && clean.apply(raw), t = now / 1000, ex = session ? withDepth(EXERCISES[session.current.exercise], session.current.depth) : null, clear = !!f && (!ex || confidence(ex, f.world) >= MIN_CONFIDENCE);
+  if (f && mirror) { mirror.update(f); const m = Show.moment(mirror, t); if (m && session?.phase === 'set') { moments.push(m); if (moments.length > 5400) moments.shift(); } }
+  if (session) handle(session.tick(t, f), now); else if (free) played(free.tick(f), now);
+  if (body.dataset.view === 'live') picture(ctx, f, shot, fix?.fault ?? null, clear);
+  // How far into the rep you are squashes the number.
+  if (session && ex && f && clear && !ex.timed) bent = Math.min(1, Math.max(0, (measure(f.world)[ex.drive] - ex.rest) / (ex.full - ex.rest))); else bent = free ? Math.min(1, Math.max(0, free.progress)) : 0;
+  if (fix && session && fix.exercise === session.current.exercise && session.counter?.moving && (session.counter.extreme - fix.rep.extreme) * EXERCISES[fix.exercise].dir > 0) fix.rep.extreme = session.counter.extreme;
 }
 // The rest timer keeps going when this tab is hidden and frames stop.
 setInterval(() => { const now = performance.now(); if (stop && session?.phase === 'rest' && now - lastFrame > 400) handle(session.tick(now / 1000, null), now); }, 250);
 
 function handle(events: SessionEvent[], since: number) {
-  const s = session!;
+  for (const e of events) if (e.type === 'summary') shownSet = e.summary; // the rest screen needs it before anything else
   for (const e of events) {
+    const s = session; if (!s) return;
     tell(e);
-    if (e.type === 'say') player!.say(e.line, e.urgent, since);
-    if (e.type === 'rep') fault = e.faults[0] ?? null;
-    if (e.type === 'summary') { rested(e.summary); if (s.phase === 'rest') for (const line of talk(e.summary, e.previous)) player!.say(line); }
+    if (e.type === 'say') { say(e.line, e.urgent, since); if (e.urgent) spring(); }
+    if (e.type === 'rep') {
+      log.push({ rep: e.rep, faults: e.faults, usual: s.usual }); call(e.rep.full);
+      amiss(e.faults[0] ? { fault: e.faults[0], exercise: s.current.exercise, rep: { ...e.rep }, usual: s.usual } : null);
+    }
+    if (e.type === 'form') amiss(e.faults[0] ? { fault: e.faults[0], exercise: s.current.exercise, rep: {} as Rep, usual: Infinity } : null);
+    if (e.type === 'summary' && s.phase === 'rest') for (const line of talk(e.summary, e.previous)) say(line);
     if (e.type === 'phase') {
-      if (e.phase === 'rest') { view('rest'); fault = null; }
-      else if (e.phase === 'done') setTimeout(() => { if (session === s) finish(); }, 3200); // let the last line land
-      else view('work');
-      progress();
+      if (e.phase === 'rest') rest();
+      else if (e.phase === 'done') { body.dataset.phase = 'done'; setTimeout(() => { if (session === s) finish(); }, 3200); } // let the last line land
+      else if (e.phase === 'set') { body.dataset.phase = 'set'; $('hint').textContent = ''; }
+      else live();
     }
   }
 }
 
-/* The screen */
+/** Shows a mistake on the athlete, or clears it once you've put it right. */
+function amiss(next: Fix | null) {
+  if (next?.fault === fix?.fault && next) { fix = next; show?.correct(next, false); return; }
+  if (next || fix) show?.correct(next);
+  fix = next; wrong(next?.fault ?? null);
+}
+function wrong(fault: FaultId | null) { $('wrong').hidden = !fault; if (fault) { $('wrong-what').textContent = FAULTS[fault][0]; $('wrong-fix').textContent = FAULTS[fault][1]; } }
 
-/** The big number. It fills up as you near full range, and turns solid when the rep counts. */
-function number(t: number) {
-  const s = session!, el = $('number'), { counter: c, exercise: ex } = s;
-  if (s.phase === 'rest') {
-    el.dataset.state = 'done';
-    el.textContent = String(Math.max(0, Math.ceil(s.restEnds - t)));
-    $('what').textContent = s.set < s.current.sets ? `Rest. Set ${s.set + 1} of ${s.current.sets} is next` : `Rest. ${EXERCISES[s.plan[s.block + 1].exercise].name} is next`;
-    return;
+/* The numbers */
+
+const spring = () => { speed -= 9; };
+/** One lamp for each rep, like the referees' lights: lit when it counted, red when it didn't. */
+function lamps() {
+  const n = session && !EXERCISES[session.current.exercise].timed ? session.current.reps : 0;
+  $('lamps').replaceChildren(...Array.from({ length: n }, () => document.createElement('li')));
+}
+/** The referees' lights in the hall. A phone's screen is too narrow for them. */
+function lights(calls: (boolean | null)[]) { show?.stage.judge(body.dataset.room === 'hall' && innerWidth > 760 ? calls : null); }
+function call(good: boolean) {
+  const list = $('lamps'), next = [...list.children].find(l => !(l as HTMLElement).dataset.call) as HTMLElement | undefined, open = [...list.children].filter(l => (l as HTMLElement).dataset.call !== 'good').length;
+  if (next) next.dataset.call = good ? 'good' : 'bad';
+  if (!good && open) list.append(document.createElement('li')); // it didn't count, so there's still one to do
+  lights([good, good, good]);
+  judged = performance.now();
+}
+function numbers(dt: number) {
+  for (let i = 0; i < 3; i++) { speed += ((bent - squash) * 300 - speed * 22) * (dt / 3); squash += speed * (dt / 3); }
+  $('count').style.setProperty('--squash', squash.toFixed(3));
+  if (judged && performance.now() - judged > 2200) { judged = 0; if (session && session.phase !== 'rest') lights([null, null, null]); }
+  const s = session, el = $('number'), put = (t: string) => { if (el.textContent !== t) el.textContent = t; };
+  if (s?.phase === 'rest') put(clock(s.restEnds - performance.now() / 1000)); else if (s) put(String(s.reps)); else if (free) { put(String(free.reps || (free.counter.maybe ? free.counter.maybe : 0))); $('count').classList.toggle('unsure', !free.reps && free.counter.maybe > 0); }
+  if (!free) $('count').classList.remove('unsure');
+}
+
+/* Free mode */
+
+function played(events: PlayEvent[], since: number) {
+  for (const e of events) {
+    tell(e);
+    if (e.type === 'say') say(e.line, e.urgent, since);
+    if (e.type === 'maybe') $('hint').textContent = 'That looks like two. One more and I have it.';
+    if (e.type === 'movement') { body.dataset.phase = 'set'; $('what').textContent = e.set.name; if (mirror) show?.copy(mirror, e.set.exercise, { how: 'none', kg: 0 }); aim(); }
+    if (e.type === 'rep') { spring(); best(e.compared); }
+    if (e.type === 'rest') { body.dataset.phase = 'ready'; $('hint').textContent = 'Carry on, or start something new.'; }
   }
-  $('what').textContent = `${ex.name}, set ${s.set} of ${s.current.sets}. Aim for ${s.current.reps}`;
-  const counted = ex.countAt === 'peak' && c.moving && c.counted;
-  el.dataset.state = c.moving && !counted ? 'filling' : 'done';
-  el.textContent = String(s.reps + (c.moving && !counted ? 1 : 0));
-  const far = c.moving ? Math.min(1, Math.max(0, (c.extreme - ex.rest) / (ex.full - ex.rest))) : 0;
-  el.style.setProperty('--fill', `${Math.round(far * 100)}%`);
+}
+/** This rep against your best one. */
+function best(c: Compared) {
+  $('best').hidden = false;
+  const put = (id: string, text: string, low: boolean) => { const el = $(id); el.textContent = text; el.classList.toggle('low', low); }, s = c.sides;
+  put('best-range', c.range > 0.97 ? 'Full' : `${Math.round(c.range * 100)}%`, c.range < 0.8);
+  put('best-speed', `${c.seconds.toFixed(1)} s`, false);
+  const gap = s ? Math.round((1 - Math.min(s.left, s.right)) * 100) : 0;
+  put('best-sides', !s ? 'Not clear' : gap < 9 ? 'Even' : `${s.left < s.right ? 'Left' : 'Right'} ${gap}% less`, gap >= 22);
 }
 
-function progress() {
-  const s = session!, sets = s.plan.flatMap((b, i) => Array.from({ length: b.sets }, (_, k) => ({ b, i, k: k + 1 })));
-  $('progress').replaceChildren(...sets.map(({ b, i, k }) => {
-    const li = document.createElement('li'), now = i === s.block && k === s.set, over = i < s.block || (i === s.block && k < s.set) || (now && (s.phase === 'rest' || s.phase === 'done'));
-    li.dataset.state = over ? 'done' : now ? 'now' : 'next';
-    li.title = `${EXERCISES[b.exercise].name}, set ${k}`;
-    const text = document.createElement('span');
-    text.textContent = `${li.title}, ${over ? 'done' : now ? 'now' : 'to do'}`;
-    li.append(text);
-    return li;
-  }));
-}
+/* Rest */
 
-const found = (s: SetSummary) => (Object.entries(s.faults) as [FaultId, number][]).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${plural(n, 'rep')} ${FAULT[id]}`);
-function rested(s: SetSummary) {
-  const lines = [`${plural(s.reps, 'rep')} counted${s.notCounted ? `, ${s.notCounted} not` : ''}`, ...found(s).slice(0, 2)];
-  $('facts').replaceChildren(...lines.map(l => Object.assign(document.createElement('li'), { textContent: l })));
+function rest() {
+  const s = session!, set = shownSet!, next = s.set < s.current.sets ? `Set ${s.set + 1} of ${s.current.sets} is next` : `${EXERCISES[s.plan[s.block + 1]?.exercise ?? s.current.exercise].name} is next`;
+  body.dataset.phase = 'rest'; body.dataset.big = 'athlete'; wrong(null); fix = null; $('hint').textContent = '';
+  $('what').replaceChildren('Rest', Object.assign(document.createElement('small'), { textContent: `${set.timed ? `Held for ${set.reps} seconds` : `${plural(set.reps, 'rep')} counted${set.notCounted ? `, ${set.notCounted} didn’t` : ''}`}. ${next}.` }));
+  show?.stage.judge(null);
+  // The rep to look at: the first with the main mistake, else the last with any, else your fullest one.
+  const main = set.mainFault ? log.findIndex(l => l.faults.includes(set.mainFault!)) : -1, bad = main >= 0 ? main : log.map(l => l.faults.length > 0).lastIndexOf(true), fault = main >= 0 ? set.mainFault! : log[bad]?.faults[0], dir = EXERCISES[set.exercise].dir;
+  const at = bad >= 0 ? bad : log.reduce((top, l, i) => ((l.rep.extreme - (log[top]?.rep.extreme ?? -Infinity * dir)) * dir > 0 ? i : top), 0), l = log[at], clip = l ? moments.filter(m => m.t > l.rep.start - 0.25 && m.t < l.rep.end + 0.2) : [];
+  const has = !!show && clip.length > 5; $('replay').hidden = !has;
+  if (has) {
+    $('replay-title').replaceChildren(`Rep ${at + 1} in slow motion: `, fault ? Object.assign(document.createElement('em'), { textContent: FAULTS[fault][0].toLowerCase() }) : 'your fullest one');
+    show!.replay(clip, set.exercise, load(s.current), fault ? { fault, exercise: set.exercise, rep: l.rep, usual: l.usual } : null);
+  } else show?.perform(set.exercise, load(s.current), s.current.depth);
+  go('rest');
+  // Start from the side that shows the mistake.
+  if (has) look(fault ? sideFor(fault) : 'side'); playing(!calm);
 }
+const sideFor = (f: FaultId): Angle => SHOW[f].view;
+function look(angle: Angle) { show?.look(angle); for (const b of all('[data-look]')) b.setAttribute('aria-pressed', String(b.dataset.look === angle)); }
+const scrub = $<HTMLInputElement>('scrub'), track = (k: number) => scrub.parentElement!.style.setProperty('--at', k.toFixed(3));
+scrub.oninput = () => { const k = Number(scrub.value) / 1000; show?.scrub(k); track(k); playing(false); };
+function playing(on: boolean) { show?.play(on); $('play').textContent = on ? 'Pause' : 'Play'; $('play').setAttribute('aria-pressed', String(on)); }
+
+/* The end */
 
 function finish() {
-  const sets = session?.summaries ?? [];
-  stopAll();
-  session = null;
-  if (!sets.length) { view('setup'); return idle(); }
-  const table = document.createElement('table'), head = table.createTHead().insertRow();
-  for (const h of ['Set', 'Counted', 'Not counted', 'Lift time', 'What to fix']) { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.append(th); }
-  const body = table.createTBody();
-  for (const s of sets) {
-    const row = body.insertRow(), th = document.createElement('th');
-    th.scope = 'row'; th.textContent = `${s.name} ${s.set}`;
-    row.append(th);
-    for (const [label, text] of [['Counted', `${s.reps} of ${s.target}`], ['Not counted', String(s.notCounted)], ['Lift time', `${s.liftSeconds} s`], ['What to fix', found(s).join(', ') || 'Nothing']]) { const td = row.insertCell(); td.dataset.label = label; td.textContent = text; }
-  }
-  $('table').replaceChildren(table);
-  $('results-title').textContent = isDemo ? 'The demo workout' : 'Your workout';
-  view('done');
-  $('results-title').focus();
+  const sets = session?.summaries ?? [], moved = free?.sets ?? [], wasFree = !!free, carried = session ? load(session.current) : { how: 'none' as const, kg: 0 };
+  for (const e of free?.finish() ?? []) if (e.type === 'say') { player?.hush(); say(e.line); }
+  const speaking = player; if (wasFree) player = null; // let the last word play while everything else stops
+  stopAll(); player = speaking;
+  if (!sets.length && !moved.length) return home(wasFree ? 'hello' : 'build');
+  const reps = wasFree ? moved.reduce((n, m) => n + m.reps.length, 0) : sets.reduce((n, s) => n + (s.timed ? 0 : s.reps), 0), row = (name: string, count: string, more: string) => { const li = document.createElement('li'), b = document.createElement('b'), n = document.createElement('span'), p = document.createElement('p'); b.textContent = name; n.textContent = count; p.textContent = more; li.append(b, n, p); return li; };
+  $('done-title').textContent = reps ? plural(reps, 'rep') : 'Held it';
+  $('sets').replaceChildren(...(wasFree
+    ? moved.map(m => row(m.name, plural(m.reps.length, 'rep'), `${m.reps.filter(r => r.range > 0.9).length} of ${m.reps.length} went as far as your best. ${(m.reps.reduce((n, r) => n + r.seconds, 0) / m.reps.length).toFixed(1)} seconds a rep.`))
+    : sets.map(s => { const bad = (Object.entries(s.faults) as [FaultId, number][]).sort((a, b) => b[1] - a[1]); return row(`${s.name}, set ${s.set}`, s.timed ? `${s.reps} of ${s.target} s` : `${s.reps} of ${s.target}`, bad.length ? bad.slice(0, 2).map(([f, n]) => `${FAULTS[f][0]} ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}.`).join(' ') : 'Nothing to fix.'); })));
+  $('change').textContent = wasFree ? 'Set up a workout' : 'Change the workout';
+  delete body.dataset.phase; go('done'); $('done-title').focus(); tell({ type: 'finished' });
+  const last = wasFree ? moved[moved.length - 1]?.exercise ?? 'squat' : sets[sets.length - 1].exercise; show?.perform(last, carried);
 }
 
-$('start').onclick = () => begin(false);
-$('demo').onclick = () => begin(true);
-$('again').onclick = () => begin(isDemo);
-$('back').onclick = () => { view('setup'); idle(); };
-$('end').onclick = finish;
-const skip = () => { if (session && stop) { const now = performance.now(); player!.hush(); handle(session.skip(now / 1000), now); } };
-$('skip').onclick = skip;
-$('mute').onclick = e => { const b = e.currentTarget as HTMLButtonElement, on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Unmute' : 'Mute'; if (player) player.muted = on; };
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && stop && session) navigator.wakeLock?.request('screen').then(w => { wake = w; }, () => {}); });
-planForm();
-idle();
+/* Buttons */
 
+function note(text: string, action?: [string, () => void]) {
+  const box = $('alert'); box.replaceChildren(text);
+  if (action) { const b = document.createElement('button'); b.type = 'button'; b.textContent = action[0]; b.onclick = () => { note(''); action[1](); }; box.append(b); }
+}
+$('to-build').onclick = () => { note(''); home('build'); $('build-title').focus(); };
+$('to-free').onclick = () => begin('free', false); $('to-demo').onclick = () => begin('workout', true);
+$('start').onclick = () => begin('workout', false); $('add').onclick = () => builder.add();
+$('again').onclick = () => begin(kind, isDemo); $('change').onclick = () => { home('build'); $('build-title').focus(); };
+$('end').onclick = () => { if (session || free) finish(); else { attempt++; stopAll(); home(kind === 'free' ? 'hello' : 'build'); } };
+$('home').onclick = () => { attempt++; stopAll(); note(''); home('hello'); };
+$('skip').onclick = () => { if (session && stop) { const now = performance.now(); player?.hush(); handle(session.skip(now / 1000), now); } };
+$('play').onclick = () => playing(!show?.playing);
+$('swap').onclick = () => { body.dataset.big = body.dataset.big === 'camera' ? 'athlete' : 'camera'; fit(); };
+$('mute').onclick = e => { const b = e.currentTarget as HTMLButtonElement, on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Unmute' : 'Mute'; if (player) player.muted = on; };
+for (const b of all('[data-look]')) b.onclick = () => look(b.dataset.look as Angle);
+for (const b of all('[data-to]')) b.onclick = () => { endOpening?.(); room(b.dataset.to as Room); builder.enter(b.dataset.to as Room); if (body.dataset.view === 'done') go('build'); };
+for (const b of all('[data-build]')) { b.setAttribute('aria-pressed', String(b.dataset.build === cast)); b.onclick = async () => { cast = b.dataset.build as Build; try { localStorage.setItem('athlete', cast); } catch { /* private window */ } for (const x of all('[data-build]')) x.setAttribute('aria-pressed', String(x === b)); await show?.cast(cast); }; }
+// Drag the stage to look around.
+let from: { x: number; y: number } | null = null;
+stageEl.onpointerdown = e => { from = { x: e.clientX, y: e.clientY }; stageEl.setPointerCapture(e.pointerId); };
+stageEl.onpointermove = e => { if (from) { show?.orbit(e.clientX - from.x, e.clientY - from.y); from = { x: e.clientX, y: e.clientY }; } };
+stageEl.onpointerup = stageEl.onpointercancel = () => { from = null; };
+addEventListener('resize', () => { fit(); aim(true); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && stop) navigator.wakeLock?.request('screen').then(w => { wake = w; }, () => {}); });
+
+/* Setting the stage */
+
+let endOpening: (() => void) | null = null;
+async function raise() {
+  room('hall', true); builder.enter('hall');
+  const first = !calm && !new URLSearchParams(location.search).has('still') && !sessionStorage.getItem('opened');
+  if (first) { room('studio', true); body.dataset.opening = ''; }
+  try {
+    await Promise.race([Promise.all([document.fonts.load('900 40px "Anybody Variable"'), document.fonts.load('400 17px "Atkinson Hyperlegible Next Variable"')]), new Promise(r => setTimeout(r, 2500))]);
+    show = await Show.make(stageEl, cast, calm);
+  } catch (e) { console.warn('stage:', e); body.dataset.flat = ''; body.dataset.big = 'camera'; delete body.dataset.opening; room('hall', true); return; }
+  show.onReplay = k => { scrub.value = String(Math.round(k * 1000)); track(k); };
+  show.room(body.dataset.room as Room, true); fit(); aim(true);
+  let before = performance.now();
+  eachFrame(now => { const dt = Math.min(0.1, (now - before) / 1000); before = now; show!.tick(dt); if (session || free) numbers(Math.min(dt, 0.04)); });
+  if (!first) { show.perform('squat', { how: 'back', kg: 100 }); tell({ type: 'open' }); return; }
+  try { sessionStorage.setItem('opened', '1'); } catch { /* private window */ }
+  show.perform('squat', { how: 'back', kg: 140 }); show.wait = 2.9; show.weight.set({ how: 'back', kg: 140 }, true);
+  const o = opening(show, $('title'), $('line'), () => { delete body.dataset.opening; room('hall'); });
+  const skip = $('skip-intro'), key = (e: KeyboardEvent) => { if (e.key === 'Escape') o.skip(); };
+  skip.hidden = false; skip.onclick = o.skip; endOpening = o.skip; addEventListener('keydown', key);
+  await o.done; skip.hidden = true; endOpening = null; removeEventListener('keydown', key); show.wait = 0; tell({ type: 'open' });
+}
+void raise().then(() => { const demo = new URLSearchParams(location.search).get('demo'); if (demo) void begin(demo === 'free' ? 'free' : 'workout', true); });

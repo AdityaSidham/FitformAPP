@@ -157,9 +157,11 @@ export class Session {
   }
   private slips: FaultId[] = [];
 
+  /** Your own lean over the first two reps of the set, or Infinity until those are done. */
+  get usual(): number { return this.log.length >= 2 ? mean(this.log.slice(0, 2).map(l => (this.exercise.id === 'press' ? l.rep.most : l.rep.far).lean)) : Infinity; }
+
   private judge(t: number, rep: Rep, out: SessionEvent[]) {
-    const usual = this.log.length >= 2 ? mean(this.log.slice(0, 2).map(l => (this.exercise.id === 'press' ? l.rep.most : l.rep.far).lean)) : Infinity;
-    const faults = this.exercise.faults(rep, usual);
+    const faults = this.exercise.faults(rep, this.usual);
     this.log.push({ rep, faults });
     out.push({ type: 'rep', rep, faults, reps: this.reps });
     if (this.reps >= this.current.reps) return this.finishSet(t, out, 'set.done');

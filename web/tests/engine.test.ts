@@ -188,10 +188,11 @@ describe('session', () => {
     expect(said).toEqual(['intro.squat', 'frame.feet', 'frame.feet']);
     expect(s.phase).toBe('framing');
   });
-  it('the demo workout shows a cue, a fix and a finish', () => {
-    const { said, session } = run(DEMO.plan, DEMO.sets);
-    expect(session.summaries.map(s => [s.reps, s.notCounted, s.mainFault])).toEqual([[4, 2, 'shallow'], [4, 0, null], [4, 0, null]]);
-    for (const line of ['cue.shallow', 'praise.fixed', 'cue.swing', 'finish']) expect(said).toContain(line);
+  it('the demo workout shows two mistakes, a fix and a finish', () => {
+    const { said, session } = run(DEMO.plan, DEMO.sets, cam(12)); // the angle the demo is filmed from
+    expect(session.summaries.map(s => [s.reps, s.notCounted, s.mainFault])).toEqual([[5, 1, null], [5, 0, null], [4, 0, null]]);
+    expect(session.summaries.map(s => s.faults)).toEqual([{ shallow: 1, knees: 1 }, {}, { swing: 1 }]);
+    for (const line of ['cue.shallow', 'cue.knees', 'praise.fixed', 'cue.swing', 'finish']) expect(said).toContain(line);
   });
   it('ends the set when you stop early', () => {
     const { said, session } = run(one('squat', 10), [good(85, 4)]);

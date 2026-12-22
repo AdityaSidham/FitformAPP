@@ -187,6 +187,13 @@ export class Stage {
   }
   puff(at = new Vector3(), wide = 0.85) { const u = (this.dust.material as ShaderMaterial).uniforms; u.uPuff.value = 0; u.uAt.value.copy(at); u.uWide.value = wide; }
 
+  /** The size of the picture on the page. */
+  get size() { return this.renderer.getSize(new Vector2()); }
+  private jolt = 0;
+  /** A knock, in metres. It dies away by itself. */
+  shake(by: number) { this.jolt = by; }
+  /** Where the view is now, in degrees around the body. */
+  get heading() { return this.view.turn; }
   /** Moves the view. It glides there unless `quick`. */
   see(view: Partial<View>, quick = false) { Object.assign(this.goal, view); if (quick) Object.assign(this.view, this.goal); }
   /** Dark spots where the body and the weight touch the floor. */
@@ -230,6 +237,7 @@ export class Stage {
     const a = (v.turn * Math.PI) / 180, r = (v.rise * Math.PI) / 180, size = this.renderer.getSize(new Vector2());
     this.camera.position.set(Math.sin(a) * Math.cos(r) * v.far, v.look + Math.sin(r) * v.far, Math.cos(a) * Math.cos(r) * v.far);
     this.camera.lookAt(0, v.look, 0);
+    this.jolt *= Math.exp(-9 * k); this.camera.position.y += this.jolt * Math.sin(this.clock * 62); this.camera.updateMatrixWorld();
     this.board.position.set(-Math.sin(a) * 4.7, 2.5, -Math.cos(a) * 4.7); this.board.rotation.y = a;
     this.camera.setViewOffset(size.x, size.y, -v.aside * size.x, v.up * size.y, size.x, size.y);
     this.renderer.render(this.scene, this.camera);
