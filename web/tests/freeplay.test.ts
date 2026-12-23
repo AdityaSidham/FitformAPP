@@ -26,7 +26,7 @@ describe('free mode', () => {
     expect(p.reps).toBe(7);
     expect(said).toContain('free.short');
     expect(p.set!.reps[4].range).toBeLessThan(0.8);
-    expect(Math.min(...p.set!.reps.filter((_, i) => i !== 4).map(r => r.range))).toBeGreaterThan(0.92);
+    expect(Math.min(...p.set!.reps.filter((_, i) => i !== 4).map(r => r.range ?? 0))).toBeGreaterThan(0.92);
   });
   it('hardly ever calls fast, full reps short on a slow machine', () => {
     let seed = 5, judged = 0, wrong = 0; const lost = () => (seed = (seed * 48271) % 2147483647) / 2147483647 < 0.2;

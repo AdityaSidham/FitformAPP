@@ -159,8 +159,15 @@ export class Show {
   look(angle: Angle) { this.angle = angle; this.spin = this.tiltBy = 0; this.aim(this.calm); }
   /** Turned by hand. */
   orbit(dx: number, dy: number) { this.spin += dx * 0.35; this.tiltBy = clamp(this.tiltBy + dy * 0.2, -6, 55); this.aim(false); }
+  /** With no legs to show, the view moves in on the rest of you. */
+  private near: { at: number; flat: boolean } | null = null;
+  private closer(to: { at: number; flat: boolean } | null) {
+    if (!!to === !!this.near && (!to || Math.abs(to.at - this.near!.at) < 0.2 && to.flat === this.near!.flat)) return;
+    this.near = to; this.aim(this.calm);
+  }
   private aim(quick: boolean) {
     const v = { turn: 0, rise: 6, far: 5.6, look: 0.95, aside: 0, up: 0, ...this.base };
+    if (this.near) { const { at, flat } = this.near; v.far *= flat ? 0.75 : 0.6; v.look = flat ? at : at + 0.12; v.up *= 0.4; }
     if (this.angle !== 'mirror') {
       const facing = this.facing, options = this.angle === 'side' ? [facing + 84, facing - 84] : [facing + 6];
       // Of the two sides, take the one closer to where the camera already is.
@@ -267,7 +274,8 @@ export class Show {
     if (!this.script) this.weight.tick(dt, wanted, held, this.calm);
     this.held = held;
     this.hero.pose(p); this.hero.eyes = this.calm ? 0 : this.blink(dt);
-    if (a.kind === 'mirror') this.hero.sure(b => a.mirror.sure[b]); else this.hero.sure(() => 1);
+    this.hero.legs = a.kind === 'mirror' ? a.mirror.legs : 1; if (this.ghost) this.ghost.legs = a.kind === 'mirror' ? a.mirror.legs : 1;
+    this.closer(a.kind === 'mirror' && a.mirror.legs < 0.5 ? { at: p.at.chest.y, flat: Math.abs(new Vector3(0, 1, 0).applyQuaternion(p.turn.chest).y) < 0.6 } : null);
 
     this.red += ((this.fix ? 1 : 0) - this.red) * near(7, dt);
     this.hero.marks = this.red > 0.02 ? this.marks.flatMap((b): Mark[] => { const spot = MARK[b.split('.')[0]] ?? { bone: b, size: 0.15 }, bone = (b.includes('.') ? `${spot.bone}.${b.split('.')[1]}` : spot.bone) as BoneName; return sk.rest[bone] ? [{ at: spot.off ? this.hero_(bone).clone().add(spot.off) : this.hero_(bone), size: spot.size * this.red }] : []; }) : [];

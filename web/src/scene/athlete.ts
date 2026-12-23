@@ -1,11 +1,11 @@
 // The athlete. One mesh, posed bone by bone from a Posture. The red marks and the see-through blue body are drawn by the shader.
-import { Color, FrontSide, Group, Matrix4, MeshBasicMaterial, MeshPhysicalMaterial, SkinnedMesh, SRGBColorSpace, TextureLoader, Vector3, Vector4, type Bone, type Skeleton as ThreeSkeleton, type Texture } from 'three';
+import { BackSide, Color, DoubleSide, FrontSide, Group, Matrix4, MeshBasicMaterial, MeshDepthMaterial, MeshPhysicalMaterial, RGBADepthPacking, SkinnedMesh, SRGBColorSpace, TextureLoader, Vector3, Vector4, type Bone, type Material, type Skeleton as ThreeSkeleton, type Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Surface } from '../engine/contact';
 import { along, BONES, REST, type BoneName, type Build, type Posture } from '../engine/skeleton';
 
 export const CHALK = new Color('#e9edec'), RUBBER = new Color('#242b2f'), RED = new Color('#d6202e'), BLUE = new Color('#1d5fd1');
-const MARKS = 6;
+const MARKS = 6, NONE = -1;
 
 /** A red mark: a place on the body, in the starting pose, and how far it spreads. */
 export interface Mark { at: Vector3; size: number }
@@ -28,6 +28,12 @@ float grain(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f)
              mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z); }
 float ss(float a, float b, float x) { float k = clamp((x - a) / (b - a), 0., 1.); return k * k * (3. - 2. * k); }
 `;
+
+/** Cuts the body off below the waist, in its starting pose. The arms may hang lower, so they stay. */
+const CUT_VERTEX = (n: number) => /* glsl */`uniform float uScale, uArm[${n}]; varying vec3 vRest; varying float vArm;`, CUT_AT = /* glsl */`
+vRest = position * uScale;
+vArm = uArm[int(skinIndex.x)] * skinWeight.x + uArm[int(skinIndex.y)] * skinWeight.y + uArm[int(skinIndex.z)] * skinWeight.z + uArm[int(skinIndex.w)] * skinWeight.w;`;
+const CUT = 'if (vRest.y < uCut && vArm < .5) discard;';
 
 const pictures = new Map<string, Promise<Texture>>();
 function picture(name: string, colour = false): Promise<Texture> {
@@ -67,13 +73,19 @@ export class Athlete {
     const size = source.skeleton.boneInverses[0].elements[0];
     this.u = {
       uScale: { value: size }, uMarks: { value: Array.from({ length: MARKS }, () => new Vector4(0, 0, 0, 0)) }, uRed: { value: RED },
-      uSeen: { value: new Float32Array(bones.length).fill(1) }, uShow: { value: 1 }, uGhost: { value: ghost ? 1 : 0 },
+      uArm: { value: Float32Array.from(bones, b => (/^(upperArm|foreArm|hand|finger|thumb)/i.test(b.name) ? 1 : 0)) }, uCut: { value: NONE }, uShow: { value: 1 }, uGhost: { value: ghost ? 1 : 0 },
     };
     mesh.material = this.surface(paint);
+    const cut = (m: Material) => { m.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms, this.u);
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${CUT_VERTEX(bones.length)}`).replace('#include <begin_vertex>', `#include <begin_vertex>${CUT_AT}`);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uCut; varying vec3 vRest; varying float vArm;').replace('void main() {', `void main() {\n${CUT}`);
+    }; return m; };
+    if (!ghost) mesh.customDepthMaterial = cut(new MeshDepthMaterial({ depthPacking: RGBADepthPacking }));
     mesh.updateMorphTargets();
     this.group.add(mesh);
     if (ghost) { // fill in its depth first, so only the front of the see-through body shows
-      const front = new SkinnedMesh(source.geometry, new MeshBasicMaterial({ colorWrite: false }));
+      const front = new SkinnedMesh(source.geometry, cut(new MeshBasicMaterial({ colorWrite: false })));
       front.bind(skeleton, new Matrix4()); front.frustumCulled = false; front.renderOrder = 1; mesh.renderOrder = 2;
       this.group.add(front);
     }
@@ -82,22 +94,24 @@ export class Athlete {
   private surface(paint?: Paint) {
     const m = new MeshPhysicalMaterial(this.ghost
       ? { color: BLUE, roughness: 0.35, transparent: true, depthWrite: true, side: FrontSide, clearcoat: 0.4 }
-      : { map: paint!.skin, normalMap: paint!.bumps, roughnessMap: paint!.rough, roughness: 1, specularIntensity: 0.6, side: FrontSide });
+      : { map: paint!.skin, normalMap: paint!.bumps, roughnessMap: paint!.rough, roughness: 1, specularIntensity: 0.6, side: DoubleSide, shadowSide: BackSide });
     m.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, this.u);
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nuniform float uScale, uSeen[${this.bones.length}]; varying vec3 vRest; varying float vSeen;`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvRest = position * uScale;\nvSeen = uSeen[int(skinIndex.x)] * skinWeight.x + uSeen[int(skinIndex.y)] * skinWeight.y + uSeen[int(skinIndex.z)] * skinWeight.z + uSeen[int(skinIndex.w)] * skinWeight.w;`);
+        .replace('#include <common>', `#include <common>\n${CUT_VERTEX(this.mesh.skeleton.bones.length)}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>${CUT_AT}`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nuniform float uShow, uGhost; uniform vec4 uMarks[${MARKS}]; uniform vec3 uRed; varying vec3 vRest; varying float vSeen;\n${NOISE}`)
+        .replace('#include <common>', `#include <common>\nuniform float uShow, uGhost, uCut; uniform vec4 uMarks[${MARKS}]; uniform vec3 uRed; varying vec3 vRest; varying float vArm;\n${NOISE}`)
         .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
           float speck = grain(vRest * 420.), dust = grain(vRest * 38.);
-          if (min(vSeen, uShow) < .985 && hash3(floor(vRest * 260.)) * .98 > min(vSeen, uShow)) discard;
+          ${CUT}
+          ${this.ghost ? '' : 'if (!gl_FrontFacing && uCut < -.4) discard;'}
+          if (uShow < .985 && hash3(floor(vRest * 260.)) * .98 > uShow) discard;
           float hot = 0.;
           for (int i = 0; i < ${MARKS}; i++) if (uMarks[i].w != 0.) { float d = distance(vRest, uMarks[i].xyz) / abs(uMarks[i].w); hot = max(hot, ss(1., .25, d + (dust - .5) * .5 + (speck - .5) * .25)); }
           diffuseColor.rgb = mix(diffuseColor.rgb, uRed, hot);`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uRed * hot * .55;')
-        .replace('#include <opaque_fragment>', `float rimGlow = pow(1. - saturate(dot(normalize(vViewPosition), normal)), 2.2);\nif (uGhost > .5) { outgoingLight += diffuseColor.rgb * rimGlow * 1.6; diffuseColor.a *= .34 + .6 * rimGlow; }\n#include <opaque_fragment>`);
+        .replace('#include <opaque_fragment>', `float rimGlow = pow(1. - saturate(dot(normalize(vViewPosition), normal)), 2.2);\nif (uGhost > .5) { outgoingLight += diffuseColor.rgb * rimGlow * 1.6; diffuseColor.a *= .34 + .6 * rimGlow; }\n${this.ghost ? '' : 'if (!gl_FrontFacing) outgoingLight = vec3(.055, .07, .08);'}\n#include <opaque_fragment>`);
     };
     return m;
   }
@@ -129,11 +143,8 @@ export class Athlete {
   set marks(list: Mark[]) {
     (this.u.uMarks.value as Vector4[]).forEach((m, i) => { const k = list[i]; if (k) m.set(k.at.x, k.at.y, k.at.z, k.size); else m.set(0, 0, 0, 0); });
   }
-  /** 0 to 1 for each bone: how sure we are about where it is. Unsure limbs crumble away. */
-  sure(of: (bone: BoneName) => number) {
-    const names = this.mesh.skeleton.bones.map(b => b.name), list = this.u.uSeen.value as Float32Array;
-    for (const b of BONES) list[names.indexOf(b.replace('.', '_'))] = of(b);
-  }
+  /** How much of the legs to draw: 1 is all of them, and 0 stops at the waist with a clean edge. */
+  set legs(k: number) { this.u.uCut.value = k > 0.99 ? NONE : (1 - k) * (this.rest.hips.y + 0.01); }
   /** 0 is open and 1 is shut. Relaxed eyelids rest a little below wide open. */
   set eyes(shut: number) { if (this.mesh.morphTargetInfluences) this.mesh.morphTargetInfluences[0] = 0.16 + 0.84 * shut; }
   set show(k: number) { this.u.uShow.value = k; this.group.visible = k > 0.01; }
