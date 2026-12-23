@@ -1,7 +1,8 @@
 // The athlete. One mesh, posed bone by bone from a Posture. The red marks and the see-through blue body are drawn by the shader.
 import { Color, FrontSide, Group, Matrix4, MeshBasicMaterial, MeshPhysicalMaterial, SkinnedMesh, SRGBColorSpace, TextureLoader, Vector3, Vector4, type Bone, type Skeleton as ThreeSkeleton, type Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { BONES, REST, type BoneName, type Build, type Posture } from '../engine/skeleton';
+import { Surface } from '../engine/contact';
+import { along, BONES, REST, type BoneName, type Build, type Posture } from '../engine/skeleton';
 
 export const CHALK = new Color('#e9edec'), RUBBER = new Color('#242b2f'), RED = new Color('#d6202e'), BLUE = new Color('#1d5fd1');
 const MARKS = 6;
@@ -101,6 +102,12 @@ export class Athlete {
     return m;
   }
 
+  /** The skin as numbers, for keeping weights outside it. */
+  body(): Surface {
+    const g = this.mesh.geometry, { position, skinIndex, skinWeight } = g.attributes, size = this.u.uScale.value as number, read = (a: typeof position, n: number) => Float32Array.from({ length: a.count * n }, (_, i) => a.getComponent(Math.floor(i / n), i % n));
+    return new Surface(this.build, { points: read(position as typeof position, 3).map(x => x * size), bones: read(skinIndex as typeof position, 4), weights: read(skinWeight as typeof position, 4), names: this.mesh.skeleton.bones.map(b => b.name), faces: g.index!.array });
+  }
+
   private m = new Matrix4(); private pull = new Matrix4(); private back = new Matrix4();
   /** Puts every bone where the posture says. */
   pose({ at, turn, stretch }: Posture) {
@@ -130,16 +137,4 @@ export class Athlete {
   /** 0 is open and 1 is shut. Relaxed eyelids rest a little below wide open. */
   set eyes(shut: number) { if (this.mesh.morphTargetInfluences) this.mesh.morphTargetInfluences[0] = 0.16 + 0.84 * shut; }
   set show(k: number) { this.u.uShow.value = k; this.group.visible = k > 0.01; }
-}
-
-const lines = new Map<string, Vector3>();
-/** The direction a limb runs in the starting pose. */
-function along(name: BoneName, rest: Record<BoneName, Vector3>): Vector3 {
-  const [part, side] = name.split('.'), key = name + rest['hips'].y;
-  if (!lines.has(key)) {
-    const ends: Record<string, [string, string]> = { upperArm: ['upperArm', 'foreArm'], upperArm2: ['upperArm', 'foreArm'], foreArm: ['foreArm', 'hand'], foreArm2: ['foreArm', 'hand'], thigh: ['thigh', 'shin'], thigh2: ['thigh', 'shin'], shin: ['shin', 'foot'], shin2: ['shin', 'foot'] };
-    const e = ends[part];
-    lines.set(key, e ? rest[`${e[1]}.${side}` as BoneName].clone().sub(rest[`${e[0]}.${side}` as BoneName]).normalize() : new Vector3(0, 1, 0));
-  }
-  return lines.get(key)!;
 }

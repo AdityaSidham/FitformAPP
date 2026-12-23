@@ -52,12 +52,17 @@ export interface Rep {
  *  `checked`: it counts well enough to correct you too. `counts`: it doesn't yet, so it counts and says nothing about form.
  *  `new`: there were no such sets for this exercise. */
 export type Trust = 'checked' | 'counts' | 'new';
-export type Hold = 'back' | 'over' | 'under' | 'each' | 'none';
+/** A bar: `back` across the shoulders, `over` and `under` in the hands by which way the palms face.
+ *  A pair of dumbbells: `each` with the palms facing in, `eachOver` and `eachUnder` like the bar. `none`: empty hands. */
+export type Hold = 'back' | 'over' | 'under' | 'each' | 'eachOver' | 'eachUnder' | 'none';
+export type Kit = 'bar' | 'pair';
+/** In kilograms. For a pair of dumbbells it's the weight of one. */
+export interface Gear { hold: Hold; start: number; least: number; most: number; step: number }
 export interface Exercise {
   id: ExerciseId;
   name: string;
-  /** What the weight is and how it's held. Left out when the exercise has no weighted version. */
-  weight?: { hold: Hold; start: number; most: number; step: number };
+  /** What it can be done with, and how that's held. Left out when the exercise has no weighted version. */
+  weight?: Partial<Record<Kit, Gear>>;
   /** True when it can be done with empty hands. */
   free: boolean;
   /** Where to stand so the camera can judge it. */
@@ -122,11 +127,16 @@ const ELBOW = [J.shoulder, J.elbow, J.wrist] as const, ARM = [J.hip, J.shoulder,
 /** From straight ahead the camera can't tell leaning forward from standing tall. */
 const side = (r: Rep) => (r.turned ?? 90) > 25;
 /** Past this the hips are out of line in a push-up or plank. */
+const bar = (hold: Hold, start: number, most: number): Gear => ({ hold, start, least: 20, most, step: 2.5 }), pair = (hold: Hold, start: number, most: number): Gear => ({ hold, start, least: 1, most, step: 1 });
+/** The way an exercise is loaded: with the kit asked for if it has one, otherwise with the only one it has. */
+export const gear = (ex: ExerciseId, kit: Kit = 'bar'): Gear | undefined => { const w = EXERCISES[ex].weight; return w?.[kit] ?? w?.bar ?? w?.pair; };
+export const kits = (ex: ExerciseId): Kit[] => (['bar', 'pair'] as Kit[]).filter(k => EXERCISES[ex].weight?.[k]);
+
 const SAG = 0.075, PIKE = -0.095;
 
 export const EXERCISES: Record<ExerciseId, Exercise> = {
   squat: {
-    id: 'squat', name: 'Squat', trust: 'checked', weight: { hold: 'back', start: 60, most: 200, step: 2.5 }, free: true, stand: 'angle', needs: LEGS,
+    id: 'squat', name: 'Squat', trust: 'checked', weight: { bar: bar('back', 60, 200), pair: pair('each', 10, 50) }, free: true, stand: 'angle', needs: LEGS,
     drive: 'knee', dir: -1, rest: 155, begin: 145, attempt: 132, full: 100, grace: 8, net: 'squat', depth: [115, 75], countAt: 'return', lowersFirst: true,
     valid: m => m.lean < 85,
     faults: (r, usual) => pick(
@@ -136,37 +146,37 @@ export const EXERCISES: Record<ExerciseId, Exercise> = {
     ),
   },
   deadlift: {
-    id: 'deadlift', name: 'Deadlift', trust: 'new', weight: { hold: 'over', start: 80, most: 240, step: 2.5 }, free: false, stand: 'side', needs: [...LEGS, J.wrist],
+    id: 'deadlift', name: 'Deadlift', trust: 'new', weight: { bar: bar('over', 80, 240), pair: pair('eachOver', 15, 60) }, free: false, stand: 'side', needs: [...LEGS, J.wrist],
     drive: 'hip', dir: -1, rest: 155, begin: 145, attempt: 130, full: 112, grace: 5, countAt: 'return', lowersFirst: true,
     valid: (m, w) => height(w, J.wrist) < height(w, J.shoulder) - 0.2 && m.lean < 100,
     faults: r => pick(!r.full && 'hinge', side(r) && r.far.hang > 26 && r.far.lean > 25 && 'away', r.back.hip < 163 && r.back.hip < r.home - 4 && 'stand'),
   },
   press: {
-    id: 'press', name: 'Shoulder press', trust: 'new', weight: { hold: 'over', start: 30, most: 120, step: 2.5 }, free: false, stand: 'angle', needs: ARMS,
+    id: 'press', name: 'Shoulder press', trust: 'new', weight: { bar: bar('over', 30, 120), pair: pair('eachOver', 8, 50) }, free: false, stand: 'angle', needs: ARMS,
     drive: 'elbow', dir: 1, rest: 105, begin: 115, attempt: 128, full: 158, grace: 8, together: ELBOW, countAt: 'peak', lowersFirst: false,
     valid: (_, w) => height(w, J.wrist) > height(w, J.shoulder) - 0.05,
     faults: (r, usual) => pick(!r.full && 'lockout', side(r) && (r.most.lean > 24 || r.most.lean > Math.max(14, usual + 10)) && 'arch'),
   },
   curl: {
-    id: 'curl', name: 'Curl', trust: 'new', weight: { hold: 'under', start: 25, most: 80, step: 2.5 }, free: false, stand: 'angle', needs: ARMS,
+    id: 'curl', name: 'Curl', trust: 'new', weight: { bar: bar('under', 25, 80), pair: pair('eachUnder', 6, 40) }, free: false, stand: 'angle', needs: ARMS,
     drive: 'elbow', dir: -1, rest: 148, begin: 135, attempt: 100, full: 55, grace: 10, together: ELBOW, real: r => r.far.arm < 62 && r.far.lean - r.first.lean < 32, countAt: 'return', lowersFirst: false,
     valid: (m, w) => height(w, J.wrist) < height(w, J.shoulder) + 0.12 && m.lean < 45,
     faults: r => pick(!r.full && 'short', r.most.lean - r.first.lean > (side(r) ? 16 : 21) && 'swing', r.far.arm > 44 && 'elbows'),
   },
   row: {
-    id: 'row', name: 'Bent-over row', trust: 'new', weight: { hold: 'over', start: 40, most: 140, step: 2.5 }, free: false, stand: 'side', needs: ARMS,
+    id: 'row', name: 'Bent-over row', trust: 'new', weight: { bar: bar('over', 40, 140), pair: pair('each', 10, 60) }, free: false, stand: 'side', needs: ARMS,
     drive: 'elbow', dir: -1, rest: 145, begin: 134, attempt: 115, full: 95, grace: 6, together: ELBOW, countAt: 'return', lowersFirst: false,
     valid: m => m.lean > 22,
     faults: r => pick(!r.full && 'pull', side(r) && r.first.lean - r.least.lean > 16 && 'rise'),
   },
   lunge: {
-    id: 'lunge', name: 'Lunge', trust: 'new', weight: { hold: 'each', start: 10, most: 40, step: 1 }, free: true, stand: 'side', needs: LEGS,
+    id: 'lunge', name: 'Lunge', trust: 'new', weight: { pair: pair('each', 10, 50) }, free: true, stand: 'side', needs: LEGS,
     drive: 'lead', dir: -1, rest: 141, begin: 134, attempt: 124, full: 108, grace: 4, drop: 0.1, real: r => r.far.lean < 48, depth: [120, 88], countAt: 'return', lowersFirst: true,
     valid: m => m.lean < 70,
     faults: r => pick(!r.full && 'shallow', side(r) && r.far.lean > 34 && 'lean'),
   },
   raise: {
-    id: 'raise', name: 'Lateral raise', trust: 'new', weight: { hold: 'each', start: 6, most: 25, step: 1 }, free: false, stand: 'front', needs: ARMS,
+    id: 'raise', name: 'Lateral raise', trust: 'new', weight: { pair: pair('each', 6, 25) }, free: false, stand: 'front', needs: ARMS,
     drive: 'arm', dir: 1, rest: 32, begin: 40, attempt: 54, full: 74, grace: 3, together: ARM, countAt: 'return', lowersFirst: false,
     valid: m => m.elbow > 110 && m.lean < 40,
     faults: r => pick(!r.full && 'raise'), // you face the camera, and from there it can't see swinging

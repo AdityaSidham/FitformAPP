@@ -5,7 +5,7 @@ import './ui/ui.css';
 import { Clean } from './engine/clean';
 import { SHOW } from './engine/correct';
 import { DEMO, DrawnLifter, wander } from './engine/demo';
-import { EXERCISES, confidence, measure, withDepth, type ExerciseId, type FaultId, type Rep } from './engine/exercises';
+import { EXERCISES, confidence, gear, measure, withDepth, type ExerciseId, type FaultId, type Rep } from './engine/exercises';
 import type { Camera } from './engine/figure';
 import { FreePlay, type Compared, type PlayEvent } from './engine/freeplay';
 import type { Frame } from './engine/geometry';
@@ -16,6 +16,7 @@ import { talk } from './engine/talk';
 import { Mirror } from './engine/track';
 import { CameraError, closeCamera, loadPose, openCamera, watch, type Shot, type Tracker } from './pose';
 import { opening } from './scene/opening';
+import { paired } from './scene/hold';
 import { lying, Show, type Angle, type Fix, type Moment } from './scene/show';
 import type { Room, View } from './scene/stage';
 import { Builder } from './ui/builder';
@@ -39,7 +40,7 @@ type Kind = 'workout' | 'free';
 let show: Show | null = null, cast: Build = 'man';
 try { if (localStorage.getItem('athlete') === 'woman') cast = 'woman'; } catch { /* private window */ }
 const builder = new Builder();
-const load = (b: Pick<Block, 'exercise' | 'weight'>) => ({ how: b.weight === undefined ? 'none' as const : EXERCISES[b.exercise].weight?.hold ?? 'none' as const, kg: b.weight ?? 0 });
+const load = (b: Pick<Block, 'exercise' | 'weight' | 'kit'>) => ({ how: b.weight === undefined ? 'none' as const : gear(b.exercise, b.kit)?.hold ?? 'none' as const, kg: b.weight ?? 0 });
 
 /** The small picture takes the camera's own shape, so your head and feet are never cut off. */
 function inset() {
@@ -146,7 +147,7 @@ function home(screen: 'hello' | 'build') { delete body.dataset.phase; body.datas
 function live() {
   const s = session!, b = s.current, set = `Set ${s.set} of ${b.sets}`;
   body.dataset.phase = s.phase; wrong(null);
-  $('what').replaceChildren(EXERCISES[b.exercise].name, Object.assign(document.createElement('small'), { textContent: b.weight ? `${set}, ${b.weight} kg${EXERCISES[b.exercise].weight?.hold === 'each' ? ' in each hand' : ''}` : set }));
+  $('what').replaceChildren(EXERCISES[b.exercise].name, Object.assign(document.createElement('small'), { textContent: b.weight ? `${set}, ${b.weight} kg${paired(load(b).how) ? ' in each hand' : ''}` : set }));
   $('hint').textContent = s.phase === 'framing' ? `${PLACE[EXERCISES[b.exercise].stand]} and step back until I can see all of you.` : s.phase === 'ready' ? 'Ready. Start when you like.' : '';
   if (mirror) show?.copy(mirror, b.exercise, load(b));
   if (body.dataset.view !== 'live') go('live'); else aim();

@@ -14,6 +14,11 @@ export function platesFor(total: number): number[] {
   return PLATES.flatMap(({ kg }, i) => { const n = Math.floor(left / kg + 1e-6); left -= n * kg; return Array<number>(n).fill(i); });
 }
 
+/** How high the middle of the bar is when it lies on the floor. */
+export const rimOf = (total: number): number => PLATES[platesFor(total)[0]]?.r ?? 0.026;
+/** A dumbbell's ends: how thick they are, how long, and how far their middles are from the hand. */
+export function sizeOf(kg: number) { const w = 0.035 + 0.0026 * kg ** 0.75; return { size: 0.036 + 0.0151 * Math.cbrt(kg), w, out: 0.066 + w / 2 }; }
+
 const steel = new MeshStandardMaterial({ color: '#c3cacc', metalness: 1, roughness: 0.24 });
 const dark = new MeshStandardMaterial({ color: '#4a5257', metalness: 0.9, roughness: 0.42 });
 let knurl: MeshStandardMaterial | undefined;
@@ -134,11 +139,11 @@ export class Barbell {
 
 /** One dumbbell lying along x. Its heads grow with the weight, and its bands carry the plate colour nearest to it. */
 export function makeDumbbell(kg: number): Group {
-  const g = new Group(), r = 0.036 + 0.0072 * Math.cbrt(kg) * 2.1, w = 0.035 + 0.0026 * kg ** 0.75, band = [...PLATES].reverse().find(p => p.kg >= kg / 2) ?? PLATES[0];
+  const g = new Group(), { size: r, w, out } = sizeOf(kg), band = [...PLATES].reverse().find(p => p.kg >= kg / 2) ?? PLATES[0];
   const black = new MeshStandardMaterial({ color: '#2c3337', roughness: 0.68 }), tint = new MeshStandardMaterial({ color: band.colour, roughness: 0.5 });
   g.add(rod(0.0155, 0.14, knurled()));
   for (const s of [-1, 1]) {
-    const x = s * (0.066 + w / 2), head = new Mesh(new LatheGeometry([[0, -w / 2], [r * 0.86, -w / 2], [r, -w * 0.32], [r, w * 0.32], [r * 0.86, w / 2], [0, w / 2]].map(([a, b]) => new Vector2(a, b)), 48), black);
+    const x = s * out, head = new Mesh(new LatheGeometry([[0, -w / 2], [r * 0.86, -w / 2], [r, -w * 0.32], [r, w * 0.32], [r * 0.86, w / 2], [0, w / 2]].map(([a, b]) => new Vector2(a, b)), 48), black);
     head.rotation.z = Math.PI / 2; head.position.x = x;
     const ring = rod(r * 1.012, w * 0.2, tint, x), cap = rod(r * 0.5, 0.004, steel, x + s * w / 2);
     g.add(head, ring, cap);

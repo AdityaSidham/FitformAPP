@@ -15,7 +15,7 @@ export interface DialSpec {
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export function dial(s: DialSpec): Dial {
-  const el = document.createElement('label'), name = document.createElement('span'), rail = document.createElement('span'), fill = document.createElement('i'), knob = document.createElement('b'), input = document.createElement('input'), out = document.createElement('output');
+  const el = document.createElement('div'), name = document.createElement('span'), rail = document.createElement('span'), fill = document.createElement('i'), knob = document.createElement('b'), input = document.createElement('input'), out = document.createElement('output');
   el.className = 'dial'; rail.className = 'rail'; name.textContent = s.name;
   Object.assign(input, { type: 'range', min: String(s.min), max: String(s.max), step: String(s.step) }); input.setAttribute('aria-label', s.name);
   const stack = document.createElement('span'); stack.className = 'plates';
@@ -36,6 +36,10 @@ export function dial(s: DialSpec): Dial {
     if (s.plates) stack.replaceChildren(...platesFor(value).reverse().map(i => { const p = document.createElement('span'); p.style.setProperty('--c', PLATES[i].colour); p.style.height = `${Math.round(14 + PLATES[i].r * 124)}px`; return p; }));
     if (Number.isNaN(at) || calm.matches) { at = goal(); speed = 0; place(at); } else if (!going) { going = true; before = performance.now(); requestAnimationFrame(run); }
   };
+  // Exact numbers are hard to hit by dragging, so there's a button for one step each way.
+  const nudge = (by: number, sign: string, word: string) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'nudge'; b.tabIndex = -1; // the arrow keys on the slider do the same
+    b.textContent = sign; b.setAttribute('aria-label', `${word} ${s.name.toLowerCase()}`); b.onclick = () => { const next = real(Math.min(s.max, Math.max(s.min, Number((real(value) + by).toFixed(3))))); if (next === value) return; value = next; show(); s.on(value); }; return b; };
+  rail.before(nudge(-s.step, '\u2212', s.flip ? 'Shallower' : 'Less')); rail.after(nudge(s.step, '+', s.flip ? 'Deeper' : 'More'));
   input.addEventListener('input', () => { value = real(Number(input.value)); show(); s.on(value); });
   show();
   return { el, set(v) { value = Math.min(s.max, Math.max(s.min, v)); show(); }, get value() { return value; } };
