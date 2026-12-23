@@ -18,6 +18,10 @@ export interface Around {
   floor?: number;
   /** Draw the bar in against the legs, the way a deadlift should go. */
   close?: boolean;
+  /** The hands were tracked, so the wrists bend round the weight as far as yours do. Otherwise they stay straight. */
+  bent?: boolean;
+  /** How far empty hands are closed. */
+  curl?: Record<Side, number>;
   /** One dumbbell's size: how thick its ends are, and how far their middles are from the hand. */
   ends?: { size: number; out: number };
 }
@@ -61,15 +65,15 @@ export class Steady {
   reset() { this.kept = null; this.away = 0; }
 }
 
-export function hold(sk: Skeleton, p: Posture, how: Hold, { skin, wide = 0.27, floor = 0, close = false, ends = { size: 0.07, out: 0.09 } }: Around = {}): Held[] {
-  if (how === 'none') { SIDES.forEach(s => fingers(sk, p, s, sk.pressing(p, s) ? -1 : 0.12)); return []; }
+export function hold(sk: Skeleton, p: Posture, how: Hold, { skin, wide = 0.27, floor = 0, close = false, bent = false, curl, ends = { size: 0.07, out: 0.09 } }: Around = {}): Held[] {
+  if (how === 'none') { SIDES.forEach(s => fingers(sk, p, s, sk.pressing(p, s) ? -1 : 0.12 + 0.8 * (curl?.[s] ?? 0))); return []; }
   const { chest, ahead, left } = facing(p); let out: Held[];
   skin?.follow(p);
   if (paired(how)) {
     // The palms face in with the dumbbells pointing ahead, or the dumbbells lie across like a bar.
     const across = how !== 'each', grips = Object.fromEntries(SIDES.map(s => {
       const fore = p.at[`hand.${s}`].clone().sub(p.at[`foreArm.${s}`]).normalize(), level = square(ahead, left); // a dumbbell tips a little with the forearm that carries it
-      return [s, { along: across ? left : level.clone().lerp(square(level, fore), 0.5).normalize(), under: across ? how === 'eachUnder' : s === 'L' }];
+      const along = across ? left : level.clone().lerp(square(level, fore), 0.5).normalize(); return [s, { along, under: across ? how === 'eachUnder' : s === 'L', bend: bent ? bendOf(sk, p, s, along) : 0 }];
     })) as Record<Side, Grip>;
     sk.grasp(p, grips);
     const spots = Object.fromEntries(SIDES.map(s => [s, sk.held(p, s)])) as Record<Side, Vector3>;
@@ -93,8 +97,8 @@ export function hold(sk: Skeleton, p: Posture, how: Hold, { skin, wide = 0.27, f
   } else {
     const back = how === 'back', hand = p.at['hand.L'].clone().sub(p.at['hand.R']), along = back ? left.clone() : hand.normalize().lerp(left, 0.35).normalize();
     if (!back) { const flat = left.clone().setY(0).normalize(); along.y = clamp(along.y, -TILT, TILT); along.normalize(); const turned = along.angleTo(flat); if (turned > TURN) along.copy(flat.lerp(square(along, flat), Math.tan(TURN) / (1 + Math.tan(TURN)))).normalize(); }
-    const grip = { along, under: how === 'under' };
-    if (!back) sk.grasp(p, { L: grip, R: grip });
+    const grip = Object.fromEntries(SIDES.map(s => [s, { along, under: how === 'under', bend: bent && !back ? bendOf(sk, p, s, along) : 0 }])) as Record<Side, Grip>;
+    if (!back) sk.grasp(p, grip);
     const centre = back ? p.at.neck.clone().add(SHELF.clone().applyQuaternion(p.turn.chest)) : sk.held(p, 'L').add(sk.held(p, 'R')).multiplyScalar(0.5);
     const front = square(chest, along), level = square(ahead, along), solid: Solid = { at: centre, axis: along, size: BAR }, half = back ? sk.rest['upperArm.L'].x * 1.95 : wide;
     const spots = () => ({ L: centre.clone().addScaledVector(along, half), R: centre.clone().addScaledVector(along, -half) });
@@ -109,7 +113,7 @@ export function hold(sk: Skeleton, p: Posture, how: Hold, { skin, wide = 0.27, f
     for (let pass = 0; pass < 10; pass++) {
       clear(); centre.y = Math.max(centre.y, floor);
       const to = spots(); if (!pass) for (const s of SIDES) sk.stack(p, s, to[s].clone().add(p.at[`hand.${s}`]).sub(sk.held(p, s)), along);
-      sk.reach(p, to, { L: grip, R: grip });
+      sk.reach(p, to, grip);
       if (back) break;
       // Arms that are too short pull the bar to their own height, not through the body. If height alone won't do, it comes to where both can hold it.
       const [l, r] = SIDES.map(s => lift(sk, p, s, to[s]).y - to[s].y), up = Math.abs(l) > Math.abs(r) ? l : r, off = SIDES.map(s => sk.held(p, s).sub(to[s]));
@@ -122,6 +126,13 @@ export function hold(sk: Skeleton, p: Posture, how: Hold, { skin, wide = 0.27, f
   }
   SIDES.forEach(s => fingers(sk, p, s, 0.92, 0));
   return out;
+}
+
+/** How far this wrist is bent round a bar, against one that carries straight on from its forearm. */
+function bendOf(sk: Skeleton, p: Posture, s: Side, along: Vector3): number {
+  const reach = sk.rest[`finger21.${s}`].clone().add(sk.rest[`finger51.${s}`]).multiplyScalar(0.5).sub(sk.rest[`hand.${s}`]), [a, b] = [`foreArm.${s}`, `hand.${s}`].map(n => { const v = reach.clone().applyQuaternion(p.turn[n as BoneName]); return v.addScaledVector(along, -v.dot(along)); });
+  if (Math.min(a.length(), b.length()) < 0.4 * reach.length()) return 0; // pointing along the bar, there's nothing to go by
+  return clamp(Math.atan2(along.dot(a.clone().cross(b)), a.dot(b)), -0.7, 0.7);
 }
 
 /** Away from the middle of the body, for a dumbbell beside it or in front of it. */

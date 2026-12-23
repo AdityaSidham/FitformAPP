@@ -27,6 +27,8 @@ export class Mirror {
   shown: Posture | null = null; target: Posture | null = null;
   /** The landmarks behind `target`, straightened and smoothed. */
   frame: Frame | null = null;
+  /** How far each hand is closed. */
+  curl: Record<Side, number> = { L: 0, R: 0 };
   /** 1 when the camera sees a bone clearly, 0 when it's guessing. */
   sure = Object.fromEntries(BONES.map(b => [b, 1])) as Record<BoneName, number>;
   private clear: Record<string, boolean> = {};
@@ -50,7 +52,8 @@ export class Mirror {
       const down = stance === 'squat' || this.planted[i ? 'R' : 'L']?.flat, near = stance === 'other' && p[27 + i].y < floor + 0.12;
       toe.y = heel.y + (down ? 0 : long * Math.tan(clamp(pitch * (near ? ease(-pitch, 0.6, 0.95) : ease(Math.abs(pitch), 0.25, 0.75)), -1.45, 1.45)));
     }
-    const next = sk.solve(p);
+    if (f.curl) this.curl = { L: f.curl[1], R: f.curl[0] };
+    const next = sk.solve(p, undefined, f.hands && { L: f.hands[1], R: f.hands[0] }); // the reflection swaps sides
     this.place(f, next, seen);
     this.target = next;
     for (const b of BONES) { const need = NEEDS[b.split('.')[0]]; if (need) { const i = b.endsWith('.R') ? 1 : 0, v = Math.min(...need.map(k => seen(k + i))); this.clear[b] = v > (this.clear[b] === false ? 0.55 : 0.35); } }
