@@ -21,47 +21,71 @@
 <video id="video" playsinline muted hidden></video>
 
 <header class="top">
-  <button id="home" class="brand" type="button">FitForm</button>
-  <div class="rooms" role="group" aria-label="Kind of workout">
-    <button type="button" data-to="hall" aria-pressed="false">With weight</button>
-    <button type="button" data-to="studio" aria-pressed="true">Without weight</button>
-  </div>
+  <nav aria-label="FitForm">
+    <span class="brand">FitForm</span>
+    <button id="home" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M6 9.5V20h12V9.5"/></svg>Home</button>
+    <button id="back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5l-7 7 7 7M4 12h16"/></svg>Back</button>
+  </nav>
+  <ol class="steps" id="steps" aria-label="Setting up"><li data-step="pick">Exercise</li><li data-step="build">Sets and reps</li><li data-step="check">Camera check</li></ol>
   <div class="tools">
-    <button id="mute" type="button" aria-pressed="false">Mute</button>
+    <button id="pause" type="button">Pause</button>
+    <label class="coach">Coach <select id="coach"><option value="full">Full coaching</option><option value="numbers">Numbers only</option><option value="silent">Silent</option></select></label>
     <button id="end" type="button">End workout</button>
   </div>
 </header>
 
 <main>
   <section class="hello" data-in="hello">
-    <h1 id="title"><span class="line" id="line">Train with<i></i></span> <span class="line">your double</span></h1>
+    <h1 id="title" tabindex="-1"><span class="line" id="line">Train with<i></i></span> <span class="line">your double</span></h1>
     <p>It copies you through your camera, counts your reps out loud, and shows you the right way when you slip.</p>
     <div class="go-row">
       <button class="go" id="to-build" type="button">Set up a workout</button>
+      <button class="plain" id="repeat" type="button" hidden>Repeat last workout</button>
       <button class="plain" id="to-free" type="button">Free mode</button>
       <button class="plain" id="to-demo" type="button">Watch a demo</button>
+      <button class="plain" id="to-past" type="button" hidden>Past workouts</button>
     </div>
-    <p class="note">Free, no sign-up. Your video never leaves this device.</p>
+    <p class="note" id="note">Free, no sign-up. Your video never leaves this device.</p>
+  </section>
+
+  <section class="build" data-in="pick" aria-labelledby="pick-title">
+    <h2 id="pick-title" class="unseen" tabindex="-1">Choose an exercise</h2>
+    <div class="rooms" role="group" aria-label="Kind of workout">
+      <button type="button" data-to="hall" aria-pressed="false">With weight</button>
+      <button type="button" data-to="studio" aria-pressed="true">Without weight</button>
+    </div>
+    <ul class="moves" id="moves" aria-label="Exercise"></ul>
+    <div class="plan" data-plan hidden></div>
+    <div class="go-row"><button class="go" id="next" type="button">Next</button></div>
   </section>
 
   <section class="build" data-in="build" aria-labelledby="build-title">
-    <h2 id="build-title" class="unseen" tabindex="-1">Set up your workout</h2>
-    <ul class="moves" id="moves" aria-label="Exercise"></ul>
+    <h2 id="build-title" class="big" tabindex="-1"></h2>
     <div id="dials"></div>
-    <div class="plan" id="plan-box" hidden><ul id="plan" aria-label="Your workout"></ul></div>
+    <div class="kit" role="group" aria-label="Coach" aria-describedby="coach-is"><button type="button" data-coach="full">Full coaching</button><button type="button" data-coach="numbers">Numbers only</button><button type="button" data-coach="silent">Silent</button></div>
+    <p class="stand" id="coach-is"></p>
+    <div class="plan" data-plan hidden></div>
     <div class="go-row">
       <button class="go" id="start" type="button">Start</button>
       <button class="plain" id="add" type="button">Add another exercise</button>
     </div>
     <p class="stand" id="stand"></p>
   </section>
-  <div class="cast" data-in="build" role="group" aria-label="Your athlete"><button type="button" data-build="man" aria-pressed="true">Man</button><button type="button" data-build="woman" aria-pressed="false">Woman</button></div>
+  <div class="cast" data-in="pick build" role="group" aria-label="Your athlete"><button type="button" data-build="man" aria-pressed="true">Man</button><button type="button" data-build="woman" aria-pressed="false">Woman</button></div>
 
   <section class="live" data-in="live rest" aria-label="Workout">
-    <p class="what" id="what"></p>
+    <p class="what" id="what" tabindex="-1"></p>
     <p class="hint" id="hint" role="status"></p>
     <p class="sight" id="sight" role="status" hidden>I can only see your upper body. Step back to show your legs.</p>
+    <div class="check" id="check" hidden>
+      <ul id="parts" aria-label="What the camera sees"></ul>
+      <div class="go-row"><button class="plain" id="anyway" type="button">Start anyway</button><button class="plain" id="sound" type="button">Test the sound</button></div>
+    </div>
     <p class="count" id="count"><span id="number">0</span></p>
+    <div class="held" id="held" hidden>
+      <p class="hint" id="held-why" role="status"></p>
+      <button class="go" id="resume" type="button">Resume</button>
+    </div>
     <ol class="lamps" id="lamps" aria-hidden="true"></ol>
     <div class="wrong" id="wrong" hidden><strong id="wrong-what"></strong><span id="wrong-fix"></span></div>
     <dl class="best" id="best" hidden>
@@ -70,18 +94,32 @@
     <div class="replay" id="replay">
       <p id="replay-title"></p>
       <label class="scrub"><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Move through the rep"></label>
-      <div class="views"><button id="play" type="button" aria-pressed="true">Pause</button><span role="group" aria-label="Look from"><button type="button" data-look="front" aria-pressed="false">Front</button><button type="button" data-look="side" aria-pressed="false">Side</button><button type="button" data-look="top" aria-pressed="false">Top</button></span></div>
+      <div class="views"><button id="play" type="button">Pause replay</button><span role="group" aria-label="Look from"><button type="button" data-look="front" aria-pressed="false">Front</button><button type="button" data-look="side" aria-pressed="false">Side</button><button type="button" data-look="top" aria-pressed="false">Top</button></span></div>
     </div>
     <p class="words" id="words" aria-live="polite"></p>
-    <button class="go" id="skip" type="button">Start next set</button>
+    <div class="after">
+      <div class="heavier" id="heavier" hidden><span id="heavier-name"></span><button class="nudge" id="lighter" type="button" aria-label="Less weight">&minus;</button><output id="kg"></output><button class="nudge" id="more-kg" type="button" aria-label="More weight">+</button></div>
+      <div class="go-row"><button class="go" id="skip" type="button">Start next set</button><button class="plain" id="more" type="button">15 seconds more</button></div>
+    </div>
+    <p class="hand" id="hand">Hands full? Hold one hand up for two seconds.</p>
   </section>
+  <div class="ring" id="ring" hidden><span>Keep it up</span></div>
 
   <section class="done" data-in="done" aria-labelledby="done-title">
     <h2 id="done-title" tabindex="-1"></h2>
     <ol id="sets"></ol>
+    <p class="note" id="kept"></p>
     <div class="go-row"><button class="go" id="again" type="button">Go again</button><button class="plain" id="change" type="button">Change the workout</button></div>
   </section>
+
+  <section class="done" data-in="past" aria-labelledby="past-title">
+    <h2 id="past-title" tabindex="-1">Past workouts</h2>
+    <ol id="past"></ol>
+    <p id="none" hidden>Nothing here yet. Finished workouts are saved on this device.</p>
+    <div class="go-row"><button class="go" id="past-new" type="button">Set up a workout</button><button class="plain" id="wipe" type="button">Delete all</button></div>
+  </section>
 </main>
+<dialog id="ask" aria-labelledby="ask-title"><h2 id="ask-title"></h2><p id="ask-text"></p><div class="go-row"><button class="go" id="ask-no" type="button"></button><button class="plain" id="ask-yes" type="button"></button></div></dialog>
 <div id="alert" role="alert"></div>
 <button id="skip-intro" class="plain" type="button" hidden>Skip</button>
 <script type="module" src="/src/main.ts"></script>

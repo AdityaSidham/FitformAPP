@@ -87,8 +87,10 @@ const tests = {
     for (const [name, context] of [['builder on a computer', big], ['builder on a phone', small]]) {
       const t = await open({ context }); await t.ready();
       await t.page.click('#to-build');
+      const pick = async id => { if (await t.page.evaluate(() => document.body.dataset.view) === 'build') await t.page.click('#back'); await t.page.click(`[data-id=${id}]`); await t.page.click('#next'); }, outside = () => t.page.evaluate(() => [...document.querySelectorAll('button, input, h1, h2, p, output, select')].filter(e => e.checkVisibility({ visibilityProperty: true }) && e.getClientRects().length && !e.matches('.unseen')).filter(e => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -4 || r.bottom > innerHeight + 1; }).map(e => e.id || e.textContent.slice(0, 20)));
       const moves = () => t.page.$$eval('#moves button', l => l.map(b => b.textContent).join(', ')), dials = () => t.page.$$eval('#dials output', l => l.map(o => o.textContent)), values = () => t.page.$$eval('#dials input', l => l.map(i => i.value).join()), hall = await moves();
       check(`${name}: exercises with weight`, hall === 'Squat, Deadlift, Shoulder press, Curl, Bent-over row, Lunge, Lateral raise', hall);
+      const wide = await outside(); check(`${name}: nothing runs off the first step`, !wide.length, wide.join(', ') || 'all inside'); await pick('squat');
       const bad = [];
       for (const label of ['Weight', 'Depth', 'Sets', 'Reps', 'Rest']) {
         const input = t.page.locator(`#dials input[aria-label="${label}"]`), was = await values(); await input.focus();
@@ -104,13 +106,14 @@ const tests = {
       // Dumbbells for the same lift, with their own weight, set a step at a time.
       const bar = (await dials())[0]; await t.page.click('[data-kit=pair]'); await t.page.click('[aria-label="Less weight"]'); const pair = (await dials())[0]; await t.page.click('[data-kit=bar]'); const again = (await dials())[0]; await t.page.click('[data-kit=pair]');
       check(`${name}: dumbbells, with their own weight`, /each/.test(pair) && again === bar && (await dials())[0] === pair, `${bar}, then ${pair}`); await t.page.click('[data-kit=bar]');
-      const kept = await dials(); await t.page.click('[data-id=press]'); await t.page.click('#add'); await t.page.click('[data-id=squat]');
-      check(`${name}: remembers what you set`, (await dials()).join() === kept.join()); await t.page.click('#add');
-      check(`${name}: builds a longer workout`, (await t.page.$$('#plan li')).length === 2 && (await t.text('start')) === 'Start workout');
-      await t.page.click('[data-to=studio]'); const free = await moves();
-      check(`${name}: exercises without weight`, free === 'Squat, Lunge, Push-up, Jumping jack, Sit-up, Glute bridge, Plank' && !(await dials()).some(d => / kg/.test(d)), free);
-      await t.page.click('[data-id=plank]'); check(`${name}: a plank is timed`, /seconds/.test((await dials())[1]));
-      const out = await t.page.evaluate(() => [...document.querySelectorAll('button, input, h1, h2, p, output')].filter(e => e.checkVisibility() && !e.closest('#moves') && e.getClientRects().length).filter(e => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight + 1; }).map(e => e.id || e.textContent));
+      const kept = await dials(); await pick('press'); await t.page.click('#add'); await pick('squat');
+      check(`${name}: remembers what you set`, (await dials()).join() === kept.join());
+      check(`${name}: builds a longer workout`, /Shoulder press/.test(await t.page.textContent('.build[data-in=build] .plan li')) && (await t.text('start')) === 'Start workout');
+      await t.page.click('#back'); await t.page.click('[data-to=studio]'); const free = await moves(); await t.page.click('#alert button'); const undone = await moves(); await t.page.click('[data-to=studio]');
+      check(`${name}: changing to no weight can be undone`, undone === hall);
+      await pick('squat'); check(`${name}: exercises without weight`, free === 'Squat, Lunge, Push-up, Jumping jack, Sit-up, Glute bridge, Plank' && !(await dials()).some(d => / kg/.test(d)), free);
+      await pick('plank'); check(`${name}: a plank is timed`, /seconds/.test((await dials())[1]));
+      await pick('squat'); const out = await outside();
       check(`${name}: nothing runs off the screen`, !out.length, out.join(', ') || 'all inside');
       await t.page.waitForTimeout(2500); await t.shot(name.replaceAll(' ', '-')); clean(name, t); // once the room has changed await t.browser.close();
     }
@@ -120,7 +123,7 @@ const tests = {
   async phone() { await workout('demo on a phone', { context: small }); },
   async calm() { await workout('demo with reduced motion', { context: { ...big, reducedMotion: 'reduce' }, search: '' }, true); },
   async flat() {
-    await workout('demo without 3D', { args: ['--disable-3d-apis'], quiet: /WebGL/ }, true, async t => check('demo without 3D: shows the camera picture instead', (await t.page.evaluate(() => document.body.dataset.flat)) === '' && await t.page.isVisible('#camera')));
+    await workout('demo without 3D', { args: ['--disable-3d-apis'], quiet: /WebGL/ }, true, async t => check('demo without 3D: shows the camera picture instead', (await t.page.evaluate(() => document.body.dataset.flat)) === '' && await t.page.isVisible('#camera')) || await t.until(() => Number(document.getElementById('number').textContent) > 0) && check('demo without 3D: the count still shows', true));
   },
   async silent() {
     await workout('demo without sound files', { quiet: /mp3|voice/, before: p => p.route('**/voice/*.mp3', r => r.abort()) }, true, async t => {
@@ -150,9 +153,53 @@ const tests = {
 
   async refused() {
     const t = await open({ args: ['--deny-permission-prompts'], quiet: /camera/i }); await t.ready();
-    await t.page.click('#to-build'); await t.page.click('#start'); await t.until(() => document.getElementById('alert').textContent.length > 10);
+    await t.page.click('#to-build'); await t.page.click('#next'); await t.page.click('#start'); await t.until(() => document.getElementById('alert').textContent.length > 10);
     check('no camera: says what to do, and stays on the builder', (await t.page.evaluate(() => document.body.dataset.view)) === 'build', await t.text('alert'));
     clean('no camera', t); await t.browser.close();
+  },
+
+  /** Finding your way: Home, Back and the browser's own Back, and what happens when you leave in the middle of something. */
+  async ways() {
+    const t = await open({ search: '?still&as-real' }); await t.ready();
+    const view = () => t.page.evaluate(() => document.body.dataset.view), at = async (v, go) => { await go; await t.until(v => document.body.dataset.view === v, v, 5000).catch(() => {}); return (await view()) === v; }, focus = () => t.page.evaluate(() => document.activeElement.id);
+    check('ways: Home and Back from each step', await at('pick', t.page.click('#to-build')) && (await focus()) === 'pick-title' && await at('build', t.page.click('#next')) && (await focus()) === 'build-title' && await at('pick', t.page.click('#back')) && await at('hello', t.page.click('#back')) && await at('pick', t.page.click('#to-build')) && await at('build', t.page.click('#next')) && await at('hello', t.page.click('#home')));
+    check("ways: the browser's Back and Forward", await at('build', t.page.goBack()) && await at('pick', t.page.goBack()) && await at('build', t.page.goForward()) && await at('hello', t.page.click('#home')));
+    check('ways: nothing to repeat or look back on yet', await t.page.isHidden('#repeat') && await t.page.isHidden('#to-past'));
+    // In the middle of a set.
+    await t.page.click('#to-demo'); await t.until(() => heard.filter(e => e.type === 'rep').length > 1); await t.page.click('#home');
+    check('ways: leaving a set asks first, with the safe answer ready', await t.page.isVisible('#ask') && (await focus()) === 'ask-no' && (await view()) === 'live', await t.text('ask-title'));
+    const reps = await t.text('number'); await t.page.waitForTimeout(2500); check('ways: everything waits while it asks', (await t.text('number')) === reps);
+    await t.page.keyboard.press('Escape'); await t.page.waitForTimeout(300); check('ways: Escape keeps going', await t.page.isHidden('#ask') && await t.page.isHidden('#held') && (await view()) === 'live');
+    await t.page.click('#pause'); check('ways: Pause says so, and offers one way on', await t.page.isVisible('#held-why') && (await t.text('held-why')) === 'Paused' && (await focus()) === 'resume');
+    const kept = await t.text('number'); await t.page.waitForTimeout(3500); check('ways: nothing counts while it is paused', (await t.text('number')) === kept, `${kept} reps`); await t.page.click('#resume');
+    await t.page.goBack(); await t.until(() => document.getElementById('ask').open); check("ways: the browser's Back asks too", (await view()) === 'live'); await t.page.click('#ask-yes'); await t.until(() => document.body.dataset.view === 'hello');
+    check('ways: what you did is kept', /Saved 1 set/.test(await t.text('alert')) && await t.page.isVisible('#repeat') && await t.page.isVisible('#to-past'), await t.text('alert'));
+    await t.page.click('#to-past'); const rows = await t.page.$$eval('#past li', l => l.map(x => x.textContent)); check('ways: past workouts lists it', rows.length === 1 && /Today/.test(rows[0]) && /Squat, set 1/.test(rows[0]), rows.join(' | '));
+    await t.page.click('#past li button:has-text("Delete")'); const gone = await t.page.isVisible('#none'); await t.page.click('#alert button'); check('ways: a deleted workout can come back', gone && (await t.page.$$('#past li')).length === 1);
+    await t.page.reload(); await t.ready(); check('ways: it is still there after a reload', await t.page.isVisible('#repeat') && (await view()) === 'hello');
+    await t.page.click('#to-past'); await t.page.click('#wipe'); await t.page.click('#ask-yes'); await t.page.waitForTimeout(200); check('ways: Delete all asks, then empties the list', await t.page.isVisible('#none') && await t.page.evaluate(() => localStorage.getItem('fitform.past') === '[]')); await t.page.click('#home'); await t.until(() => document.body.dataset.view === 'hello'); check('ways: and Home stops offering it', await t.page.isHidden('#repeat'));
+    // Rest.
+    await t.page.click('#to-demo'); await t.until(() => document.body.dataset.view === 'rest'); const left = async () => Number(await t.text('number')), was = await left(); await t.page.click('#more'); await t.page.waitForTimeout(200); const more = await left();
+    check('ways: 15 seconds more rest', more - was >= 13 && more - was <= 15, `${was}, then ${more}`);
+    await t.page.click('#more-kg'); const kg = await t.text('kg'); await t.page.click('#skip'); await t.until(() => document.body.dataset.view === 'live'); check('ways: more weight for the next set', kg === '102.5 kg' && /102.5 kg/.test(await t.text('what')), kg);
+    await t.page.click('#end'); await t.page.click('#ask-yes'); await t.until(() => document.body.dataset.view === 'done'); check('ways: ending shows and saves the results', /Saved/.test(await t.text('kept')), await t.text('done-title'));
+    check('ways: Back from the results never starts anything', await at('hello', t.page.goBack())); clean('ways', t); await t.browser.close();
+  },
+
+  /** How much the coach says. Every sound goes through one place, so counting what starts there is counting what you hear. */
+  async coach() {
+    const init = () => { window.sounds = 0; const p = AudioBufferSourceNode.prototype, was = p.start; p.start = function (...a) { window.sounds++; return was.apply(this, a); }; };
+    const one = async mode => {
+      const t = await open({ init }); await t.ready(); await t.page.click('#to-build'); await t.page.click('#next'); await t.page.click(`[data-coach=${mode}]`); await t.page.click('#home'); await t.page.click('#to-demo');
+      await t.until(() => heard.some(e => e.type === 'rep' && e.faults.includes('shallow'))); await t.page.waitForTimeout(400); const shown = await t.page.isVisible('#wrong');
+      await t.until(() => document.body.dataset.view === 'rest'); await t.page.waitForTimeout(1500); const lines = (await t.said()).map(s => s.line), sounds = await t.page.evaluate(() => window.sounds);
+      if (mode === 'silent') check('coach: silent makes no sound at all, and corrections stay on screen', !sounds && !lines.length && shown, `${sounds} sounds`);
+      else check('coach: numbers only says nothing but the count', lines.length > 4 && lines.every(l => l.startsWith('count.')) && shown, lines.join(' '));
+      await t.page.reload(); await t.ready(); check(`coach: ${mode} is remembered`, (await t.page.evaluate(() => document.getElementById('coach').value)) === mode);
+      if (mode === 'silent') { await t.page.click('#to-demo'); await t.page.waitForTimeout(1500); await t.page.selectOption('#coach', 'full'); await t.until(() => window.sounds > 0); check('coach: changes in the middle of a workout', true); }
+      clean(`coach ${mode}`, t); await t.browser.close();
+    };
+    await Promise.all([one('silent'), one('numbers')]);
   },
 
   /** The browser's own test camera has nobody in it, which is enough to see where the tracker runs. */
@@ -160,7 +207,7 @@ const tests = {
     const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'], context = { ...big, permissions: ['camera'] };
     for (const [name, want, before] of [['tracker', 'in the background'], ['tracker without background workers', 'on the page', p => p.route('**/pose.worker*', r => r.abort())]]) {
       const t = await open({ args, context, search: '?still&test', before, quiet: /pose\.worker/ }); await t.ready();
-      await t.page.click('#to-build'); await t.page.click('#start');
+      await t.page.click('#to-build'); await t.page.click('#next'); await t.page.click('#start');
       await t.until(() => / ms each/.test(document.querySelector('#readout p + p').textContent), null, 40000).catch(() => {});
       const got = await t.page.textContent('#readout p + p'); check(`${name}: runs ${want}`, got.includes(want) && / ms each/.test(got), got);
       clean(name, t); await t.browser.close();
@@ -169,14 +216,16 @@ const tests = {
 
   async keys() {
     const t = await open(); await t.ready();
-    const at = () => t.page.evaluate(() => { const e = document.activeElement, s = getComputedStyle(e), n = e.getAttribute('aria-label') ?? e.textContent.trim(); return { n, seen: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 || !!e.closest('.dial, .scrub')?.matches(':has(:focus-visible)') }; });
-    const path = async n => { const out = []; for (let i = 0; i < n; i++) { await t.page.keyboard.press('Tab'); out.push(await at()); } return out; };
-    const hello = await path(6), dark = hello.filter(x => !x.seen).map(x => x.n);
-    check('keyboard: reaches everything on the first screen, and shows where you are', !dark.length && ['With weight', 'Set up a workout', 'Free mode', 'Watch a demo'].every(n => hello.some(x => x.n === n)), dark.join(', ') || hello.map(x => x.n).join(', '));
-    await t.page.focus('#to-build'); await t.page.keyboard.press('Enter'); const build = await path(18);
-    check('keyboard: reaches everything in the builder', !build.some(x => !x.seen) && ['Deadlift', 'Weight', 'Rest', 'Start squat'].every(n => build.some(x => x.n === n)), build.map(x => x.n + (x.seen ? '' : ' (no outline)')).join(', '));
+    const at = () => t.page.evaluate(() => { const e = document.activeElement; if (e === document.body) return { n: null }; const s = getComputedStyle(e), n = e.getAttribute('aria-label') ?? e.textContent.trim(); return { n, seen: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 || !!e.closest('.dial, .scrub')?.matches(':has(:focus-visible)') }; });
+    const path = async n => { const out = []; for (let i = 0; i < n; i++) { await t.page.keyboard.press('Tab'); const x = await at(); if (x.n !== null) out.push(x); } return out; }; // null once Tab has left the page and starts again
+    const hello = await path(5), dark = hello.filter(x => !x.seen).map(x => x.n);
+    check('keyboard: reaches everything on the first screen, and shows where you are', !dark.length && ['Set up a workout', 'Free mode', 'Watch a demo'].every(n => hello.some(x => x.n === n)), dark.join(', ') || hello.map(x => x.n).join(', '));
+    await t.page.focus('#to-build'); await t.page.keyboard.press('Enter'); const pick = await path(18);
+    check('keyboard: reaches every exercise', !pick.some(x => !x.seen) && ['Home', 'Back', 'With weight', 'Deadlift', 'Next: weight and reps'].every(n => pick.some(x => x.n === n)), pick.map(x => x.n + (x.seen ? '' : ' (no outline)')).join(', '));
+    await t.page.focus('#next'); await t.page.keyboard.press('Enter'); const build = await path(30);
+    check('keyboard: reaches everything in the builder', !build.some(x => !x.seen) && ['Weight', 'Rest', 'Silent', 'Start squat'].every(n => build.some(x => x.n === n)), build.map(x => x.n + (x.seen ? '' : ' (no outline)')).join(', '));
     const poor = [];
-    for (const [room, view] of [['hall', 'hello'], ['studio', 'hello'], ['hall', 'build'], ['studio', 'build']]) poor.push(...await contrast(t, room, view));
+    for (const [room, view] of [['hall', 'hello'], ['studio', 'hello'], ['hall', 'pick'], ['studio', 'pick'], ['hall', 'build'], ['studio', 'build']]) poor.push(...await contrast(t, room, view));
     check('contrast: at least 4.5 to 1, or 3 to 1 for large text', !poor.length, poor.join('; ') || 'all text');
     clean('keyboard', t); await t.browser.close();
   },
@@ -195,7 +244,7 @@ async function workout(name, options, short = false, also) {
   check(`${name}: replays the rep to fix while you rest`, flat ? await t.page.isHidden('#replay') : /knees caving in/.test(await t.text('replay-title')), await t.text('replay-title'));
   if (!flat) {
     await t.page.click('[data-look=top]'); await t.page.locator('#scrub').focus(); await t.page.keyboard.press('ArrowRight');
-    check(`${name}: scrubbing pauses the replay`, (await t.text('play')) === 'Play');
+    check(`${name}: scrubbing pauses the replay`, (await t.text('play')) === 'Play replay');
   }
   if (!short) { await t.page.waitForTimeout(900); await t.shot(`${name.replaceAll(' ', '-')}-rest`); await t.until(() => heard.some(e => e.type === 'said' && e.line.startsWith('talk.next')), null, 20000).catch(() => {}); }
   await t.page.click('#skip'); // straight to the next set
@@ -217,8 +266,8 @@ async function workout(name, options, short = false, also) {
 
 /** Compares each piece of text with what is really behind it, from two pictures: one with the words and one without. */
 async function contrast(t, room, view) {
-  await t.page.evaluate(() => document.getElementById('home').click()); if (view === 'build') await t.page.click('#to-build');
-  await t.page.click(`[data-to=${room === 'hall' ? 'studio' : 'hall'}]`); await t.page.click(`[data-to=${room}]`); await t.page.waitForTimeout(1600);
+  await t.page.evaluate(() => document.getElementById('home').click()); await t.until(() => document.body.dataset.view === 'hello'); await t.page.click('#to-build'); await t.page.click(`[data-to=${room}]`);
+  if (view === 'hello') { await t.page.click('#home'); await t.until(() => document.body.dataset.view === 'hello'); } if (view === 'build') await t.page.click('#next'); await t.page.waitForTimeout(1600);
   const spots = await t.page.evaluate(() => [...document.querySelectorAll('button, p, h1, h2, output, .dial > span:first-child')].filter(e => e.checkVisibility({ opacityProperty: true }) && e.textContent.trim() && !e.matches('.unseen') && e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return { text: e.textContent.trim().slice(0, 28), x: r.x, y: r.y, w: r.width, h: r.height, ink: s.color, size: parseFloat(s.fontSize), bold: Number(s.fontWeight) >= 700 }; }));
   await t.pen(true); await t.page.addStyleTag({ content: '.gone * { color: transparent !important; text-decoration-color: transparent !important; }' }); await t.page.evaluate(() => document.body.classList.add('gone')); await t.page.waitForTimeout(700);
   const picture = (await t.page.screenshot()).toString('base64'); await t.page.evaluate(() => document.body.classList.remove('gone')); await t.pen(false);
@@ -240,6 +289,7 @@ async function camera() {
   const reps = Number(opt.reps), t = await open({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${opt.clip}`], context: { ...big, permissions: ['camera'] }, search: `?still&test${opt.tracker ? `&tracker=${opt.tracker}` : ''}${opt.hands ? `&hands=${opt.hands}` : ''}` });
   await t.ready(); await t.page.waitForTimeout(700); await t.page.evaluate(() => { freeze.on = true; }); await t.page.click('#to-build'); // opening the builder loads the tracker
   await t.page.click('[data-to=studio]');
+  await t.page.click('[data-id=squat]'); await t.page.click('#next');
   await t.page.locator('input[aria-label=Reps]').fill(String(reps)); await t.page.locator('input[aria-label=Sets]').fill('2');
   await t.page.click('#start');
   await t.until(() => heard.some(e => e.type === 'summary'), null, 75000).catch(() => {}); const froze = await t.page.evaluate(() => { freeze.on = false; return freeze; }); await t.page.waitForTimeout(3000); await t.shot('camera-rest');

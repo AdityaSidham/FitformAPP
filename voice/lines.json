@@ -2,6 +2,48 @@
   "voice": "af_heart",
   "speed": 1.05,
   "lines": {
+    "see.upper": [
+      "I can only see your upper body. Step back to show your legs."
+    ],
+    "see.whole": [
+      "That's better. I can see all of you."
+    ],
+    "pause.you": [
+      "Paused.",
+      "Okay, paused."
+    ],
+    "pause.nobody": [
+      "I can't see you, so I've paused."
+    ],
+    "pause.legs": [
+      "I can't see your legs, so I've paused. Step back a little."
+    ],
+    "pause.off": [
+      "Back to it.",
+      "Okay, carry on."
+    ],
+    "check.sound": [
+      "This is how I sound. If that's too quiet, turn me up."
+    ],
+    "rest.more": [
+      "Fifteen more seconds."
+    ],
+    "intro.deadlift.pair": [
+      "Deadlifts. Turn side-on, and stand tall with the dumbbells in front of your thighs."
+    ],
+    "cue.away.pair": [
+      "Keep the weights close.",
+      "Slide them up your legs."
+    ],
+    "talk.fixed.away.pair": [
+      "And you kept the weights close this time. That's the fix."
+    ],
+    "talk.next.away.pair": [
+      "Next set, keep the weights against your legs the whole way."
+    ],
+    "talk.later.away.pair": [
+      "Next time, keep the weights against your legs the whole way."
+    ],
     "intro.squat": [
       "Let's start with your squats. Step back until I can see your feet.",
       "Alright, squats. Step back until I can see your feet."

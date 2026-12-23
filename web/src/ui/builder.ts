@@ -31,8 +31,14 @@ export class Builder {
     return { sets: clamp(old.sets, 1, 8, base.sets), reps: clamp(old.reps, e.timed ? 15 : 1, e.timed ? 120 : 30, base.reps), rest: clamp(old.rest, 15, 240, base.rest), ...(base.weight !== undefined ? { kit, kg: old.kg ?? {}, weight: clamp(old.kg?.[kit] ?? (kit === base.kit ? old.weight : undefined), g!.least, g!.most, g!.start) } : {}), ...(e.depth ? { depth: clamp(old.depth, e.depth[1], e.depth[0], base.depth!) } : {}) };
   }
   get block(): Block { const { kg: _, ...s } = this.setting; return { exercise: this.chosen, ...s }; }
-  /** What Start will run: the list if there is one, otherwise the exercise on screen. */
-  get workout(): Block[] { return this.plan.length ? this.plan.map(b => ({ ...b })) : [this.block]; }
+  /** What Start will run: the exercises added so far, then the one on screen. */
+  get workout(): Block[] { return (this.plan.some(b => b.exercise === this.chosen) ? this.plan.map(b => (b.exercise === this.chosen ? this.block : b)) : [...this.plan, this.block]).map(b => ({ ...b })); }
+  /** Takes over a workout that was done before. */
+  use(room: Room, plan: Block[]) {
+    this.room = room; this.plan.splice(0, this.plan.length, ...(plan.length > 1 ? plan.map(b => ({ ...b })) : [])); this.chosen = plan[plan.length - 1].exercise;
+    for (const b of plan) { const key = `${room}.${b.exercise}`, { exercise: _, ...s } = b; this.saved[key] = { ...s, ...(b.weight !== undefined && b.kit && { kg: { ...this.saved[key]?.kg, [b.kit]: b.weight } }) }; }
+    keep('fitform', this.saved); this.draw();
+  }
 
   private change(part: Partial<Setting>) { this.saved[`${this.room}.${this.chosen}`] = { ...this.setting, ...part }; keep('fitform', this.saved); this.label(); }
 
@@ -75,17 +81,22 @@ if (s.weight !== undefined && w) {
     $('dials').replaceChildren(...out);
   }
 
+  /** Everything in the workout, with the exercise on screen last if it isn't in there yet. */
   private label() {
-    const has = this.plan.some(b => b.exercise === this.chosen);
-    $('start').textContent = this.plan.length ? 'Start workout' : `Start ${EXERCISES[this.chosen].name.toLowerCase()}`;
-    $('add').textContent = has ? `Update ${EXERCISES[this.chosen].name.toLowerCase()}` : this.plan.length ? `Add ${EXERCISES[this.chosen].name.toLowerCase()}` : 'Add more exercises';
+    $('build-title').textContent = EXERCISES[this.chosen].name; $('build-title').style.setProperty('--fit', Math.min(1, 8.6 / EXERCISES[this.chosen].name.length).toFixed(3));
+    const others = this.plan.filter(b => b.exercise !== this.chosen);
+    $('start').textContent = others.length ? 'Start workout' : `Start ${EXERCISES[this.chosen].name.toLowerCase()}`; $('next').textContent = `Next: ${EXERCISES[this.chosen].weight && this.room === 'hall' ? 'weight and reps' : 'sets and reps'}`;
     $('stand').textContent = `${PLACE[EXERCISES[this.chosen].stand]}, about three steps back.${TRUST[this.setting.kit === 'pair' && EXERCISES[this.chosen].trust === 'checked' ? 'new' : EXERCISES[this.chosen].trust]}`;
-    $('plan-box').hidden = !this.plan.length;
-    $('plan').replaceChildren(...this.plan.map((b, i) => {
-      const li = document.createElement('li'), x = document.createElement('button'), e = EXERCISES[b.exercise];
-      li.append(`${e.name}, ${plural(b.sets, 'set')} of ${b.reps}${e.timed ? ' s' : ''}`); x.type = 'button'; x.textContent = 'Remove'; x.setAttribute('aria-label', `Remove ${e.name}`);
-      x.onclick = () => { this.plan.splice(i, 1); this.label(); $('add').focus(); }; li.append(x); return li;
-    }));
+    for (const box of document.querySelectorAll<HTMLElement>('[data-plan]')) {
+      const list = document.createElement('ul'); list.setAttribute('aria-label', 'Also in this workout'); box.hidden = !others.length;
+      list.append(...others.map(b => {
+        const li = document.createElement('li'), x = document.createElement('button'), e = EXERCISES[b.exercise];
+        li.append(`${e.name}, ${plural(b.sets, 'set')} of ${b.reps}${e.timed ? ' s' : ''}`); x.type = 'button'; x.textContent = 'Remove'; x.setAttribute('aria-label', `Remove ${e.name}`);
+        x.onclick = () => { this.plan.splice(this.plan.indexOf(b), 1); this.label(); box.closest('section')!.querySelector<HTMLElement>('.go')!.focus(); }; li.append(x); return li;
+      }));
+      box.replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Also in this workout' }), list);
+    }
   }
+  /** Keeps this exercise, so another can be chosen. */
   add() { const at = this.plan.findIndex(b => b.exercise === this.chosen); if (at < 0) this.plan.push(this.block); else this.plan[at] = this.block; this.label(); }
 }

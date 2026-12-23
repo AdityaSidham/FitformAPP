@@ -5,9 +5,9 @@ interface Clip { file: string; text: string; sound?: Promise<{ audio: AudioBuffe
 interface Item { line: string; expires: number; play(): Promise<void> }
 
 const HOME = `${import.meta.env.BASE_URL}voice/`;
-const FIRST = /^(count\.\d$|count\.1\d$|ready|frame\.|last)/, LATE = /^(talk\.|intro\.|free\.name|count\.[2-5]\d)/;
+const FIRST = /^(count\.\d$|count\.1\d$|ready|frame\.|last)/, LATE = /^(talk\.|intro\.|check\.|free\.name|count\.[2-5]\d)/;
 const WHOLE = /^free\.(got|name|new)/; // introduces a movement, so it's never cut off by a count
-const SHORT = /^(cue\.|praise|grind|last)/; // worthless a moment later, so never kept waiting for long
+const SHORT = /^(cue\.|praise|grind|last|pause\.)/; // worthless a moment later, so never kept waiting for long
 
 /** Where the sound really begins. mp3 files start with a little silence, and that would add to the delay. */
 function onset(b: AudioBuffer): number {
@@ -17,7 +17,12 @@ function onset(b: AudioBuffer): number {
   return i === d.length ? 0 : Math.max(0, i / b.sampleRate - 0.01);
 }
 
+/** How much the coach says. Numbers only means the count and nothing else. */
+export type Mode = 'full' | 'numbers' | 'silent';
+const NUMBERS = /^(count\.|free\.got)/;
+
 export class Player {
+  mode: Mode = 'full';
   onSaid: (s: Said) => void = () => {};
   private ctx = new AudioContext({ latencyHint: 'interactive' });
   private out = this.ctx.createGain();
@@ -32,7 +37,7 @@ export class Player {
 
   /** Call from a click. Browsers keep sound off until then. */
   async unlock() { await this.ctx.resume(); }
-  set muted(m: boolean) { this.out.gain.value = m ? 0 : 1; }
+  has(line: string) { return this.clips.has(line); }
   get talking() { return this.busy || this.queue.length > 0; }
 
   /** Gets every line you'd hear mid-set ready to play. */
@@ -57,6 +62,7 @@ export class Player {
 
   /** Says a line. `now` clears whatever is playing, which only the rep count may do. It can't cut off a movement's introduction: then it's said straight after, or not at all if that's too late. `frame` is when its camera frame arrived. */
   say(line: string, now = false, frame = performance.now()) {
+    if (this.mode === 'silent' || (this.mode === 'numbers' && !NUMBERS.test(line))) return;
     const wait = now && [this.current, ...this.queue.map(i => i.line)].some(l => WHOLE.test(l));
     if (now && !wait) this.hush();
     const clip = this.pick(line), asked = performance.now();
@@ -65,6 +71,8 @@ export class Player {
     this.queue.push({ line, expires: asked + (wait ? 350 : SHORT.test(line) ? 1200 : 30000), play: () => this.play(line, clip, asked, frame) });
     if (!this.busy) void this.drain();
   }
+  /** Lets you hear how loud it is, whatever the mode. */
+  test() { const m = this.mode; this.mode = 'full'; this.say('check.sound', true); this.mode = m; }
   hush() { this.queue = []; this.stopCurrent?.(); }
 
   private async drain() {

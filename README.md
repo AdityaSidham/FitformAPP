@@ -36,6 +36,10 @@ Prop up a laptop or phone, step back, and train. A 3D athlete does what you do. 
 - **A right way that fits you.** The blue body is built from your own pose and proportions, not a stock animation. The view swings to the angle that shows the mistake best.
 - **Replay while you rest.** The rep to fix plays in slow motion next to the right one. Drag through it, or look from the front, side or top.
 - **Free mode.** Do any exercise. It learns the movement from your first few reps, counts, names the ones it knows, and compares each rep with your best.
+- **A camera check before you start.** It ticks off the parts of you it can see and says which way to move. If your legs go out of view later, a squat pauses and tells you, while a shoulder press keeps counting.
+- **As much coaching as you want.** Full coaching, numbers only, or silent with the count and corrections on screen.
+- **Hands-free between sets.** Hold one hand up for two seconds to start, resume or end your rest.
+- **Your workouts, on your device.** Repeat the last one, or delete them all.
 
 | With weight | Without weight |
 |---|---|
