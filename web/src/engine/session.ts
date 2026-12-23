@@ -4,6 +4,7 @@ import { BLUR, EXERCISES, confidence, measure, rushed, withDepth, type Exercise,
 import { Clean } from './clean';
 import { J, type Frame, type Landmark } from './geometry';
 import { RepCounter } from './reps';
+import { Sight, seen as inView } from './sight';
 
 /** `reps` is seconds for a timed exercise. `depth` is the target angle and `weight` is in kilograms, of the whole bar or of each dumbbell. */
 export interface Block { exercise: ExerciseId; sets: number; reps: number; rest: number; depth?: number; weight?: number; kit?: Kit }
@@ -37,13 +38,19 @@ export type SessionEvent =
   | { type: 'view'; needs: Need | null }
   /** A timed exercise going wrong, or coming right again. */
   | { type: 'form'; faults: FaultId[] }
-  | { type: 'summary'; summary: SetSummary; previous?: SetSummary };
+  | { type: 'summary'; summary: SetSummary; previous?: SetSummary }
+  /** Null means it's running again. */
+  | { type: 'pause'; why: Why | null };
+
+/** Why the workout is on hold: you asked, you left the picture, or your legs did and this exercise needs them. */
+export type Why = 'you' | 'nobody' | 'legs';
 
 /** Which part of you is missing, or which way to go. */
 export type Need = 'nobody' | 'feet' | 'knees' | 'hips' | 'arms' | 'back' | 'left' | 'right' | 'still';
 const CLEAR = 0.5; // how sure the tracker has to be of a joint before you can start
 const NUDGE = 7; // seconds between "step back" reminders
 const EARLY = 1.5; // seconds between two good reps that mean you've started without waiting
+const LOST = 3, BLIND = 1.2, FOUND = 0.8; // seconds without you, or without your legs, before it pauses, and seconds of seeing you before it goes on
 const IDLE = 9; // seconds without moving that end a set early
 
 const mean = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0);
@@ -57,6 +64,10 @@ export class Session {
   restEnds = 0;
   counter!: RepCounter;
   readonly summaries: SetSummary[] = [];
+
+  /** Why it's on hold, or null while it's running. */
+  paused: Why | null = null;
+  private hold = { from: 0, lost: 0 }; private sight = new Sight(); private seenAt = 0; private legsAt = 0; private fineSince: number | null = null; private trusting = false;
 
   private cues!: CuePicker;
   private log: { rep: Rep; faults: FaultId[] }[] = [];
@@ -91,15 +102,60 @@ export class Session {
       out.push({ type: 'phase', phase: 'framing' }, { type: 'say', line: `intro.${this.current.exercise}` });
     }
     const f = frame && (this.clean?.apply(frame) ?? frame);
+    if (f) this.sight.update(f);
+    if (this.paused) { if (this.paused !== 'you') this.wait(t, f, out); return out; }
+    if (this.phase === 'set' || this.phase === 'ready') {
+      if (f) this.seenAt = t; if (!f || this.sight.legs || !this.legged) this.legsAt = t;
+      if (!this.trusting && t - this.seenAt > LOST) return this.pause(t, 'nobody'); if (!this.trusting && t - this.legsAt > BLIND) return this.pause(t, 'legs');
+    } else this.seenAt = this.legsAt = t;
+    t -= this.hold.lost; // everything below counts time without the pauses
     if (this.phase === 'framing') this.framing(t, f, out);
     else if (this.phase === 'ready' || this.phase === 'set') this.lifting(t, f, out);
     else this.resting(t, out);
     return out;
   }
 
+  private get legged() { return this.exercise.needs.some(pair => pair === J.knee || pair === J.ankle); }
+  /** On hold because of the camera, it goes on by itself once it sees what it needs. */
+  private wait(t: number, f: Frame | null, out: SessionEvent[]) {
+    const fine = !!f && (this.legged ? this.sight.legs && confidence(this.exercise, f.world) >= CLEAR : Math.max(f.world[11].visibility, f.world[12].visibility) > CLEAR);
+    this.fineSince = fine ? this.fineSince ?? t : null;
+    if (this.fineSince !== null && t - this.fineSince >= FOUND) out.push(...this.resume(t));
+  }
+  /** Holds everything where it is. The clock stops too. */
+  pause(t: number, why: Why = 'you'): SessionEvent[] {
+    if (this.phase === 'done' || this.paused === why) return [];
+    if (!this.paused) this.hold.from = t;
+    this.paused = why; this.fineSince = null; return [{ type: 'pause', why }, { type: 'say', line: `pause.${why}`, urgent: true }];
+  }
+  /** `anyway` stops it from pausing by itself for the rest of this set. */
+  resume(t: number, anyway = false): SessionEvent[] {
+    if (!this.paused) return [];
+    if (anyway) this.trusting = true;
+    this.hold.lost += t - this.hold.from; this.paused = null; this.seenAt = this.legsAt = t; this.counter.reset(); // half a rep from before doesn't count
+    return [{ type: 'pause', why: null }, { type: 'say', line: 'pause.off', urgent: true }];
+  }
+  /** Starts without waiting for the camera to be happy. */
+  begin(t: number): SessionEvent[] {
+    if (this.phase !== 'framing') return [];
+    const out: SessionEvent[] = []; this.look(null, out); this.lastMove = t - this.hold.lost; out.push({ type: 'say', line: 'ready' }); this.to('ready', out); return out;
+  }
+  /** Seconds of rest left. */
+  restLeft(t: number) { return Math.max(0, this.restEnds - ((this.paused ? this.hold.from : t) - this.hold.lost)); }
+  moreRest(seconds: number) { if (this.phase === 'rest') { this.restEnds += seconds; this.warned = false; } }
+  /** The set after this rest. */
+  get next(): Block | null { return this.set < this.current.sets ? this.current : this.plan[this.block + 1] ?? null; }
+  /** Stops for good, and keeps what you did in a set that wasn't finished. */
+  stop() {
+    if (this.phase !== 'set') return;
+    for (const e of this.counter.flush()) if (e.type === 'rep') this.log.push({ rep: e.rep, faults: this.exercise.trust === 'counts' ? [] : this.exercise.faults(e.rep, this.expect(e.rep)) });
+    if (this.did) this.summaries.push(this.summarise()); this.phase = 'done';
+  }
+
   /** Ends the rest early, or ends the set early when lifting. */
   skip(t: number): SessionEvent[] {
     const out: SessionEvent[] = [];
+    if (this.paused) { this.hold.lost += t - this.hold.from; this.paused = null; this.counter.reset(); out.push({ type: 'pause', why: null }); } this.seenAt = this.legsAt = t; t -= this.hold.lost;
     if (this.phase === 'rest') this.nextSet(t, out);
     else if (this.phase === 'set' || this.phase === 'ready') this.finishSet(t, out, 'set.early');
     return out;
@@ -210,8 +266,8 @@ export class Session {
     return lifts.length >= 3 && last > 1.2 && last > 1.6 * Math.min(...lifts);
   }
 
-  private finishSet(t: number, out: SessionEvent[], line: string) {
-    out.push({ type: 'say', line });
+  private get did() { return this.log.length > 0 || (!!this.exercise.timed && this.reps > 0); }
+  private summarise(): SetSummary {
     const ex = this.exercise, full = this.log.filter(l => l.rep.full).map(l => l.rep), all = this.log.map(l => l.rep);
     const lifts = full.map(r => this.liftTime(r)).filter(s => s < PAUSED), lowers = all.map(r => this.lowerTime(r)).filter(s => s < PAUSED), faults: SetSummary['faults'] = {};
     for (const l of this.log) for (const id of l.faults) faults[id] = (faults[id] ?? 0) + 1;
@@ -220,7 +276,7 @@ export class Session {
     if (ex.timed) for (const id of this.slips) faults[id] = (faults[id] ?? 0) + 1;
     const slipped = this.slips.length > 0; this.slips = [];
     const worst = (Object.entries(faults) as [FaultId, number][]).sort((a, b) => b[1] - a[1])[0];
-    const summary: SetSummary = {
+    return {
       exercise: ex.id, name: ex.name, set: this.set, sets: this.current.sets,
       target: this.current.reps, reps: this.reps, notCounted: all.length - full.length,
       range: round(mean(all.map(r => r.extreme))), fullRange: ex.full,
@@ -228,8 +284,13 @@ export class Session {
       slowdown: lifts.length >= 3 ? Math.max(0, round((lifts[lifts.length - 1] / Math.min(...lifts) - 1) * 100)) : 0,
       faults, mainFault: worst && (worst[1] >= 2 || slipped) ? worst[0] : null, ...(ex.timed && { timed: true }),
     };
+  }
+
+  private finishSet(t: number, out: SessionEvent[], line: string) {
+    this.trusting = false;
+    out.push({ type: 'say', line });
+    const ex = this.exercise, did = this.did, summary = this.summarise();
     const previous = [...this.summaries].reverse().find(s => s.exercise === ex.id);
-    const did = all.length > 0 || (ex.timed && this.reps > 0);
     if (did) this.summaries.push(summary);
     if (this.set >= this.current.sets && this.block >= this.plan.length - 1) {
       if (did) out.push({ type: 'summary', summary, previous });
@@ -260,9 +321,10 @@ export class Session {
 
 const LINES: Partial<Record<Need, string>> = { knees: 'body', hips: 'body' };
 /** The part of the body the camera can't see well enough to start, or which way to step. Only the joints this exercise uses matter. */
-export function missing(ex: Exercise, { world: w, image: p, size }: Frame): Need | null {
-  const seen = (pair: readonly number[]) => Math.max(w[pair[0]].visibility, w[pair[1]].visibility), out = (l: Landmark, k: number) => (size ? (l[k ? 'y' : 'x'] - (k ? size[1] : size[0]) / 2) / (k ? size[1] : size[0]) : 0);
-  if (confidence(ex, w) >= CLEAR) return null;
+export function missing(ex: Exercise, frame: Frame): Need | null {
+  const { image: p, size } = frame;
+  const seen = (pair: readonly number[]) => Math.max(inView(frame, pair[0]), inView(frame, pair[1])), out = (l: Landmark, k: number) => (size ? (l[k ? 'y' : 'x'] - (k ? size[1] : size[0]) / 2) / (k ? size[1] : size[0]) : 0);
+  if ([0, 1].some(s => ex.needs.every(pair => inView(frame, pair[s]) >= CLEAR))) return null;
   if (size) {
     // The body is half out of the picture. The picture isn't mirrored, so its left edge is on your right.
     const x = [11, 12, 23, 24].map(i => out(p[i], 0)), mean = x.reduce((a, b) => a + b, 0) / 4;

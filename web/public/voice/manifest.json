@@ -1,6 +1,96 @@
 {
  "voice": "af_heart",
  "clips": {
+  "see.upper": [
+   {
+    "file": "see.upper-01920d04.mp3",
+    "text": "I can only see your upper body. Step back to show your legs."
+   }
+  ],
+  "see.whole": [
+   {
+    "file": "see.whole-fef3cc55.mp3",
+    "text": "That's better. I can see all of you."
+   }
+  ],
+  "pause.you": [
+   {
+    "file": "pause.you-983f3f89.mp3",
+    "text": "Paused."
+   },
+   {
+    "file": "pause.you-6f2fa3d8.mp3",
+    "text": "Okay, paused."
+   }
+  ],
+  "pause.nobody": [
+   {
+    "file": "pause.nobody-a3e1a685.mp3",
+    "text": "I can't see you, so I've paused."
+   }
+  ],
+  "pause.legs": [
+   {
+    "file": "pause.legs-9b51d0fb.mp3",
+    "text": "I can't see your legs, so I've paused. Step back a little."
+   }
+  ],
+  "pause.off": [
+   {
+    "file": "pause.off-6b9f1063.mp3",
+    "text": "Back to it."
+   },
+   {
+    "file": "pause.off-076eb793.mp3",
+    "text": "Okay, carry on."
+   }
+  ],
+  "check.sound": [
+   {
+    "file": "check.sound-5372b751.mp3",
+    "text": "This is how I sound. If that's too quiet, turn me up."
+   }
+  ],
+  "rest.more": [
+   {
+    "file": "rest.more-64ef1dc1.mp3",
+    "text": "Fifteen more seconds."
+   }
+  ],
+  "intro.deadlift.pair": [
+   {
+    "file": "intro.deadlift.pair-cab95b26.mp3",
+    "text": "Deadlifts. Turn side-on, and stand tall with the dumbbells in front of your thighs."
+   }
+  ],
+  "cue.away.pair": [
+   {
+    "file": "cue.away.pair-a1577930.mp3",
+    "text": "Keep the weights close."
+   },
+   {
+    "file": "cue.away.pair-8842535e.mp3",
+    "text": "Slide them up your legs."
+   }
+  ],
+  "talk.fixed.away.pair": [
+   {
+    "file": "talk.fixed.away.pair-16fbe494.mp3",
+    "text": "And you kept the weights close this time. That's the fix."
+   }
+  ],
+  "talk.next.away.pair": [
+   {
+    "file": "talk.next.away.pair-00e4fbea.mp3",
+    "text": "Next set, keep the weights against your legs the whole way."
+   }
+  ],
+  "talk.later.away.pair": [
+   {
+    "file": "talk.later.away.pair-44aa460b.mp3",
+    "text": "Next time, keep the weights against your legs the whole way."
+   }
+  ],
   "intro.squat": [
    {
     "file": "intro.squat-c7f7d7ed.mp3",
