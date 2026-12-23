@@ -1,7 +1,8 @@
 // The athlete. One mesh, posed bone by bone from a Posture. The red marks and the see-through blue body are drawn by the shader.
-import { BackSide, Color, DoubleSide, FrontSide, Group, Matrix4, MeshBasicMaterial, MeshDepthMaterial, MeshPhysicalMaterial, RGBADepthPacking, SkinnedMesh, SRGBColorSpace, TextureLoader, Vector3, Vector4, type Bone, type Material, type Skeleton as ThreeSkeleton, type Texture } from 'three';
+import { BackSide, Color, DoubleSide, FrontSide, Group, Matrix4, MeshBasicMaterial, MeshDepthMaterial, MeshPhysicalMaterial, RGBADepthPacking, SkinnedMesh, ShaderChunk, SRGBColorSpace, TextureLoader, Vector3, Vector4, type Bone, type BufferGeometry, type Material, type Skeleton as ThreeSkeleton, type Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Surface } from '../engine/contact';
+import { outline, refine } from './refine';
 import { along, BONES, REST, type BoneName, type Build, type Posture } from '../engine/skeleton';
 
 export const CHALK = new Color('#e9edec'), RUBBER = new Color('#242b2f'), RED = new Color('#d6202e'), BLUE = new Color('#1d5fd1');
@@ -16,6 +17,7 @@ function load(build: Build): Promise<SkinnedMesh> {
     let mesh: SkinnedMesh | undefined;
     g.scene.traverse(o => { if (o instanceof SkinnedMesh) mesh = o; });
     if (!mesh) throw new Error(`${build}.glb has no body in it`);
+    mesh.userData.simple = mesh.geometry; mesh.geometry = refine(mesh.geometry);
     return mesh;
   }));
   return files.get(build)!;
@@ -28,6 +30,25 @@ float grain(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f)
              mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z); }
 float ss(float a, float b, float x) { float k = clamp((x - a) / (b - a), 0., 1.); return k * k * (3. - 2. * k); }
 `;
+
+/** Light goes a little way into skin and comes out redder, so shadows end softly and warmly there. */
+const SOFT = `float ofSkin = 0., ofCloth = 0.; vec3 calm = vec3(0.);
+vec3 soften(vec3 n, vec3 l) {
+  if (ofSkin < .01) return vec3(saturate(dot(n, l)));
+  vec3 w = vec3(.62, .52, .48) * ofSkin, d = vec3(dot(mix(n, calm, .65 * ofSkin), l), dot(mix(n, calm, .4 * ofSkin), l), dot(mix(n, calm, .3 * ofSkin), l)); // red light spreads furthest, so it sees the fewest bumps
+  return pow(clamp((d + w) / (1. + w), 0., 1.), vec3(1. + .75 * ofSkin));
+}
+${ShaderChunk.lights_physical_pars_fragment.replace(/reflectedLight\.directDiffuse \+= irradiance \*(?= diffuseBRDF)/, 'reflectedLight.directDiffuse += soften( geometryNormal, directLight.direction ) * directLight.color *')}`;
+/** Shadows that fall on the body itself: twice the samples, and never quite black on skin, because light has gone through it.
+    On skin they also start 3 cm further in, so a cheek turns away from the light smoothly instead of being cut by its own shadow. The 2.33 comes from how near and far the main light sees (stage.ts). */
+const SHADE = 'calm = nonPerturbedNormal;\n' + ShaderChunk.lights_fragment_begin.replace(/getShadow\( spotShadowMap[^;]*?\) (?=: 1\.0)/, 'shade( spotShadowMap[ i ], spotLightShadow, vSpotLightCoord[ i ] ) ');
+const SHADE_WITH = /* glsl */`
+#if NUM_SPOT_LIGHT_SHADOWS > 0
+float shade(sampler2DShadow map, SpotLightShadow l, vec4 at) { float k = l.shadowIntensity * (1. - .36 * ofSkin); at.z -= ofSkin * .03 * 2.33 / at.w; return .5 * (getShadow(map, l.shadowMapSize, k, l.shadowBias, l.shadowRadius * .7, at) + getShadow(map, l.shadowMapSize, k, l.shadowBias, l.shadowRadius * 2.2, at)); }
+#endif`;
+/** Threads up close: a fine weave that fades before it could shimmer. */
+const WEAVE = /* glsl */`
+float weave(vec2 p) { vec2 q = p * vec2(900., 450.) * 3.14159; float far = max(fwidth(q.x), fwidth(q.y)); return (sin(q.x + q.y) * sin(q.x - q.y)) * clamp(1.4 - far * 1.1, 0., 1.); }`;
 
 /** Cuts the body off below the waist, in its starting pose. The arms may hang lower, so they stay. */
 const CUT_VERTEX = (n: number) => /* glsl */`uniform float uScale, uArm[${n}]; varying vec3 vRest; varying float vArm;`, CUT_AT = /* glsl */`
@@ -51,7 +72,7 @@ export interface Look { build?: Build; ghost?: boolean }
 export class Athlete {
   readonly group = new Group();
   readonly mesh: SkinnedMesh;
-  private bones: Bone[];
+  private bones: Bone[]; private simple: BufferGeometry;
   private rest: Record<BoneName, Vector3>;
   private u: Record<string, { value: unknown }>;
 
@@ -61,7 +82,7 @@ export class Athlete {
   }
 
   private constructor(source: SkinnedMesh, readonly build: Build, readonly ghost: boolean, paint?: Paint) {
-    this.rest = REST[build];
+    this.rest = REST[build]; this.simple = source.userData.simple as BufferGeometry;
     const mesh = (this.mesh = new SkinnedMesh(source.geometry));
     const order = source.skeleton.bones.map(b => b.name), bones = source.skeleton.bones.map(b => { const c = b.clone(false); c.matrixAutoUpdate = false; c.matrixWorldAutoUpdate = false; return c; });
     const skeleton = new (source.skeleton.constructor as new (b: Bone[], i: Matrix4[]) => ThreeSkeleton)(bones, source.skeleton.boneInverses);
@@ -102,7 +123,9 @@ export class Athlete {
         .replace('#include <begin_vertex>', `#include <begin_vertex>${CUT_AT}`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\nuniform float uShow, uGhost, uCut; uniform vec4 uMarks[${MARKS}]; uniform vec3 uRed; varying vec3 vRest; varying float vArm;\n${NOISE}`)
+        .replace('#include <lights_physical_pars_fragment>', `${SOFT}${WEAVE}`).replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>${SHADE_WITH}`).replace('#include <lights_fragment_begin>', SHADE)
         .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
+          ${this.ghost ? '' : 'vec3 kind = texture2D(roughnessMap, vRoughnessMapUv).rgb; ofSkin = kind.r; ofCloth = kind.b; float thread = weave(vMapUv) * ofCloth; diffuseColor.rgb *= 1. + .12 * thread;'}
           float speck = grain(vRest * 420.), dust = grain(vRest * 38.);
           ${CUT}
           ${this.ghost ? '' : 'if (!gl_FrontFacing && uCut < -.4) discard;'}
@@ -110,16 +133,16 @@ export class Athlete {
           float hot = 0.;
           for (int i = 0; i < ${MARKS}; i++) if (uMarks[i].w != 0.) { float d = distance(vRest, uMarks[i].xyz) / abs(uMarks[i].w); hot = max(hot, ss(1., .25, d + (dust - .5) * .5 + (speck - .5) * .25)); }
           diffuseColor.rgb = mix(diffuseColor.rgb, uRed, hot);`)
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 1. + .3 * ofSkin;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uRed * hot * .55;')
-        .replace('#include <opaque_fragment>', `float rimGlow = pow(1. - saturate(dot(normalize(vViewPosition), normal)), 2.2);\nif (uGhost > .5) { outgoingLight += diffuseColor.rgb * rimGlow * 1.6; diffuseColor.a *= .34 + .6 * rimGlow; }\n${this.ghost ? '' : 'if (!gl_FrontFacing) outgoingLight = vec3(.055, .07, .08);'}\n#include <opaque_fragment>`);
+        .replace('#include <opaque_fragment>', `float rimGlow = pow(1. - saturate(dot(normalize(vViewPosition), normal)), 2.2);\nif (uGhost > .5) { outgoingLight += diffuseColor.rgb * rimGlow * 1.6; diffuseColor.a *= .34 + .6 * rimGlow; }\n${this.ghost ? '' : 'outgoingLight += diffuseColor.rgb * ofCloth * pow(1. - saturate(dot(normalize(vViewPosition), normal)), 3.) * dot(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, vec3(1.)) * .9; if (!gl_FrontFacing) outgoingLight = vec3(.055, .07, .08);'}\n#include <opaque_fragment>`);
     };
     return m;
   }
 
   /** The skin as numbers, for keeping weights outside it. */
   body(): Surface {
-    const g = this.mesh.geometry, { position, skinIndex, skinWeight } = g.attributes, size = this.u.uScale.value as number, read = (a: typeof position, n: number) => Float32Array.from({ length: a.count * n }, (_, i) => a.getComponent(Math.floor(i / n), i % n));
-    return new Surface(this.build, { points: read(position as typeof position, 3).map(x => x * size), bones: read(skinIndex as typeof position, 4), weights: read(skinWeight as typeof position, 4), names: this.mesh.skeleton.bones.map(b => b.name), faces: g.index!.array });
+    return new Surface(this.build, { ...outline(this.simple, this.mesh.geometry, this.u.uScale.value as number), names: this.mesh.skeleton.bones.map(b => b.name) });
   }
 
   private m = new Matrix4(); private pull = new Matrix4(); private back = new Matrix4();

@@ -8,7 +8,7 @@ export type Part = 'legs' | 'trunk' | 'head';
 const PART = (b: string): Part | null => (/^(thigh|shin)/.test(b) ? 'legs' : /^(hips|spine|chest|clavicle)/.test(b) ? 'trunk' : /^(neck|head)/.test(b) ? 'head' : null);
 
 /** What the mesh file says about the body: places in the starting pose in metres, four bones and weights for each, and the triangles. */
-export interface Skin { points: ArrayLike<number>; bones: ArrayLike<number>; weights: ArrayLike<number>; names: readonly string[]; faces: ArrayLike<number> }
+export interface Skin { points: ArrayLike<number>; bones: ArrayLike<number>; weights: ArrayLike<number>; names: readonly string[]; /** Two corners for each. */ edges: ArrayLike<number> }
 
 /** Something round pushed along `way`. A bar runs along `axis` past both sides of the body. A ball is one end of a dumbbell. */
 export interface Solid { at: Vector3; axis?: Vector3; size: number }
@@ -34,8 +34,8 @@ export class Surface {
     this.weight = new Float32Array(kept.flatMap(i => { const w = [0, 1, 2, 3].map(k => skin.weights[i * 4 + k]), all = w.reduce((a, b) => a + b, 0); return w.map(x => x / all); }));
     this.now = new Float32Array(this.rest.length);
     const seen = new Set<number>(), out: Record<Part, number[]> = { legs: [], trunk: [], head: [] };
-    for (let f = 0; f < skin.faces.length; f += 3) for (let k = 0; k < 3; k++) {
-      const a = place[skin.faces[f + k]], b = place[skin.faces[f + ((k + 1) % 3)]]; if (a < 0 || b < 0) continue;
+    for (let e = 0; e < skin.edges.length; e += 2) {
+      const a = place[skin.edges[e]], b = place[skin.edges[e + 1]]; if (a < 0 || b < 0) continue;
       const key = Math.min(a, b) * 65536 + Math.max(a, b); if (seen.has(key)) continue;
       seen.add(key); out[part[a]].push(a, b);
     }

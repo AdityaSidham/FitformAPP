@@ -14,7 +14,7 @@ export function around(sk: Skeleton, skin: Surface, ex: ExerciseId, how: Hold, k
 }
 /** In centimetres and degrees: how far the weight is inside the body, how far the hands are from it, where each hand is
  *  along the bar, how far the wrist bends away from the forearm, and how low the weight is under the floor. */
-export function carry(sk: Skeleton, skin: Surface, p: Posture, how: Hold, about: Around) {
+export function carry(sk: Skeleton, skin: Surface, p: Posture, how: Hold, about: Around) { // `skin` is the whole round body. The scene works with a lighter one, in `about`
   const held = hold(sk, p, how, about); skin.follow(p);
   const { ahead, chest } = facing(p), size = about.ends!.size, along = held.map(h => new Vector3(1, 0, 0).applyQuaternion(h.turn)), flat = (way: Vector3, a: Vector3) => way.clone().addScaledVector(a, -way.dot(a)).normalize();
   const inside = Math.max(0, ...held.flatMap((h, i) => paired(how) ? [-1, 1].map(k => skin.depth({ at: h.at.clone().addScaledVector(along[i], k * about.ends!.out), size }))
