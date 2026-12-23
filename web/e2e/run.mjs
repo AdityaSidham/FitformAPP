@@ -101,6 +101,9 @@ const tests = {
         if ((await values()) === keyed) bad.push(`${label} by ${context.hasTouch ? 'touch' : 'mouse'}`);
       }
       check(`${name}: every slider works by keys and by ${context.hasTouch ? 'touch' : 'mouse'}`, !bad.length, bad.join(', ') || (await dials()).join(', '));
+      // Dumbbells for the same lift, with their own weight, set a step at a time.
+      const bar = (await dials())[0]; await t.page.click('[data-kit=pair]'); await t.page.click('[aria-label="Less weight"]'); const pair = (await dials())[0]; await t.page.click('[data-kit=bar]'); const again = (await dials())[0]; await t.page.click('[data-kit=pair]');
+      check(`${name}: dumbbells, with their own weight`, /each/.test(pair) && again === bar && (await dials())[0] === pair, `${bar}, then ${pair}`); await t.page.click('[data-kit=bar]');
       const kept = await dials(); await t.page.click('[data-id=press]'); await t.page.click('#add'); await t.page.click('[data-id=squat]');
       check(`${name}: remembers what you set`, (await dials()).join() === kept.join()); await t.page.click('#add');
       check(`${name}: builds a longer workout`, (await t.page.$$('#plan li')).length === 2 && (await t.text('start')) === 'Start workout');
@@ -170,7 +173,7 @@ const tests = {
     const path = async n => { const out = []; for (let i = 0; i < n; i++) { await t.page.keyboard.press('Tab'); out.push(await at()); } return out; };
     const hello = await path(6), dark = hello.filter(x => !x.seen).map(x => x.n);
     check('keyboard: reaches everything on the first screen, and shows where you are', !dark.length && ['With weight', 'Set up a workout', 'Free mode', 'Watch a demo'].every(n => hello.some(x => x.n === n)), dark.join(', ') || hello.map(x => x.n).join(', '));
-    await t.page.focus('#to-build'); await t.page.keyboard.press('Enter'); const build = await path(15);
+    await t.page.focus('#to-build'); await t.page.keyboard.press('Enter'); const build = await path(18);
     check('keyboard: reaches everything in the builder', !build.some(x => !x.seen) && ['Deadlift', 'Weight', 'Rest', 'Start squat'].every(n => build.some(x => x.n === n)), build.map(x => x.n + (x.seen ? '' : ' (no outline)')).join(', '));
     const poor = [];
     for (const [room, view] of [['hall', 'hello'], ['studio', 'hello'], ['hall', 'build'], ['studio', 'build']]) poor.push(...await contrast(t, room, view));

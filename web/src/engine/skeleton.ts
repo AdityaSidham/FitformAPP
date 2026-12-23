@@ -134,24 +134,29 @@ export class Skeleton {
       const shrug = new Quaternion().setFromAxisAngle(FRONT, out * 0.5 * smooth(lift, 0.9, 2.9)).multiply(new Quaternion().setFromAxisAngle(UP, -out * 0.35 * clamp(local.z, -0.6, 1) * smooth(lift, 0.6, 1.6)));
       turn[b('clavicle')] = turn.chest.clone().multiply(shrug);
       const r0 = [rest[b('upperArm')], rest[b('foreArm')], rest[b('hand')]], p0 = pole(r0[0], r0[1], r0[2]), now = pole(shoulder, elbow, wrist);
-      // A straight arm has no elbow direction of its own: use where an elbow would naturally point.
-      const natural = v(out * 0.35, -0.25 - 0.5 * smooth(lift, 1.2, 2.6), -1).applyQuaternion(turn.chest);
-      const way = natural.normalize().lerp(now.way, smooth(now.bend, 0.2, 0.7));
+      // Hand: around the bar when there is one, otherwise from the knuckles.
+      const knuckles0 = between(rest[b('finger51')], rest[b('finger21')]), reach0 = between(rest[b('hand')], middle(rest[b('finger21')], rest[b('finger51')]));
+      let hand: Quaternion | null = null;
+      if (hold) {
+        // A bar lies a little across the palm, not square to the fingers, which leaves the wrist straighter.
+        const lies = knuckles0.clone().addScaledVector(reach0, (-0.85 * knuckles0.dot(reach0)) / reach0.lengthSq());
+        const palm0 = this.palm(s), across = hold.along, palm = fore.clone().cross(across).multiplyScalar(hold.under ? 1 : -1);
+        const reach = fore.clone().addScaledVector(across, -0.5 * fore.dot(across)).normalize(); // the hand meets the bar and the forearm half way
+        const a = frame(reach0, lies), c1 = frame(reach, across), c2 = frame(reach, across.clone().negate());
+        const o1 = c1.multiply(a.clone().invert()), o2 = c2.multiply(a.invert());
+        hand = palm0.clone().applyQuaternion(o1).dot(palm) > palm0.applyQuaternion(o2).dot(palm) ? o1 : o2;
+      }
+      // A straight arm has no elbow direction of its own: use where an elbow would naturally point. A hand on a bar turns the whole forearm with it.
+      const natural = v(out * 0.35, -0.25 - 0.5 * smooth(lift, 1.2, 2.6), -1).applyQuaternion(turn.chest).normalize();
+      if (hand) natural.lerp(p0.way.clone().applyQuaternion(hand), 0.35 + 0.45 * smooth(lift, 1.2, 2.4)).normalize();
+      const way = natural.lerp(now.way, smooth(now.bend, 0.2, 0.7));
       const full = aim(between(r0[0], r0[1]), p0.way, upper, way), lazy = new Quaternion().setFromUnitVectors(between(r0[0], r0[1]).normalize().applyQuaternion(turn[b('clavicle')]), upper).multiply(turn[b('clavicle')]);
       turn[b('upperArm')] = blend(lazy, full, 0.55);
       turn[b('upperArm2')] = full;
       turn[b('foreArm')] = aim(between(r0[1], r0[2]), p0.way, fore, way);
 
-      // Hand: around the bar when there is one, otherwise from the knuckles.
-      const knuckles0 = between(rest[b('finger51')], rest[b('finger21')]), reach0 = between(rest[b('hand')], middle(rest[b('finger21')], rest[b('finger51')]));
-      let hand = turn[b('foreArm')].clone();
-      if (hold) {
-        const palm0 = this.palm(s), across = hold.along, palm = fore.clone().cross(across).multiplyScalar(hold.under ? 1 : -1);
-        const reach = fore.clone().addScaledVector(across, -fore.dot(across)).normalize();
-        const a = frame(knuckles0, reach0), c1 = frame(across, reach), c2 = frame(across.clone().negate(), reach);
-        const o1 = c1.multiply(a.clone().invert()), o2 = c2.multiply(a.invert());
-        hand = palm0.clone().applyQuaternion(o1).dot(palm) > palm0.applyQuaternion(o2).dot(palm) ? o1 : o2;
-      } else {
+      if (!hand) {
+        hand = turn[b('foreArm')].clone();
         const knuckles = between(p[17 + i], p[19 + i]), reach = between(wrist, middle(p[17 + i], p[19 + i]));
         if (knuckles.lengthSq() > 1e-5 && reach.lengthSq() > 1e-5) {
           const seen = aim(reach0, knuckles0, reach, knuckles), bent = hand.angleTo(seen);
@@ -226,6 +231,28 @@ export class Skeleton {
   /** The middle of each closed hand. */
   held({ at, turn }: Posture, s: Side): Vector3 { return this.hollow(s).applyQuaternion(turn[`hand.${s}` as BoneName]).add(at[`hand.${s}` as BoneName]); }
 
+  /** Turns the hands to grip something without moving the arms. */
+  grasp(posture: Posture, grip: Partial<Record<Side, Grip>>) {
+    const { at, turn, stretch } = posture;
+    for (const [i, s] of (['L', 'R'] as Side[]).entries()) if (grip[s]) {
+      const b = (n: string) => `${n}.${s}` as BoneName, p: Points = Array.from({ length: 33 }, () => v());
+      p[11 + i] = at[b('upperArm')].clone(); p[13 + i] = at[b('foreArm')].clone(); p[15 + i] = at[b('hand')].clone(); p[17 + i] = p[19 + i] = p[15 + i];
+      this.arm(p, i, s, turn, grip[s]);
+    }
+    this.place(at, turn, stretch, this.shape, at.hips.clone());
+  }
+
+  /** Swings the elbow round until the forearm stands square to the bar, as far as that's natural. Call it before `reach`. */
+  stack({ at }: Posture, s: Side, wrist: Vector3, along: Vector3) {
+    const b = (n: string) => `${n}.${s}` as BoneName, { rest, shape } = this, from = at[b('upperArm')], now = pole(from, at[b('foreArm')], at[b('hand')]);
+    if (now.bend < 0.15) return;
+    const l1 = between(rest[b('upperArm')], rest[b('foreArm')]).length() * shape.upperArm, l2 = between(rest[b('foreArm')], rest[b('hand')]).length() * shape.foreArm, axis = between(from, wrist).normalize();
+    const elbow = (a: number) => joint(from, wrist, l1, l2, now.way.clone().applyAxisAngle(axis, a)), cost = (a: number) => { const lean = Math.asin(clamp(between(elbow(a), wrist).normalize().dot(along), -1, 1)); return lean * lean + 0.4 * a * a; };
+    let best = 0, step = 0.2; // walk downhill, so the elbow never jumps to a different answer
+    for (let k = 0; k < 14 && step > 0.01; k++) { const [l, m, r] = [cost(best - step), cost(best), cost(best + step)]; if (l < m && l <= r) best -= step; else if (r < m) best += step; else step /= 2.5; best = clamp(best, -0.7, 0.7); }
+    at[b('foreArm')] = elbow(best * smooth(now.bend, 0.15, 0.5));
+  }
+
   /** Moves the hands to exact spots by re-bending the arms. With a grip, the spot is where the bar runs through the hand. */
   reach(posture: Posture, to: Partial<Record<Side, Vector3>>, grip?: Partial<Record<Side, Grip>>) {
     const { at, turn, stretch } = posture, { rest, shape } = this;
@@ -233,12 +260,18 @@ export class Skeleton {
       const b = (n: string) => `${n}.${s}` as BoneName, p: Points = Array.from({ length: 33 }, () => v());
       const l1 = between(rest[b('upperArm')], rest[b('foreArm')]).length() * shape.upperArm, l2 = between(rest[b('foreArm')], rest[b('hand')]).length() * shape.foreArm;
       const way = pole(at[b('upperArm')], at[b('foreArm')], at[b('hand')]).way, hand = turn[b('hand')].clone(), knuckle = (n: string) => between(rest[b('hand')], rest[b(n)]).applyQuaternion(hand).add(to[s]!); // an empty hand keeps pointing the way it did
-      for (let pass = 0; pass < 4; pass++) { // the collarbone and wrist move with the arm, so each pass lands closer
+      const palm = grip?.[s] ? this.hollow(s).applyQuaternion(turn[b('hand')]) : null; let miss = 9, part = 0.6;
+      for (let pass = 0; pass < 14; pass++) { // the collarbone and wrist move with the arm, so each pass lands closer
         const from = at[b('upperArm')], wrist = to[s]!.clone();
-        if (grip?.[s]) wrist.sub(this.hollow(s).applyQuaternion(turn[b('hand')]));
+        if (palm) wrist.sub(palm);
         p[11 + i] = from.clone(); p[15 + i] = wrist; p[13 + i] = joint(from, wrist, l1, l2, way); p[17 + i] = knuckle('finger51'); p[19 + i] = knuckle('finger21');
         this.arm(p, i, s, turn, grip?.[s]);
         this.place(at, turn, stretch, shape, at.hips);
+        // Near the shoulder a turn of the hand swings the wrist, which turns the hand again. Going part of the way each time settles that.
+        const off = (palm ? this.held(posture, s) : at[b('hand')]).distanceTo(to[s]!); if (off < 8e-4 || (pass > 3 && Math.abs(off - miss) < 1e-4)) break;
+        if (pass > 1 && off > miss * 0.6) part = Math.max(0.12, part * 0.7);
+        if (palm) palm.lerp(this.hollow(s).applyQuaternion(turn[b('hand')]), pass ? part : 1);
+        miss = off;
       }
     }
   }
@@ -353,4 +386,16 @@ export function fingers(sk: Skeleton, { at, turn }: Posture, s: Side, close: num
       before = turn[name]; was = name;
     }
   }
+}
+
+const lines = new Map<string, Vector3>();
+/** The direction a limb runs in the starting pose. */
+export function along(name: BoneName, rest: Record<BoneName, Vector3>): Vector3 {
+  const [part, side] = name.split('.'), key = name + rest['hips'].y;
+  if (!lines.has(key)) {
+    const ends: Record<string, [string, string]> = { upperArm: ['upperArm', 'foreArm'], upperArm2: ['upperArm', 'foreArm'], foreArm: ['foreArm', 'hand'], foreArm2: ['foreArm', 'hand'], thigh: ['thigh', 'shin'], thigh2: ['thigh', 'shin'], shin: ['shin', 'foot'], shin2: ['shin', 'foot'] };
+    const e = ends[part];
+    lines.set(key, e ? rest[`${e[1]}.${side}` as BoneName].clone().sub(rest[`${e[0]}.${side}` as BoneName]).normalize() : new Vector3(0, 1, 0));
+  }
+  return lines.get(key)!;
 }

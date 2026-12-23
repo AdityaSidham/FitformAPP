@@ -1,12 +1,12 @@
 // Runs the workout: set up, count, coach, rest, repeat. Takes poses in, gives out things to say and show.
 import { CuePicker } from './cues';
-import { BLUR, EXERCISES, confidence, measure, rushed, withDepth, type Exercise, type ExerciseId, type FaultId, type Rep } from './exercises';
+import { BLUR, EXERCISES, confidence, measure, rushed, withDepth, type Exercise, type ExerciseId, type FaultId, type Kit, type Rep } from './exercises';
 import { Clean } from './clean';
 import { J, type Frame, type Landmark } from './geometry';
 import { RepCounter } from './reps';
 
-/** `reps` is seconds for a timed exercise. `depth` is the target angle and `weight` is in kilograms. */
-export interface Block { exercise: ExerciseId; sets: number; reps: number; rest: number; depth?: number; weight?: number }
+/** `reps` is seconds for a timed exercise. `depth` is the target angle and `weight` is in kilograms, of the whole bar or of each dumbbell. */
+export interface Block { exercise: ExerciseId; sets: number; reps: number; rest: number; depth?: number; weight?: number; kit?: Kit }
 
 /** The facts about one set. The coach may only quote numbers found in here. */
 export interface SetSummary {

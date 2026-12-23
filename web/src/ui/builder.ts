@@ -1,12 +1,12 @@
 // Setting up a workout. The sliders move the athlete and the bar, so you see what you're choosing.
-import { ALL, EXERCISES, type ExerciseId } from '../engine/exercises';
+import { ALL, EXERCISES, gear, kits, type ExerciseId, type Kit } from '../engine/exercises';
 import type { Block } from '../engine/session';
 import type { Room } from '../scene/stage';
 import { dial } from './dial';
 import { depthWord, PLACE, plural, TRUST } from './words';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-export interface Setting { sets: number; reps: number; rest: number; weight?: number; depth?: number }
+export interface Setting { sets: number; reps: number; rest: number; weight?: number; depth?: number; kit?: Kit; /** What was last set for each kit. */ kg?: Partial<Record<Kit, number>> }
 type Saved = Record<string, Setting>;
 export const MOVES: Record<Room, ExerciseId[]> = { hall: ALL.filter(e => e.weight).map(e => e.id), studio: ALL.filter(e => e.free).map(e => e.id) };
 const read = <T>(key: string, other: T): T => { try { return (JSON.parse(localStorage.getItem(key) ?? 'null') as T) ?? other; } catch { return other; } };
@@ -15,7 +15,7 @@ const clamp = (x: unknown, a: number, b: number, or: number) => (typeof x === 'n
 
 export function normal(room: Room, id: ExerciseId): Setting {
   const e = EXERCISES[id], heavy = room === 'hall' && !!e.weight;
-  return { sets: 3, reps: e.timed ? 30 : heavy ? 8 : id === 'jack' ? 20 : 12, rest: heavy ? 90 : 45, ...(heavy ? { weight: e.weight!.start } : {}), ...(e.depth ? { depth: e.full } : {}) };
+  return { sets: 3, reps: e.timed ? 30 : heavy ? 8 : id === 'jack' ? 20 : 12, rest: heavy ? 90 : 45, ...(heavy ? { kit: kits(id)[0], weight: gear(id)!.start } : {}), ...(e.depth ? { depth: e.full } : {}) };
 }
 
 export class Builder {
@@ -27,10 +27,10 @@ export class Builder {
 
   enter(room: Room) { this.room = room; this.plan.length = 0; if (!MOVES[room].includes(this.chosen)) this.chosen = 'squat'; this.draw(); this.onChange('room'); }
   get setting(): Setting {
-    const key = `${this.room}.${this.chosen}`, base = normal(this.room, this.chosen), old = (this.saved[key] ?? {}) as Partial<Setting>, e = EXERCISES[this.chosen];
-    return { sets: clamp(old.sets, 1, 8, base.sets), reps: clamp(old.reps, e.timed ? 15 : 1, e.timed ? 120 : 30, base.reps), rest: clamp(old.rest, 15, 240, base.rest), ...(base.weight !== undefined ? { weight: clamp(old.weight, e.weight!.hold === 'each' ? 1 : 20, e.weight!.most, base.weight) } : {}), ...(e.depth ? { depth: clamp(old.depth, e.depth[1], e.depth[0], base.depth!) } : {}) };
+    const key = `${this.room}.${this.chosen}`, base = normal(this.room, this.chosen), old = (this.saved[key] ?? {}) as Partial<Setting>, e = EXERCISES[this.chosen], kit: Kit = old.kit && e.weight?.[old.kit] ? old.kit : base.kit ?? 'bar', g = gear(this.chosen, kit);
+    return { sets: clamp(old.sets, 1, 8, base.sets), reps: clamp(old.reps, e.timed ? 15 : 1, e.timed ? 120 : 30, base.reps), rest: clamp(old.rest, 15, 240, base.rest), ...(base.weight !== undefined ? { kit, kg: old.kg ?? {}, weight: clamp(old.kg?.[kit] ?? (kit === base.kit ? old.weight : undefined), g!.least, g!.most, g!.start) } : {}), ...(e.depth ? { depth: clamp(old.depth, e.depth[1], e.depth[0], base.depth!) } : {}) };
   }
-  get block(): Block { return { exercise: this.chosen, ...this.setting }; }
+  get block(): Block { const { kg: _, ...s } = this.setting; return { exercise: this.chosen, ...s }; }
   /** What Start will run: the list if there is one, otherwise the exercise on screen. */
   get workout(): Block[] { return this.plan.length ? this.plan.map(b => ({ ...b })) : [this.block]; }
 
@@ -59,7 +59,15 @@ export class Builder {
 
   private dials() {
     const s = this.setting, e = EXERCISES[this.chosen], w = e.weight, out: HTMLElement[] = [];
-    if (s.weight !== undefined && w) out.push(dial({ name: 'Weight', min: w.hold === 'each' ? 1 : 20, max: w.most, step: w.step, value: s.weight, plates: w.hold !== 'each', read: v => [String(v), w.hold === 'each' ? 'kg each' : 'kg'], on: v => { this.change({ weight: v }); this.onChange('weight'); } }).el);
+if (s.weight !== undefined && w) {
+      const both = kits(this.chosen), kit = s.kit!, g = gear(this.chosen, kit)!;
+      if (both.length > 1) {
+        const row = document.createElement('div'); row.className = 'kit'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Lift with');
+        row.append(...both.map(k => { const b = document.createElement('button'); b.type = 'button'; b.textContent = k === 'bar' ? 'Barbell' : 'Dumbbells'; b.dataset.kit = k; b.setAttribute('aria-pressed', String(k === kit)); b.onclick = () => { if (k === this.setting.kit) return; this.change({ kit: k }); this.dials(); this.onChange('move'); $('dials').querySelector<HTMLElement>(`[data-kit=${k}]`)?.focus(); }; return b; }));
+        out.push(row);
+      }
+      out.push(dial({ name: 'Weight', min: g.least, max: g.most, step: g.step, value: s.weight, plates: kit === 'bar', read: v => [String(v), kit === 'pair' ? 'kg each' : 'kg'], on: v => { this.change({ weight: v, kg: { ...this.setting.kg, [kit]: v } }); this.onChange('weight'); } }).el);
+    }
     if (s.depth !== undefined && e.depth && e.trust !== 'counts') out.push(dial({ name: 'Depth', min: e.depth[1], max: e.depth[0], step: 1, value: s.depth, flip: true, read: v => [depthWord(this.chosen, v)], on: v => { this.change({ depth: v }); this.onChange('depth'); } }).el);
     out.push(dial({ name: 'Sets', min: 1, max: 8, step: 1, value: s.sets, read: v => [String(v)], on: v => this.change({ sets: v }) }).el);
     out.push(e.timed ? dial({ name: 'Hold', min: 15, max: 120, step: 5, value: s.reps, read: v => [String(v), 'seconds'], on: v => this.change({ reps: v }) }).el : dial({ name: 'Reps', min: 1, max: 30, step: 1, value: s.reps, read: v => [String(v)], on: v => this.change({ reps: v }) }).el);
@@ -71,7 +79,7 @@ export class Builder {
     const has = this.plan.some(b => b.exercise === this.chosen);
     $('start').textContent = this.plan.length ? 'Start workout' : `Start ${EXERCISES[this.chosen].name.toLowerCase()}`;
     $('add').textContent = has ? `Update ${EXERCISES[this.chosen].name.toLowerCase()}` : this.plan.length ? `Add ${EXERCISES[this.chosen].name.toLowerCase()}` : 'Add more exercises';
-    $('stand').textContent = `${PLACE[EXERCISES[this.chosen].stand]}, about three steps back.${TRUST[EXERCISES[this.chosen].trust]}`;
+    $('stand').textContent = `${PLACE[EXERCISES[this.chosen].stand]}, about three steps back.${TRUST[this.setting.kit === 'pair' && EXERCISES[this.chosen].trust === 'checked' ? 'new' : EXERCISES[this.chosen].trust]}`;
     $('plan-box').hidden = !this.plan.length;
     $('plan').replaceChildren(...this.plan.map((b, i) => {
       const li = document.createElement('li'), x = document.createElement('button'), e = EXERCISES[b.exercise];
