@@ -13,7 +13,7 @@ import { gunzipSync } from 'node:zlib';
 import { chromium } from 'playwright';
 import { build } from 'vite';
 
-const { values: opt } = parseArgs({ options: { clip: { type: 'string' }, reps: { type: 'string', default: '8' }, shots: { type: 'string', default: 'test-results' }, only: { type: 'string' }, built: { type: 'boolean' }, tracker: { type: 'string' }, keep: { type: 'string' } } });
+const { values: opt } = parseArgs({ options: { clip: { type: 'string' }, reps: { type: 'string', default: '8' }, shots: { type: 'string', default: 'test-results' }, only: { type: 'string' }, built: { type: 'boolean' }, tracker: { type: 'string' }, keep: { type: 'string' }, hands: { type: 'string' } } });
 const root = new URL('..', import.meta.url).pathname, HOME = '/FitformAPP/';
 mkdirSync(opt.shots, { recursive: true });
 if (!opt.built) await build({ root, logLevel: 'error' });
@@ -237,7 +237,7 @@ async function contrast(t, room, view) {
 
 /** A filmed set, played as the camera, through the real body tracker. */
 async function camera() {
-  const reps = Number(opt.reps), t = await open({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${opt.clip}`], context: { ...big, permissions: ['camera'] }, search: `?still&test${opt.tracker ? `&tracker=${opt.tracker}` : ''}` });
+  const reps = Number(opt.reps), t = await open({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${opt.clip}`], context: { ...big, permissions: ['camera'] }, search: `?still&test${opt.tracker ? `&tracker=${opt.tracker}` : ''}${opt.hands ? `&hands=${opt.hands}` : ''}` });
   await t.ready(); await t.page.waitForTimeout(700); await t.page.evaluate(() => { freeze.on = true; }); await t.page.click('#to-build'); // opening the builder loads the tracker
   await t.page.click('[data-to=studio]');
   await t.page.locator('input[aria-label=Reps]').fill(String(reps)); await t.page.locator('input[aria-label=Sets]').fill('2');

@@ -69,7 +69,7 @@ export function toPoints(world: Landmark[], mirror = false): Points {
 }
 
 /** How a hand holds something: `along` is the direction of the bar through it, and `under` turns the palm the other way (a curl). */
-export interface Grip { along: Vector3; under?: boolean }
+export interface Grip { along: Vector3; under?: boolean; /** How far the wrist bends round the bar, in radians. */ bend?: number }
 
 export class Skeleton {
   readonly rest: Record<BoneName, Vector3>;
@@ -88,7 +88,8 @@ export class Skeleton {
   }
 
   /** The angles come from `p`. The lengths come from this body, adjusted by `shape`. */
-  solve(p: Points, grip?: Partial<Record<Side, Grip>>): Posture {
+  /** `hands` says how far to trust each hand's points. A hand nobody saw carries on from its forearm, with a straight wrist. */
+  solve(p: Points, grip?: Partial<Record<Side, Grip>>, hands: Record<Side, number> = { L: 1, R: 1 }): Posture {
     const { shape } = this, turn = {} as Posture['turn'], at = {} as Posture['at'], stretch = Object.fromEntries(BONES.map(b => [b, 1])) as Posture['stretch'];
     const [sl, sr, hl, hr] = [p[11], p[12], p[23], p[24]], hips = middle(hl, hr), chestTop = middle(sl, sr), up = between(hips, chestTop).normalize();
 
@@ -110,7 +111,7 @@ export class Skeleton {
 
     for (const [i, s] of (['L', 'R'] as Side[]).entries()) {
       this.leg(p, i, s, turn, facing);
-      this.arm(p, i, s, turn, grip?.[s]);
+      this.arm(p, i, s, turn, grip?.[s], hands[s]);
     }
     this.place(at, turn, stretch, shape);
 
@@ -120,13 +121,13 @@ export class Skeleton {
       if (off < 0.01) break;
       const fix = new Quaternion().slerp(new Quaternion().setFromUnitVectors(line, up), Math.min(1, 0.2 / off));
       turn.chest = fix.clone().multiply(turn.chest); turn.spine = fix.multiply(turn.spine); turn.neck = blend(turn.chest, turn.head, 0.45);
-      for (const [i, s] of (['L', 'R'] as Side[]).entries()) this.arm(p, i, s, turn, grip?.[s]);
+      for (const [i, s] of (['L', 'R'] as Side[]).entries()) this.arm(p, i, s, turn, grip?.[s], hands[s]);
       this.place(at, turn, stretch, shape);
     }
     return { at, turn, stretch };
   }
 
-  private arm(p: Points, i: number, s: Side, turn: Posture['turn'], hold?: Grip) {
+  private arm(p: Points, i: number, s: Side, turn: Posture['turn'], hold?: Grip, seen = 1) {
       const { rest } = this, out = i === 0 ? 1 : -1, b = (n: string) => `${n}.${s}` as BoneName;
       // The collarbone rises with the arm, as a real shoulder blade does.
       const [shoulder, elbow, wrist] = [p[11 + i], p[13 + i], p[15 + i]], upper = between(shoulder, elbow).normalize(), fore = between(elbow, wrist).normalize();
@@ -141,7 +142,7 @@ export class Skeleton {
         // A bar lies a little across the palm, not square to the fingers, which leaves the wrist straighter.
         const lies = knuckles0.clone().addScaledVector(reach0, (-0.85 * knuckles0.dot(reach0)) / reach0.lengthSq());
         const palm0 = this.palm(s), across = hold.along, palm = fore.clone().cross(across).multiplyScalar(hold.under ? 1 : -1);
-        const reach = fore.clone().addScaledVector(across, -0.5 * fore.dot(across)).normalize(); // the hand meets the bar and the forearm half way
+        const reach = fore.clone().addScaledVector(across, -0.5 * fore.dot(across)).normalize().applyAxisAngle(across, hold.bend ?? 0); // the hand meets the bar and the forearm half way
         const a = frame(reach0, lies), c1 = frame(reach, across), c2 = frame(reach, across.clone().negate());
         const o1 = c1.multiply(a.clone().invert()), o2 = c2.multiply(a.invert());
         hand = palm0.clone().applyQuaternion(o1).dot(palm) > palm0.applyQuaternion(o2).dot(palm) ? o1 : o2;
@@ -158,9 +159,11 @@ export class Skeleton {
       if (!hand) {
         hand = turn[b('foreArm')].clone();
         const knuckles = between(p[17 + i], p[19 + i]), reach = between(wrist, middle(p[17 + i], p[19 + i]));
-        if (knuckles.lengthSq() > 1e-5 && reach.lengthSq() > 1e-5) {
-          const seen = aim(reach0, knuckles0, reach, knuckles), bent = hand.angleTo(seen);
-          hand = blend(hand, seen, Math.min(1, 1.75 / Math.max(bent, 1e-3)));
+        if (seen > 0 && knuckles.lengthSq() > 1e-5 && reach.lengthSq() > 1e-5) {
+          // A wrist bends about 80 degrees, and the forearm turns the hand over by about 90 either way. Anything past that is a mistake.
+          const level = reach0.clone().normalize().applyQuaternion(hand), bent = new Quaternion().setFromUnitVectors(level, reach.clone().normalize()), bend = 2 * Math.acos(Math.min(1, bent.w)), there = aim(reach0, knuckles0, reach, knuckles);
+          const over = bent.clone().multiply(hand).angleTo(there), rolled = new Quaternion().slerp(there.multiply(bent.clone().multiply(hand).invert()), Math.min(1, 1.6 / Math.max(over, 1e-3)));
+          hand = blend(hand, rolled.multiply(new Quaternion().slerp(bent, Math.min(1, 1.4 / Math.max(bend, 1e-3)))).multiply(hand), seen);
         }
       }
       turn[b('hand')] = hand;

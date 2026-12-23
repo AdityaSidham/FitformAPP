@@ -81,5 +81,5 @@ const UP = new Vector3(0, 1, 0);
 export class Clean {
   readonly level = new Level();
   private legs = new Untangle(); private steady = new PoseFilter();
-  apply(f: Frame): Frame { const out = this.level.apply(this.steady.apply(this.legs.apply(f))); return f.size ? { ...out, size: f.size } : out; }
+  apply(f: Frame): Frame { const out = this.level.apply(this.steady.apply(this.legs.apply(f))); return { ...out, ...(f.size && { size: f.size }), ...(f.hands && { hands: f.hands, curl: f.curl }) }; }
 }

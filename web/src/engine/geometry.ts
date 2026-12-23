@@ -3,7 +3,11 @@
 export interface Landmark { x: number; y: number; z: number; visibility: number }
 
 /** One camera frame. `image` is in pixels for the overlay, `world` is in metres with the hips at the origin and y down. */
-export interface Frame { t: number; image: Landmark[]; world: Landmark[]; /** The picture's width and height, when it's known. */ size?: [number, number] }
+export interface Frame { t: number; image: Landmark[]; world: Landmark[]; /** The picture's width and height, when it's known. */ size?: [number, number];
+  /** How clearly the camera saw your left and right hand, 0 to 1. Without it the hand points are taken as they are. */
+  hands?: [number, number];
+  /** How far each hand is closed: 0 is open and 1 is a fist. */
+  curl?: [number, number] }
 
 /** MediaPipe Pose numbering. */
 export const J = {

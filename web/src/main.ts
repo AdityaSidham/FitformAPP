@@ -14,6 +14,7 @@ import { Session, type Block, type SessionEvent, type SetSummary } from './engin
 import type { Build } from './engine/skeleton';
 import { talk } from './engine/talk';
 import { Mirror } from './engine/track';
+import { Hands } from './hands';
 import { CameraError, closeCamera, loadPose, openCamera, watch, type Shot, type Tracker } from './pose';
 import { opening } from './scene/opening';
 import { paired } from './scene/hold';
@@ -76,6 +77,7 @@ builder.onChange = what => { pose(); if (what === 'depth') show?.linger(); if (w
 /* The workout */
 
 let player: Player | null = null, session: Session | null = null, free: FreePlay | null = null, mirror: Mirror | null = null, clean = new Clean();
+const hands = new Hands();
 let tracking: Tracker | null = null; // once it has loaded
 let stop: (() => void) | null = null, isDemo = false, kind: Kind = 'workout', lastFrame = 0, fps = 0, wake: WakeLockSentinel | null = null, attempt = 0;
 let fix: Fix | null = null, squash = 0, speed = 0, bent = 0, judged = 0, lastSaid = '';
@@ -110,7 +112,7 @@ async function begin(what: Kind, demo: boolean) {
       await openCamera(video);
       if (mine !== attempt) return closeCamera(video);
       $('hint').textContent = 'Loading the body tracker. It only takes this long the first time.';
-      tracker = tracking = await loadPose(); if (readout) readout.tracker = tracker;
+      tracker = tracking = await loadPose(); hands.reset(); if (show) hands.start(); if (readout) { readout.tracker = tracker; readout.hands = hands; } // the hands can join late
     }
     await Promise.all([ready, player.load(), show?.prepare()]);
     if (mine !== attempt) return;
@@ -156,6 +158,7 @@ function live() {
 }
 
 function onFrame(raw: Frame | null, now: number, shot?: Shot, took = 0) {
+  if (raw && shot) raw = hands.apply(raw, shot, took);
   readout?.tracked(raw, now, took, shot ? [shot.width, shot.height] : [CAMERA.width, CAMERA.height]);
   if (shot && (canvas.width !== shot.width || canvas.height !== shot.height)) { canvas.width = shot.width; canvas.height = shot.height; inset(); } // the phone was turned
   if (!session && !free) return;

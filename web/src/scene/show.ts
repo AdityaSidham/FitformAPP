@@ -263,7 +263,7 @@ export class Show {
       if (a.kind === 'mirror') this.steady.apply(sk, p, this.fits, dt);
       held = hold(sk, p, load.how, this.around(dt, p, sk));
       if (loose) { hold(sk, loose, 'none'); for (const b of Object.keys(p.turn) as BoneName[]) p.turn[b] = loose.turn[b].clone().slerp(p.turn[b], k); sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips.clone()); for (const s of ['L', 'R'] as const) fingers(sk, p, s, 0.22 + 0.7 * k, 1 - k); }
-    } else hold(sk, p, 'none');
+    } else hold(sk, p, 'none', a.kind === 'mirror' ? { curl: a.mirror.curl } : {});
     if (!this.script) this.weight.tick(dt, wanted, held, this.calm);
     this.held = held;
     this.hero.pose(p); this.hero.eyes = this.calm ? 0 : this.blink(dt);
@@ -281,7 +281,7 @@ export class Show {
   private around(dt: number, p: Posture, sk: Skeleton): Around {
     const a = this.act, { how, kg } = a.load, own = (WIDE[a.exercise ?? 'row'] ?? 1.35) * sk.rest['upperArm.L'].x, g = this.grip, bar = how === 'over' || how === 'under';
     if (dt > 0 && bar && a.kind === 'mirror' && g.seen.length < 40) { g.seen.push(spread(p)); if (g.seen.length === 40) g.wide = [...g.seen].sort((x, y) => x - y)[20]; }
-    return { skin: this.skin, wide: clamp(g.wide ?? own, own * 0.75, own * 1.4), floor: how === 'none' || how === 'back' ? 0 : paired(how) ? sizeOf(kg).size : rimOf(kg), ends: sizeOf(kg), close: a.exercise === 'deadlift' && how === 'over' && (a.kind === 'perform' || dt === 0) };
+    return { skin: this.skin, wide: clamp(g.wide ?? own, own * 0.75, own * 1.4), floor: how === 'none' || how === 'back' ? 0 : paired(how) ? sizeOf(kg).size : rimOf(kg), ends: sizeOf(kg), close: a.exercise === 'deadlift' && how === 'over' && (a.kind === 'perform' || dt === 0), bent: a.kind !== 'perform' && dt > 0 };
   }
   private hero_(b: BoneName) { return this.sk.rest[b]; }
 

@@ -1,5 +1,6 @@
 // What ?test adds to the page: how fast it's running, and a button that saves the movement it tracked.
 import type { Frame } from '../engine/geometry';
+import type { Hands } from '../hands';
 import type { Tracker } from '../pose';
 import { Recorder } from '../recorder';
 import type { Stage } from '../scene/stage';
@@ -7,8 +8,8 @@ import type { Stage } from '../scene/stage';
 const mean = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0);
 
 export class Readout {
-  tracker: Tracker | null = null;
-  private rec = new Recorder(); private box = document.createElement('div'); private lines = [0, 1].map(() => document.createElement('p')); private save = document.createElement('button');
+  tracker: Tracker | null = null; hands: Hands | null = null;
+  private rec = new Recorder(); private box = document.createElement('div'); private lines = [0, 1, 2].map(() => document.createElement('p')); private save = document.createElement('button');
   private since = performance.now(); private before = 0; private gaps: number[] = []; private took: number[] = []; private late: number[] = [];
 
   constructor(private stage: () => Stage | null) {
@@ -32,6 +33,7 @@ export class Readout {
     const s = this.rec.speed[this.rec.speed.length - 1], t = this.tracker;
     this.lines[0].textContent = s ? `Drawing ${s.drawn} a second, longest gap ${s.longest} ms, ${(s.pixels / 1e6).toFixed(1)} million pixels` : 'Measuring';
     this.lines[1].textContent = !t ? 'Tracker not started' : `Tracker ${t.chip}, ${t.place === 'background' ? 'in the background' : 'on the page'}${s?.tracked ? `: ${s.tracked} a second, ${s.tracker} ms each, ${s.delay} ms behind you` : ''}`;
+    const h = this.hands; this.lines[2].textContent = !h ? '' : `Hands ${h.state}${h.looks ? `: ${Math.round(h.usual)} ms each, clear in ${h.clear} of ${h.looks} looks` : ''}`;
     const secs = Math.round(this.rec.seconds); this.save.disabled = secs < 1; this.save.textContent = secs < 1 ? 'Save movement' : `Save movement (${secs} s, no video)`;
   }
   private async download() {

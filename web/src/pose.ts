@@ -80,7 +80,7 @@ export class CameraError extends Error {}
 export async function openCamera(video: HTMLVideoElement): Promise<void> {
   if (!navigator.mediaDevices?.getUserMedia) throw new CameraError('This browser can only use the camera on a secure (https) page.');
   try {
-    video.srcObject = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
   } catch (e) {
     const name = (e as DOMException).name;
     throw new CameraError(
