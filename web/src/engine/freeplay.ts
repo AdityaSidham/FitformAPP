@@ -4,10 +4,11 @@ import { N } from './features';
 import { FreeCounter, type FreeRep, type Learned } from './free';
 import type { Frame } from './geometry';
 import { recognise } from './recognise';
+import { Sight } from './sight';
 
 export interface Compared {
-  /** How far this rep went, against your best. 1 is as far. */
-  range: number;
+  /** How far this rep went, against your best. 1 is as far. Null when the camera was too slow to tell. */
+  range: number | null;
   seconds: number; /** Your usual rep. */ usual: number;
   /** Each side's share of the stronger one, or null when only one side works or the camera can't see both. */
   sides: { left: number; right: number } | null;
@@ -19,6 +20,8 @@ export type PlayEvent =
   | { type: 'maybe' }
   | { type: 'movement'; set: FreeSet }
   | { type: 'rep'; reps: number; compared: Compared }
+  /** Your legs went out of view, or came back. */
+  | { type: 'legs'; seen: boolean }
   | { type: 'rest'; set: FreeSet };
 
 /** Exercises the network knows that the coach has no rules for. They get a name and a count. */
@@ -47,7 +50,7 @@ export class FreePlay {
   readonly sets: FreeSet[] = [];
   /** The movement being counted now. */
   set: FreeSet | null = null;
-  private far: number[] = []; private started = false; private told = -9; private said = 0; private twoSided = true;
+  private far: number[] = []; private started = false; private told = -9; private said = 0; private twoSided = true; private sight = new Sight(); private spoke = -Infinity;
 
   get reps() { return this.set?.reps.length ?? 0; }
   /** 0 at the start of a rep, 1 at the far end. */
@@ -57,6 +60,12 @@ export class FreePlay {
     const out: PlayEvent[] = [];
     if (!this.started) { this.started = true; out.push({ type: 'say', line: 'free.intro' }); }
     if (!f) return out;
+    const legs = this.sight.legs;
+    if (this.sight.update(f) !== legs) {
+      out.push({ type: 'legs', seen: !legs });
+      if (legs ? f.t - this.spoke > 20 : this.spoke > -Infinity && f.t - this.spoke < 20) out.push({ type: 'say', line: legs ? 'see.upper' : 'see.whole' });
+      if (legs) this.spoke = f.t;
+    }
     for (const e of this.counter.update(f)) {
       if (e.type === 'maybe') out.push({ type: 'maybe' });
       if (e.type === 'lost' && this.set) { out.push({ type: 'rest', set: this.set }); this.verdict(out); this.said = 0; }
@@ -91,7 +100,7 @@ export class FreePlay {
     this.far.push(reach(r, L));
     // One wild rep shouldn't become the best that every other rep is held to.
     const top = [...this.far].sort((a, b) => b - a), best = top.length > 3 && top[0] > top[1] * 1.15 ? top[1] : top[0], seconds = r.end - r.start;
-    const c: Compared = { range: Math.min(1, this.far[this.far.length - 1] / best / shown(r)), seconds, usual: median([...this.set!.reps.map(x => x.seconds), seconds]), sides: this.twoSided ? sides(r, L) : null };
+    const c: Compared = { range: best > 0.01 ? Math.min(1, this.far[this.far.length - 1] / best / shown(r)) : null, seconds, usual: median([...this.set!.reps.map(x => x.seconds), seconds]), sides: this.twoSided ? sides(r, L) : null };
     this.set!.reps.push(c);
     return c;
   }
@@ -102,7 +111,7 @@ export class FreePlay {
     out.push({ type: 'rep', reps: n, compared: c });
     if (n <= MOST) out.push({ type: 'say', line: `count.${n}`, urgent: true });
     if (n - this.told < 4) return;
-    const last = this.set.reps.slice(-2), weak = (side: 'left' | 'right') => last.length === 2 && last.every(x => x.sides && x.sides[side] < UNEVEN), line = c.range < SHORT ? 'free.short' : weak('left') ? 'free.left' : weak('right') ? 'free.right' : null;
+    const last = this.set.reps.slice(-2), weak = (side: 'left' | 'right') => last.length === 2 && last.every(x => x.sides && x.sides[side] < UNEVEN), line = c.range !== null && c.range < SHORT ? 'free.short' : weak('left') ? 'free.left' : weak('right') ? 'free.right' : null;
     if (line) { this.told = n; this.said++; out.push({ type: 'say', line }); }
   }
 
@@ -110,9 +119,9 @@ export class FreePlay {
   private verdict(out: PlayEvent[]) {
     const r = this.set!.reps;
     if (r.length < 5) return;
-    const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length, start = mean(r.slice(0, 3).map(x => x.range)), end = mean(r.slice(-3).map(x => x.range));
+    const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length, far = (x: Compared) => x.range ?? 1, start = mean(r.slice(0, 3).map(far)), end = mean(r.slice(-3).map(far));
     const even = r.every(x => x.sides && Math.min(x.sides.left, x.sides.right) > 0.88);
-    out.push({ type: 'say', line: end < start - 0.12 ? 'free.faded' : r.every(x => x.range > 0.85) ? 'free.steady' : even ? 'free.even' : `talk.got.${Math.min(MOST, r.length)}` });
+    out.push({ type: 'say', line: end < start - 0.12 ? 'free.faded' : r.every(x => x.range !== null && x.range > 0.85) ? 'free.steady' : even ? 'free.even' : `talk.got.${Math.min(MOST, r.length)}` });
   }
 
   /** Ends free mode. Says so when nothing was counted. */

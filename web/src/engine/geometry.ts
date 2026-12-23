@@ -21,6 +21,7 @@ export const sub = (a: V, b: V): V => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.
 export const mid = (a: V, b: V): V => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 });
 export const len = (a: V): number => Math.hypot(a.x, a.y, a.z);
 const dot = (a: V, b: V) => a.x * b.x + a.y * b.y + a.z * b.z;
+export const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const deg = (r: number) => (r * 180) / Math.PI;
 
 /** Angle at b in degrees, 0 to 180, in 3D. */

@@ -73,9 +73,21 @@ describe('the athlete who copies you', () => {
     expect(level.tilt).toBeGreaterThan(11); expect(Math.max(...plain.map(o => o.want.lean)) - Math.max(...out.slice(30).map(o => o.want.lean))).toBeLessThan(5);
     expect(copy(lift('squat', 3, 40)).level.tilt).toBeLessThan(5);
   });
-  it('fades what the camera can\'t see', () => {
-    const m = new Mirror(); for (const f of lift('squat', 1, 0)) { for (const i of [13, 15]) f.world[i].visibility = 0.1; m.update(f); m.step(1 / 25); }
-    expect(m.sure['foreArm.R']).toBeLessThan(0.05); expect(m.sure['foreArm.L']).toBeGreaterThan(0.95); expect(m.sure['shin.R']).toBeGreaterThan(0.95);
+  it('never guesses legs it can\'t see', () => {
+    // Everything below the hips is outside the picture, though the tracker says it's sure of it.
+    const m = new Mirror(), low: number[] = [], bend: number[] = []; let t = 0;
+    for (const f of lift('squat', 2, 0)) { t = f.t; const cut = Math.max(f.image[23].y, f.image[24].y) + 20; m.update({ ...f, size: [640, cut] }); m.step(1 / 25); if (t > 2) { low.push(m.target!.at.hips.y); bend.push(m.target!.turn['thigh.L'].angleTo(m.target!.turn['shin.L'])); } }
+    expect(m.legs).toBe(0); expect(Math.max(...bend)).toBeLessThan(0.15); expect(Math.max(...low) - Math.min(...low)).toBeLessThan(0.05);
+    for (const f of lift('squat', 1, 0)) { m.update({ ...f, t: f.t + t, size: [640, 720] }); m.step(1 / 25); }
+    expect(m.legs).toBe(1);
+  });
+  it('stands and waits when nobody is there', () => {
+    const m = new Mirror(); for (const f of lift('pushup', 1, 0)) { m.update(f); m.step(1 / 25); } m.idle(); for (let i = 0; i < 60; i++) m.step(1 / 25);
+    expect(m.shown!.at.head.y - m.shown!.at.hips.y).toBeGreaterThan(0.5); expect(Math.abs(m.sk.lowest(m.shown!))).toBeLessThan(0.02);
+  });
+  it('keeps the legs when one hides the other', () => {
+    const m = new Mirror(); for (const f of lift('squat', 1, 0)) { for (const i of [25, 27]) f.world[i].visibility = 0.1; m.update({ ...f, size: [640, 720] }); m.step(1 / 25); }
+    expect(m.legs).toBe(1);
   });
   it('is quick enough for a phone', () => {
     const frames = [...lift('squat', 6, 40)], t0 = performance.now(); copy(frames); expect((performance.now() - t0) / frames.length).toBeLessThan(6);

@@ -103,7 +103,7 @@ async function begin(what: Kind, demo: boolean) {
   $('end').textContent = what === 'free' ? 'Finish' : 'End workout';
   $('what').textContent = what === 'free' ? 'Free mode' : EXERCISES[plan[0].exercise].name;
   $('hint').textContent = demo ? 'Getting the athlete ready' : 'Starting the camera. Allow it if your browser asks.';
-  $('words').textContent = ''; $('best').hidden = true; $('number').textContent = '0'; wrong(null);
+  $('words').textContent = ''; $('sight').hidden = true; $('best').hidden = true; $('number').textContent = '0'; wrong(null);
   if (what === 'free') show?.perform('squat', { how: 'none', kg: 0 }); else show?.perform(plan[0].exercise, load(plan[0]), plan[0].depth);
   go('live');
   try {
@@ -166,6 +166,7 @@ function onFrame(raw: Frame | null, now: number, shot?: Shot, took = 0) {
   lastFrame = now;
   if (raw && shot) raw.size = [shot.width, shot.height];
   const f = raw && clean.apply(raw), t = clockAt(now), ex = session ? withDepth(EXERCISES[session.current.exercise], session.current.depth) : null, clear = !!f && (!ex || confidence(ex, f.world) >= MIN_CONFIDENCE);
+  if (f) missed = now; else if (mirror && now - missed > 1500 && mirror.frame) mirror.idle();
   if (f && mirror) { mirror.update(f); const m = Show.moment(mirror, t); if (m && session?.phase === 'set') { moments.push(m); if (moments.length > 5400) moments.shift(); } }
   if (session) handle(session.tick(t, f), now); else if (free) played(free.tick(f), now);
   if (body.dataset.view === 'live') picture(ctx, f, shot, fix?.fault ?? null, clear);
@@ -174,7 +175,7 @@ function onFrame(raw: Frame | null, now: number, shot?: Shot, took = 0) {
   if (fix && session && fix.exercise === session.current.exercise && session.counter?.moving && (session.counter.extreme - fix.rep.extreme) * EXERCISES[fix.exercise].dir > 0) fix.rep.extreme = session.counter.extreme;
 }
 /** Pictures reach the coach a moment after they were taken, so other clocks can be ahead. Time never runs backwards for the coach. */
-let latest = 0;
+let latest = 0, missed = 0;
 function clockAt(now: number) { return (latest = Math.max(latest, now / 1000)); }
 // The rest timer keeps going when this tab is hidden and frames stop.
 setInterval(() => { const now = performance.now(); if (stop && session?.phase === 'rest' && now - lastFrame > 400) handle(session.tick(clockAt(now), null), now); }, 250);
@@ -242,6 +243,7 @@ function played(events: PlayEvent[], since: number) {
   for (const e of events) {
     tell(e);
     if (e.type === 'say') say(e.line, e.urgent, since);
+    if (e.type === 'legs') $('sight').hidden = e.seen;
     if (e.type === 'maybe') $('hint').textContent = 'That looks like two. One more and I have it.';
     if (e.type === 'movement') { body.dataset.phase = 'set'; $('what').textContent = e.set.name; if (mirror) show?.copy(mirror, e.set.exercise, { how: 'none', kg: 0 }); aim(); }
     if (e.type === 'rep') { spring(); best(e.compared); }
@@ -252,7 +254,7 @@ function played(events: PlayEvent[], since: number) {
 function best(c: Compared) {
   $('best').hidden = false;
   const put = (id: string, text: string, low: boolean) => { const el = $(id); el.textContent = text; el.classList.toggle('low', low); }, s = c.sides;
-  put('best-range', c.range > 0.97 ? 'Full' : `${Math.round(c.range * 100)}%`, c.range < 0.8);
+  put('best-range', c.range === null ? 'Not clear' : c.range > 0.97 ? 'Full' : `${Math.round(c.range * 100)}%`, c.range !== null && c.range < 0.8);
   put('best-speed', `${c.seconds.toFixed(1)} s`, false);
   const gap = s ? Math.round((1 - Math.min(s.left, s.right)) * 100) : 0;
   put('best-sides', !s ? 'Not clear' : gap < 9 ? 'Even' : `${s.left < s.right ? 'Left' : 'Right'} ${gap}% less`, gap >= 22);
@@ -296,7 +298,7 @@ function finish() {
   const reps = wasFree ? moved.reduce((n, m) => n + m.reps.length, 0) : sets.reduce((n, s) => n + (s.timed ? 0 : s.reps), 0), row = (name: string, count: string, more: string) => { const li = document.createElement('li'), b = document.createElement('b'), n = document.createElement('span'), p = document.createElement('p'); b.textContent = name; n.textContent = count; p.textContent = more; li.append(b, n, p); return li; };
   $('done-title').textContent = reps ? plural(reps, 'rep') : 'Held it';
   $('sets').replaceChildren(...(wasFree
-    ? moved.map(m => row(m.name, plural(m.reps.length, 'rep'), `${m.reps.filter(r => r.range > 0.9).length} of ${m.reps.length} went as far as your best. ${(m.reps.reduce((n, r) => n + r.seconds, 0) / m.reps.length).toFixed(1)} seconds a rep.`))
+    ? moved.map(m => row(m.name, plural(m.reps.length, 'rep'), `${m.reps.filter(r => (r.range ?? 1) > 0.9).length} of ${m.reps.length} went as far as your best. ${(m.reps.reduce((n, r) => n + r.seconds, 0) / m.reps.length).toFixed(1)} seconds a rep.`))
     : sets.map(s => { const bad = (Object.entries(s.faults) as [FaultId, number][]).sort((a, b) => b[1] - a[1]); return row(`${s.name}, set ${s.set}`, s.timed ? `${s.reps} of ${s.target} s` : `${s.reps} of ${s.target}`, bad.length ? bad.slice(0, 2).map(([f, n]) => `${FAULTS[f][0]} ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}.`).join(' ') : EXERCISES[s.exercise].trust === 'counts' ? 'Counted only.' : 'Nothing to fix.'); })));
   $('change').textContent = wasFree ? 'Set up a workout' : 'Change the workout';
   delete body.dataset.phase; go('done'); $('done-title').focus(); tell({ type: 'finished' });

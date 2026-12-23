@@ -1,14 +1,13 @@
 // The athlete who copies you: turns each camera frame into a posture that moves smoothly and stands on its feet.
 import { Vector3 } from 'three';
 import { angleAt, len, mid, sub, type Frame, type Landmark } from './geometry';
+import { partway, pose } from './figure';
 import { scaleOf } from './features';
-import { BONES, Skeleton, toPoints, type BoneName, type Build, type Posture, type Shape, type Side } from './skeleton';
+import { Sight, seen as inView } from './sight';
+import { Skeleton, toPoints, type BoneName, type Build, type Posture, type Shape, type Side } from './skeleton';
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), SIDES: Side[] = ['L', 'R'];
 const ease = (x: number, a: number, b: number) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
-
-/** Which tracked points each bone depends on. */
-const NEEDS: Partial<Record<string, number[]>> = { upperArm: [11, 13], upperArm2: [11, 13], foreArm: [13, 15], foreArm2: [13, 15], hand: [15], thigh: [23, 25], thigh2: [23, 25], shin: [25, 27], shin2: [25, 27], foot: [27], toes: [27] };
 
 /** A foot on the floor: its place in the room, and where the camera saw it then. */
 interface Planted { at: Vector3; seen: { x: number; y: number }; flat: boolean; /** Seconds the picture has shown it somewhere else. */ off: number }
@@ -29,23 +28,29 @@ export class Mirror {
   frame: Frame | null = null;
   /** How far each hand is closed. */
   curl: Record<Side, number> = { L: 0, R: 0 };
-  /** 1 when the camera sees a bone clearly, 0 when it's guessing. */
-  sure = Object.fromEntries(BONES.map(b => [b, 1])) as Record<BoneName, number>;
-  private clear: Record<string, boolean> = {};
+  /** How much of your legs to show: 1 is all, 0 is from the waist up. */
+  legs = 1; private sight = new Sight(); private hipless = 0;
   private root = new Vector3(); private planted: Partial<Record<Side, Planted>> = {}; private still: Record<Side, number> = { L: 0, R: 0 };
   private was: Frame | null = null; private scale = 0; private prone = false;
   private sizes: Record<keyof Shape, { sum: number; n: number }> = { trunk: { sum: 0, n: 0 }, shoulders: { sum: 0, n: 0 }, upperArm: { sum: 0, n: 0 }, foreArm: { sum: 0, n: 0 }, thigh: { sum: 0, n: 0 }, shin: { sum: 0, n: 0 } };
 
   constructor(build: Build = 'man') { this.sk = new Skeleton(build); }
 
+  /** Nobody is in view, so the athlete stands and waits. */
+  idle() {
+    const { sk } = this, p = sk.solve(pose(partway('raise', 0)).map(q => new Vector3(...q)));
+    p.at.hips.set(0, p.at.hips.y - sk.lowest(p), 0); sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips.clone());
+    this.target = p; this.was = null; this.planted = {}; this.prone = false; this.root.set(0, 0, 0); this.sight = new Sight(); this.curl = { L: 0, R: 0 }; this.frame = null;
+  }
   /** Takes a camera frame that has already been smoothed and levelled. */
   update(f: Frame) {
-    const { sk } = this, seen = (i: number) => f.world[i ? (i % 2 ? i + 1 : i - 1) : 0].visibility; // the reflection swaps sides
+    if (Math.max(f.world[11].visibility, f.world[12].visibility) < 0.5) return; // it isn't sure there's anybody at all
+    const { sk } = this, seen = (i: number) => f.world[i ? (i % 2 ? i + 1 : i - 1) : 0].visibility, legs = this.sight.update(f); // the reflection swaps sides
     this.frame = f;
     this.measure(f.world);
-    const p = toPoints(f.world, true);
+    const p = toPoints(f.world, true); if (!legs) this.standIn(p, f);
     // Heels and toes jitter. A foot that's nearly flat is flat.
-    const stance = stanceOf(f.world);
+    const stance = legs ? stanceOf(f.world) : 'other';
     const floor = Math.min(p[27].y, p[28].y);
     for (const i of [0, 1]) {
       const heel = p[29 + i], toe = p[31 + i], long = Math.max(0.05, Math.hypot(toe.x - heel.x, toe.z - heel.z)), pitch = Math.atan2(toe.y - heel.y, long);
@@ -56,8 +61,19 @@ export class Mirror {
     const next = sk.solve(p, undefined, f.hands && { L: f.hands[1], R: f.hands[0] }); // the reflection swaps sides
     this.place(f, next, seen);
     this.target = next;
-    for (const b of BONES) { const need = NEEDS[b.split('.')[0]]; if (need) { const i = b.endsWith('.R') ? 1 : 0, v = Math.min(...need.map(k => seen(k + i))); this.clear[b] = v > (this.clear[b] === false ? 0.55 : 0.35); } }
     this.was = f;
+  }
+
+  /** Legs nobody can see are never guessed. Plain straight ones carry the body at its usual height, and aren't drawn. */
+  private standIn(p: Vector3[], f: Frame) {
+    const half = (a: number, b: number) => p[a].clone().add(p[b]).multiplyScalar(0.5), top = half(11, 12), up = top.clone().sub(half(23, 24)), long = up.length(), line = p[11].clone().sub(p[12]), high = new Vector3(0, 1, 0);
+    this.hipless += ((Math.max(inView(f, 23), inView(f, 24)) < 0.4 ? 1 : 0) - this.hipless) * 0.15;
+    if (this.hipless > 0.01 && up.angleTo(high) < 0.8) { // the hips are out of the picture too, so they hang straight below the shoulders
+      const wide = p[23].distanceTo(p[24]) / 2, low = top.clone().addScaledVector(high, -long), level = line.clone().setY(0).normalize();
+      p[23].lerp(low.clone().addScaledVector(level, wide), this.hipless); p[24].lerp(low.addScaledVector(level, -wide), this.hipless); up.copy(top).sub(half(23, 24));
+    }
+    up.normalize(); const down = up.angleTo(high) < 0.9 ? high.clone().negate() : up.clone().negate(), ahead = p[23].clone().sub(p[24]).cross(up).normalize(), flat = ahead.addScaledVector(down, -ahead.dot(down)).normalize();
+    for (const i of [0, 1]) { p[25 + i] = p[23 + i].clone().addScaledVector(down, 0.42); p[27 + i] = p[25 + i].clone().addScaledVector(down, 0.41); p[29 + i] = p[27 + i].clone().addScaledVector(down, 0.06).addScaledVector(flat, -0.05); p[31 + i] = p[29 + i].clone().addScaledVector(flat, 0.22); }
   }
 
   /** Learns your proportions while it can see them. Only the ratios matter: the athlete keeps the same height. */
@@ -78,11 +94,11 @@ export class Mirror {
     const { sk, was } = this, scale = scaleOf(f.image, f.world), dt = was ? clamp(f.t - was.t, 1e-3, 0.5) : 0.04, sole = sk.rest['foot.L'].y;
     this.scale = this.scale && was && f.t - was.t < 1 ? this.scale + (scale - this.scale) * 0.08 : scale;
     p.at.hips.y = -sk.lowest(p); sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips);
-    const drift = was ? -(mid(f.image[23], f.image[24]).x - mid(was.image[23], was.image[24]).x) / this.scale : 0, votes: Vector3[] = [];
+    const [l, r] = this.sight.legs ? [23, 24] : [11, 12], drift = was ? -(mid(f.image[l], f.image[r]).x - mid(was.image[l], was.image[r]).x) / this.scale : 0, votes: Vector3[] = []; if (!this.sight.legs) this.planted = {};
     SIDES.forEach((s, i) => {
       const now = f.image[i ? 27 : 28], down = this.planted[s], foot = p.at[`foot.${s}`]; // the reflection swaps sides
       const speed = was ? Math.hypot(now.x - was.image[i ? 27 : 28].x, now.y - was.image[i ? 27 : 28].y) / this.scale / dt : 0;
-      this.still[s] = speed < 0.45 && seen(27 + i) > 0.4 ? this.still[s] + dt : 0;
+      this.still[s] = speed < 0.45 && this.sight.legs && seen(27 + i) > 0.4 ? this.still[s] + dt : 0;
       if (down) { const away = Math.hypot(now.x - down.seen.x, now.y - down.seen.y) / this.scale; down.off = away > 0.1 ? down.off + dt : 0; if (away > 0.25 || down.off > 0.1) delete this.planted[s]; }
       if (this.planted[s]) votes.push(this.planted[s]!.at.clone().sub(foot));
     });
@@ -129,7 +145,7 @@ export class Mirror {
     p.at.hips = p.at.hips.clone().lerp(target.at.hips, k);
     sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips);
     if (!this.prone) sk.stand(p, { L: feet[0], R: feet[1] });
-    for (const b of BONES) this.sure[b] += ((this.clear[b] === false ? 0 : 1) - this.sure[b]) * (1 - Math.exp(-dt * 5));
+    this.legs = clamp(this.legs + (this.sight.legs ? 1 : -1) * dt * 2.2, 0, 1);
     return p;
   }
 
