@@ -55,7 +55,7 @@ export class Stage {
   private view: View = { turn: 24, rise: 7, far: 5.6, look: 0.98, aside: 0, up: 0 };
   private goal: View = { ...this.view };
   private wave = 1; private from: Room = 'hall'; private clock = 0; private next: Room | null = null;
-  private places: Partial<Record<Room, Place>> = {};
+  private places: Partial<Record<Room, Place>> = {}; private arriving: Partial<Record<Room, Promise<void>>> = {};
   private u: Shared = { uRing: { value: 99 }, uBlobs: { value: Array.from({ length: BLOBS }, () => new Vector4(0, -9, 0, 0)) }, uTime: { value: 0 } };
   private key = new SpotLight('#fff', 1, 0, 0.42, 0.6, 1.6);
   private rims = [new DirectionalLight(), new DirectionalLight()];
@@ -85,11 +85,11 @@ export class Stage {
   }
   private arrive(room: Room, p: Place) {
     this.scene.add(p.group);
-    void p.ready.then(async () => { await this.warm(); if (room === 'studio') this.look(); });
+    this.arriving[room] = p.ready.then(async () => { await this.warm(); if (room === 'studio') this.look(); });
     return p;
   }
-  /** Gets the other room while nothing else is going on. */
-  async prepare(room: Room) { await this.place(room).ready; }
+  /** Gets a room ready, light and all, so that entering it never waits. */
+  async prepare(room: Room) { this.place(room); await this.arriving[room]; }
   /** Takes in the studio from where the athlete stands, so they and the weight reflect the room they're in. */
   private look() {
     const hidden = [this.floor, this.dust, this.board, ...Object.values(this.places).map(p => p.group)].filter(o => o.visible), was = this.scene.environment, room = this.room, wave = this.wave, ring = this.u.uRing.value;
@@ -151,7 +151,7 @@ export class Stage {
       if (this.next !== room || this.room === room) return;
       this.from = this.room; this.room = room; this.wave = quick ? 1 : 0; if (quick) this.settle();
     };
-    if (this.places[room] && this.env[room]) go(); else void this.place(room).ready.then(() => this.warm()).then(go); // it's still on its way
+    if (this.env[room]) go(); else void this.prepare(room).then(go); // it's still on its way
   }
   /** Changes what the sign round the arena says. */
   sign(text: string) { (this.places.hall as Arena).write(text); }

@@ -23,8 +23,7 @@ export async function film(chromium, root, file, scenes, { light = 1, width = 64
     await page.route(at, r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><canvas></canvas>' })); await page.goto(at);
     await page.evaluate(async ({ width, height, light }) => {
       const { Show } = await import('/src/scene/show.ts'), show = await Show.make(document.querySelector('canvas'), 'man', true, 'low', true), flat = new OffscreenCanvas(width, height), g = flat.getContext('2d', { willReadFrequently: true }), seen = new Map();
-      show.resize(width, height); show.room('studio', true); show.perform('squat', { how: 'none', kg: 0 });
-      for (let i = 0; i < 40 && !show.stage.u.uWood.value.image; i++) await new Promise(r => setTimeout(r, 50));
+      await show.stage.prepare('studio'); show.resize(width, height); show.room('studio', true); show.perform('squat', { how: 'none', kg: 0 });
       const draw = ({ bend, away }) => { show.hold(bend); show.view({ turn: 24, rise: 4, far: 5.6, look: 0.92, aside: away * 0.95 }, true); show.tick(0.05); g.drawImage(show.stage.renderer.domElement, 0, 0, width, height); return g.getImageData(0, 0, width, height); };
       let seed = 1; const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647, normal = () => Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
       const jpeg = async () => { const b = new Uint8Array(await (await flat.convertToBlob({ type: 'image/jpeg', quality: 0.85 })).arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
