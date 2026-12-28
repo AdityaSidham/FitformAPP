@@ -215,6 +215,7 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
     <p class="sight" id="sight" role="status" hidden>I can only see your upper body. Step back to show your legs.</p>
     <div class="check" id="check" hidden>
       <ul id="parts" aria-label="What the camera sees"></ul>
+      <div class="unseen" id="sure" role="progressbar" aria-label="How sure the coach is of you" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
       <div class="go-row"><button class="plain" id="anyway" type="button">Start anyway</button><button class="plain" id="sound" type="button">Test the sound</button></div>
     </div>
     <p class="count" id="count"><span id="number">0</span></p>

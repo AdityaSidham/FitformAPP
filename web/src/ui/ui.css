@@ -16,17 +16,22 @@ button:disabled { opacity: 0.55; cursor: default; }
 #stage, #camera-box { position: fixed; inset: 0; width: 100%; height: 100%; }
 #stage { touch-action: pan-y; cursor: grab; }
 #stage:active { cursor: grabbing; }
-#camera-box { background: var(--rubber); display: none; }
+#camera-box { background: var(--rubber); display: none; container-type: size; }
 #camera { width: 100%; height: 100%; object-fit: cover; display: block; }
 #swap { display: none; }
-/* When the camera fills the screen you see all of its picture, because what's cut off is what you'd need to know about. */
-body[data-view='live'][data-big='camera'] #camera { object-fit: contain; object-position: 100% 50%; }
+/* When the camera fills the screen you see all of its picture, because what's cut off is what you'd need to know about. Its own edges fade out. */
+body[data-view='live'][data-big='camera'] #camera {
+  --w: min(100cqw, 100cqh * var(--ar, 1.333)); --h: min(100cqh, 100cqw / var(--ar, 1.333)); --x: calc(100cqw - var(--w)); --y: calc((100cqh - var(--h)) / 2); --fx: min(var(--x) * 1.4, 26cqw); --fy: min(var(--y) * 1.4, 16cqh);
+  object-fit: contain; object-position: 100% 50%; mask-composite: intersect;
+  mask-image: linear-gradient(90deg, #0000 var(--x), #000a calc(var(--x) + var(--fx) * 0.5), #000 calc(var(--x) + var(--fx))), linear-gradient(#0000 var(--y), #000 calc(var(--y) + var(--fy)), #000 calc(100% - var(--y) - var(--fy)), #0000 calc(100% - var(--y)));
+}
 body[data-view='live'], body[data-view='rest'] { --in-w: clamp(150px, 19vw, 270px); --in-h: calc(var(--in-w) * 0.75); }
 body[data-view='live'] #camera-box, body[data-view='live'] #swap { display: block; }
 body[data-view='live'][data-big='athlete'] #camera-box, body[data-view='live'][data-big='camera'] #stage, #swap { inset: auto var(--pad) var(--pad) auto; width: var(--in-w); height: var(--in-h); border-radius: 6px; overflow: hidden; }
 body[data-view='live'][data-big='camera'] #stage { z-index: 1; }
 body[data-view='live'][data-big='camera'] { --ink: var(--chalk); --soft: #ccd3d5; --veil: 20 25 28; --good: #a9caff; --bad: #ff7a80; --line: rgb(233 237 236 / 0.35); }
-body[data-view='live'][data-big='camera'] #camera-box::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(20 25 28 / 0.88) 40px, rgb(20 25 28 / 0) 130px), linear-gradient(90deg, rgb(20 25 28 / 0.78), rgb(20 25 28 / 0.12) 62%); }
+body[data-view='live'][data-big='camera'] #camera-box { background: rgb(20 25 28); }
+body[data-view='live'][data-big='camera'] #camera-box::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(20 25 28 / 0.88) 40px, rgb(20 25 28 / 0) 130px), linear-gradient(90deg, rgb(20 25 28 / 0.86) 20%, rgb(20 25 28 / 0.72) 40%, rgb(20 25 28 / 0.04) 58%); }
 #swap { position: fixed; z-index: 3; display: none; align-items: end; justify-content: start; font-size: 0; box-shadow: inset 0 0 0 2px rgb(233 237 236 / 0.55); }
 #swap::after { content: 'Swap'; position: absolute; left: 10px; bottom: 8px; font: 600 15px/1 var(--read); color: #fff; text-shadow: 0 1px 4px #000; }
 
@@ -116,6 +121,9 @@ body[data-view='pick'] [data-in~='pick'], body[data-view='past'] [data-in~='past
 .count.unsure { opacity: 0.45; }
 .hint { font: 750 clamp(30px, 3.7vw, 54px) / 1.02 var(--show); font-stretch: 105%; letter-spacing: -0.025em; margin: 14px 0 16px; text-wrap: balance; }
 .hint:empty, body[data-phase='set'] #hint { display: none; }
+.hint b { display: block; font-weight: inherit; } .hint span { display: block; margin-top: 12px; max-width: 24em; font: 400 clamp(19px, 1.9vw, 27px) / 1.35 var(--read); letter-spacing: 0; color: var(--soft); text-wrap: pretty; }
+/* The camera check, which you read from three steps away. */
+body[data-phase='framing'][data-steps] .live { width: min(600px, 47vw); } body[data-phase='framing'] #hint { font-size: clamp(56px, 5.6vw, 88px); line-height: 0.96; font-weight: 850; }
 body:is([data-phase='framing'], [data-phase='loading']) :is(.count, .calls, .lamps, .best) { display: none; }
 /* The three lights for your last rep. A red one has a cross in it, for people who can't tell it by its colour. */
 @property --on { syntax: '<number>'; inherits: true; initial-value: 1; }
@@ -144,9 +152,9 @@ body[data-phase='set'] #hint:not(:empty) { display: block; }
 .sight { font: 750 clamp(26px, 3vw, 44px) / 1.05 var(--show); font-stretch: 105%; letter-spacing: -0.02em; margin: 14px 0; text-wrap: balance; }
 .hand { display: none; margin-top: 14px; font-size: 20px; color: var(--soft); max-width: 34ch; }
 body[data-cam]:is([data-phase='framing'], [data-phase='rest'], [data-held]) .hand { display: block; }
-.check ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 24px; font-size: 24px; }
+.check ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 28px; font-size: clamp(28px, 2.5vw, 36px); margin-top: 24px; }
 .check li { display: flex; align-items: center; gap: 10px; color: var(--soft); }
-.check li::before { content: ''; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); font: 700 18px/1 var(--read); }
+.check li::before { content: ''; display: grid; place-items: center; flex: none; width: 1.6em; height: 1.6em; border-radius: 50%; border: 2px solid var(--line); font: 700 0.7em/1 var(--read); }
 .check li[data-ok] { color: var(--ink); font-weight: 650; } .check li[data-ok]::before { content: '\2713'; background: var(--ink); color: rgb(var(--veil)); border-color: var(--ink); }
 .after { display: none; } body[data-view='rest'] .after { display: block; }
 .heavier { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 19px; } .heavier span { margin-right: 6px; } .heavier output { font: 800 25px/1 var(--show); min-width: 4.4em; text-align: center; font-variant-numeric: tabular-nums; }
@@ -257,7 +265,7 @@ dialog h2 { font: 850 32px/1.05 var(--show); letter-spacing: -0.02em; } dialog p
   .brand { font-size: 18px; } body:not([data-view='hello']) .brand { display: none; }
   .top { flex-wrap: wrap; } .top nav { gap: 6px 14px; } .tools { gap: 6px 10px; padding: 0; }
   .steps { order: 3; width: 100%; gap: 14px; font-size: 14px; white-space: nowrap; } .steps li { gap: 6px; } .steps li::before { width: 22px; height: 22px; font-size: 13px; }
-  body[data-view='live'][data-big='camera'] #camera { object-position: 50% 0; }
+  body[data-view='live'][data-big='camera'] #camera { object-position: 50% 0; --x: calc((100cqw - var(--w)) / 2); mask-image: linear-gradient(90deg, #0000 var(--x), #000 calc(var(--x) * 2), #000 calc(100% - var(--x) * 2), #0000 calc(100% - var(--x))), linear-gradient(#000 calc(var(--h) - 150px), #0000 calc(var(--h) - 4px)); } body[data-view='live'][data-big='camera'] #camera-box::after { background: linear-gradient(rgb(20 25 28 / 0.88) 40px, rgb(20 25 28 / 0) 150px); }
   .coach { font-size: 0; gap: 0; } .coach select { font-size: 16px; max-width: 152px; padding: 0 4px; }
   #end { font-size: 15px; min-width: 44px; }
   @media (max-width: 380px) { .steps { gap: 9px; font-size: 13px; } .steps li { gap: 4px; } }
@@ -271,7 +279,7 @@ dialog h2 { font: 850 32px/1.05 var(--show); letter-spacing: -0.02em; } dialog p
   .moves button { font-size: 19px; min-height: 44px; }
   .moves [aria-pressed='true'], .big { font-size: calc(42px * min(1, var(--fit, 1) * 1.15)); }
   .big { margin-bottom: 6px; }
-  .check ul { font-size: 19px; gap: 6px 16px; } .check li::before { width: 24px; height: 24px; font-size: 15px; }
+  .check ul { font-size: 22px; gap: 6px 16px; margin-top: 14px; } .check li { gap: 7px; } body[data-phase='framing'][data-steps] .live { width: auto; } body[data-phase='framing'] #hint { font-size: 40px; margin: 6px 0 0; } body[data-phase='framing'] .what { font-size: 19px; } body[data-phase='framing'] .what small { display: inline; font-size: 17px; margin-left: 8px; } .hint span { font-size: 19px; margin-top: 6px; }
   .hand { font-size: 17px; margin-top: 8px; } .sight { font-size: 26px; }
   .dial { grid-template-columns: 50px 44px 1fr 44px 92px; min-height: 44px; gap: 0 4px; }
   .dial output { font-size: 21px; }

@@ -1,7 +1,6 @@
 // Every word the screens say about an exercise or a mistake.
 import { EXERCISES, type Exercise, type ExerciseId, type FaultId } from '../engine/exercises';
-import type { J } from '../engine/geometry';
-import type { Need } from '../engine/advice';
+import type { Need, Part } from '../engine/advice';
 import type { Next } from '../engine/review';
 import type { Why } from '../engine/session';
 import type { LightName, Reason } from '../engine/verdict';
@@ -40,13 +39,16 @@ export function toDo(n: Next): [title: string, text: string] {
   if (EXERCISES[n.exercise].timed) return ['You held it to the end.', 'If that felt easy, hold it ten seconds longer next time.'];
   return ['No red lights.', n.kg ? `If that felt easy, add ${n.kg} kg next time.` : `If that felt easy, do two more ${many(n.exercise)} a set next time.`];
 }
-/** What to do when the camera can't see enough of you to start. Shown under the exercise's name. */
-export const NEEDS: Record<Need, string> = {
-  nobody: 'I can’t see you yet. Step in front of the camera.', feet: 'I can’t see your feet. Step back a little.', knees: 'I can’t see your knees. Step back a little.', hips: 'I can’t see your hips. Step back a little.',
-  arms: 'I can’t see your arms. Step back, or turn so they’re in view.', back: 'You’re too close. Take a big step back.', left: 'Step to your left.', right: 'Step to your right.', still: 'I can see you. Hold your start position for a moment.',
-  unsure: 'I can’t see you clearly. Step back until your whole body is in the picture.', dark: 'It’s too dark for me to see you. Turn on a light in front of you.', behind: 'There’s a bright light behind you. Close the curtain, or turn the camera.',
-  covered: 'I can’t see anything. Is something covering the camera?', stand: 'I can’t find you down there. Stand up for a moment, then get back down.',
+/** What to do when the camera can't see enough of you to start, in as few words as it takes to read from three steps away, and why. */
+export const NEEDS: Record<Need, [todo: string, why: string]> = {
+  nobody: ['Step into the picture.', 'I can’t see you yet.'], feet: ['Step back a little.', 'I can’t see your feet.'], knees: ['Step back a little.', 'I can’t see your knees.'], hips: ['Step back a little.', 'I can’t see your hips.'],
+  arms: ['Show me your arms.', 'Step back, or turn until they’re in view.'], back: ['Take a big step back.', 'You’re too close.'], left: ['Step to your left.', 'I only see part of you.'], right: ['Step to your right.', 'I only see part of you.'],
+  still: ['Hold still.', 'I can see you. Stay in your start position for a moment.'], unsure: ['Step back.', 'I can’t see you clearly. Get your whole body in the picture.'],
+  dark: ['Turn on a light.', 'It’s too dark for me to see you. A lamp in front of you works best.'], behind: ['Cover the light behind you.', 'It’s too bright. Close the curtain, or turn the camera.'],
+  covered: ['Uncover the camera.', 'I can’t see anything.'], stand: ['Stand up for a moment.', 'I can’t find you down there. Get back down once I have you.'],
 };
+/** What the list says about the light. */
+export const LIGHT = { good: 'Light', dark: 'More light would help', behind: 'Bright light behind you', covered: 'Camera covered' } as const;
 export const PLACE = { side: 'Turn side-on to the camera', front: 'Face the camera', angle: 'Turn a little to one side' } as const;
 /** What to expect from the coach, said before you start. */
 export const TRUST = { checked: '', counts: ' Counting only for now, with corrections off.', new: ' Less tested on real people so far.' } as const;
@@ -71,6 +73,6 @@ export function bestText({ ex, kit, measure, value, reps, was, wasReps }: Best):
 export const clock = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : String(Math.max(0, Math.ceil(s))));
 /** What each choice means for your ears and your screen. */
 export const COACH: Record<Mode, string> = { full: 'Counts, corrects and encourages out loud.', numbers: 'Only counts out loud. Corrections stay on screen.', silent: 'No sound. The count and corrections stay on screen.' };
-export const HELD: Record<Why, string> = { you: 'Paused', nobody: 'Paused. I can’t see you.', legs: 'Paused. I can’t see your legs. Step back a little.' };
-/** The parts of you the camera check ticks off, from the top down. */
-export const PARTS: readonly (readonly [keyof typeof J, string])[] = [['shoulder', 'Shoulders'], ['elbow', 'Elbows'], ['wrist', 'Hands'], ['hip', 'Hips'], ['knee', 'Knees'], ['ankle', 'Feet']];
+export const HELD: Record<Why, [what: string, why: string]> = { you: ['Paused', ''], nobody: ['Paused', 'I can’t see you. Step back into the picture.'], legs: ['Paused', 'I can’t see your legs. Step back a little.'] };
+/** The parts of you the camera check ticks off. */
+export const PART: Record<Part, string> = { shoulder: 'Shoulders', elbow: 'Elbows', wrist: 'Hands', hip: 'Hips', knee: 'Knees', ankle: 'Feet' };

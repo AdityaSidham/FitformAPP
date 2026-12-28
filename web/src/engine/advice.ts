@@ -1,5 +1,5 @@
 // What to tell you when the camera can't see you well enough: more light, a step back, or just stepping in front of it.
-import type { Reading } from '../light';
+import type { Reading, Wrong } from '../light';
 import type { Exercise } from './exercises';
 import { J, type Frame, type Landmark } from './geometry';
 import type { Person } from './person';
@@ -13,11 +13,11 @@ const PATIENT = 5, FLOOR = 6; // seconds before it blames the light when nobody 
 const RECENT = 0.4, LEAD = 0.1; // seconds it looks back to see what's wrong most of the time, and by how much that has to lead
 const REPEAT = 7; // seconds between saying it out loud
 
-/** What would help it to be sure of you. Null once it is. `floor` is for exercises you do lying down. */
-export function help(person: Person, raw: Frame | null, light: Reading | null, floor = false): Need | null {
+/** What would help it to be sure of you. Null once it is. `floor` is for exercises you do lying down, and `ex` is the one it has to see you do. */
+export function help(person: Person, raw: Frame | null, light: Reading | null, floor = false, ex: Exercise | null = null): Need | null {
   if (person.state === 'sure') return null;
   if (light?.wrong === 'covered') return 'covered';
-  if (!person.doubt) return 'still'; // it's making sure
+  if (!person.doubt) return (ex && raw && missing(ex, raw)) ?? 'still'; // it's making sure
   if (light?.wrong && (person.doubt !== 'nobody' || person.waited > PATIENT)) return light.wrong;
   if (floor && person.waited > FLOOR) return 'stand';
   return person.doubt === 'nobody' || !raw ? 'nobody' : place(raw) ?? 'unsure';
@@ -40,6 +40,33 @@ export function missing(ex: Exercise, frame: Frame): Need | null {
   if (weak.includes(J.knee)) return 'knees';
   if (weak.includes(J.ankle)) return 'feet';
   return weak.length ? 'arms' : 'still';
+}
+
+/** The parts of you the camera check ticks off, from the top down. */
+export const PARTS = ['shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ankle'] as const;
+export type Part = (typeof PARTS)[number];
+const ASKED: Partial<Record<Need, Part[]>> = { feet: ['ankle'], back: ['ankle'], knees: ['knee'], hips: ['hip'], arms: ['wrist', 'elbow'] }, FINE = new Set<unknown>([null, 'still']), UNKNOWN = new Set<unknown>([undefined, 'nobody', 'unsure', 'covered', 'stand', 'dark', 'behind']);
+/** Which parts get a tick. The advice on screen comes first, so the two never disagree: nothing is ticked before it's sure there's somebody,
+ *  never the part it's asking for, and everything once you can start. */
+export function ticks(needs: Need | null | undefined, parts: readonly Part[], inView: (p: Part) => boolean): Partial<Record<Part, boolean>> {
+  const ok: Partial<Record<Part, boolean>> = {}; for (const p of parts) ok[p] = FINE.has(needs) || (!UNKNOWN.has(needs) && inView(p));
+  if (FINE.has(needs) || UNKNOWN.has(needs)) return ok;
+  const asked = (ASKED[needs!] ?? []).filter(p => parts.includes(p)); if (asked.length && asked.every(p => ok[p])) ok[asked[0]] = false;
+  if (parts.every(p => ok[p])) ok[parts[parts.length - 1]] = false;
+  return ok;
+}
+/** What's wrong with the light, for the same list. Undefined without a camera. */
+export const lamp = (needs: Need | null | undefined, light: Reading | null): Wrong | null | undefined => light ? (needs === 'dark' || needs === 'behind' || needs === 'covered' ? needs : light.wrong) : undefined;
+
+/** Something that only changes once it has been different for this many seconds. */
+export class Settled<T> {
+  private since: number | null = null; private next: T;
+  constructor(public now: T, private wait: number) { this.next = now; }
+  see(v: T, t: number): T {
+    if (v === this.now) this.since = null; else if (this.since === null || v !== this.next) { this.next = v; this.since = t; }
+    if (this.since !== null && t - this.since >= this.wait) { this.now = this.next; this.since = null; }
+    return this.now;
+  }
 }
 
 const LINES: Partial<Record<Need, string>> = { knees: 'body', hips: 'body' };
