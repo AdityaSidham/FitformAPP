@@ -228,10 +228,12 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
     <dl class="best" id="best" hidden>
       <div><dt>Range</dt><dd id="best-range"></dd></div><div><dt>Speed</dt><dd id="best-speed"></dd></div><div><dt>Left and right</dt><dd id="best-sides"></dd></div>
     </dl>
+    <div id="live-replay">
     <div class="replay" id="replay">
       <p id="replay-title"></p>
       <label class="scrub"><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Move through the rep"></label>
       <div class="views"><button id="play" type="button">Pause replay</button><span role="group" aria-label="Look from"><button type="button" data-look="front" aria-pressed="false">Front</button><button type="button" data-look="side" aria-pressed="false">Side</button><button type="button" data-look="top" aria-pressed="false">Top</button></span></div>
+    </div>
     </div>
     <p class="words" id="words" aria-live="polite"></p>
     <div class="after">
@@ -242,10 +244,15 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
   </section>
   <div class="ring" id="ring" hidden><span>Keep it up</span></div>
 
-  <section class="done" data-in="done" aria-labelledby="done-title">
-    <h2 id="done-title" tabindex="-1"></h2>
-    <ol id="sets"></ol>
-    <p class="note" id="kept"></p>
+  <section class="sheet" data-in="done" aria-labelledby="done-title">
+    <div class="roll">
+      <h2 id="done-title" tabindex="-1"></h2>
+      <p class="lifted" id="lifted" hidden></p>
+      <div class="todo" id="todo"><b id="todo-what"></b><p><span id="todo-how"></span> <button class="plain" id="todo-show" type="button">Show me</button></p></div>
+      <ol class="cards" id="sets"></ol>
+      <p class="note" id="kept"></p>
+    </div>
+    <div id="done-replay"></div>
     <div class="go-row"><button class="go" id="again" type="button">Go again</button><button class="plain" id="change" type="button">Change the workout</button></div>
   </section>
 

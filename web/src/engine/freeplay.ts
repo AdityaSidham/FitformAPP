@@ -13,6 +13,8 @@ export interface Compared {
   seconds: number; /** Your usual rep. */ usual: number;
   /** Each side's share of the stronger one, or null when only one side works or the camera can't see both. */
   sides: { left: number; right: number } | null;
+  /** When it began and ended, for showing it again. */
+  start: number; end: number;
 }
 export interface FreeSet { exercise: ExerciseId | null; name: string; reps: Compared[] }
 export type PlayEvent =
@@ -114,7 +116,7 @@ export class FreePlay {
     this.far.push(reach(r, L));
     // One wild rep shouldn't become the best that every other rep is held to.
     const top = [...this.far].sort((a, b) => b - a), best = top.length > 3 && top[0] > top[1] * 1.15 ? top[1] : top[0], seconds = r.end - r.start;
-    const c: Compared = { range: best > 0.01 ? Math.min(1, this.far[this.far.length - 1] / best / shown(r)) : null, seconds, usual: median([...this.set!.reps.map(x => x.seconds), seconds]), sides: this.twoSided ? sides(r, L) : null };
+    const c: Compared = { range: best > 0.01 ? Math.min(1, this.far[this.far.length - 1] / best / shown(r)) : null, seconds, usual: median([...this.set!.reps.map(x => x.seconds), seconds]), sides: this.twoSided ? sides(r, L) : null, start: r.start, end: r.end };
     this.set!.reps.push(c);
     return c;
   }

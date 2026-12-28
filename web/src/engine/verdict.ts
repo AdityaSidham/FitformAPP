@@ -21,10 +21,12 @@ export const check = (ex: Exercise, r: Rep, usual: number): Checked => (ex.trust
 export const found = (c: Checked) => (Object.entries(c) as [Reason, Check][]).filter(([, made]) => made).map(([w]) => w);
 
 const NONE = {} as Rep['far'], BLANK = { far: NONE, first: NONE, most: NONE, least: NONE, back: NONE } as Rep;
+/** Everything that can go wrong in an exercise, worst first. */
+export const reasons = (ex: Exercise): Reason[] => [...(Object.keys(ex.checks(BLANK, Infinity)) as Reason[]), ...(ex.brisk || ex.timed ? [] : ['drop' as const])];
 /** The lights an exercise has. The others have nothing they could go by. */
 export function lightsFor(ex: Exercise): LightName[] {
   if (ex.trust === 'counts' || ex.timed) return [];
-  const has = Object.keys(ex.checks(BLANK, Infinity)) as Reason[]; if (!ex.brisk) has.push('drop');
+  const has = reasons(ex);
   return LIGHTS.filter(l => has.some(w => lightOf(w) === l));
 }
 
@@ -46,9 +48,12 @@ export interface Noted {
   far: number | null;
   /** Seconds on the way down and on the way up, and null when they can't be trusted. */
   down: number | null; up: number | null;
-  start: number; end: number;
+  /** What it was judged by, for showing it again. */
+  rep: Rep; usual: number;
 }
-export function noted(ex: Exercise, r: Rep, c: Checked, sure: Reason[]): Noted {
+export function noted(ex: Exercise, r: Rep, c: Checked, sure: Reason[], usual = Infinity): Noted {
   const known = clear(r) && ex.trust !== 'counts', time = (s: number) => (known && s > 0.05 && s < LONG ? Math.round(s * 10) / 10 : null), [down, up] = ex.lowersFirst ? [r.peak - r.start, r.end - r.peak] : [r.end - r.peak, r.peak - r.start];
-  return { full: r.full, lights: judge(ex, r, c, sure), why: sure, far: known ? Math.round(r.extreme) : null, down: time(down), up: time(up), start: r.start, end: r.end };
+  // A counted rep may have turned between two pictures, so it got at least as far as it had to. And rounding never carries one over the line.
+  const line = ex.full - ex.dir * ex.grace, near = Math.round(r.extreme), past = (near - line) * ex.dir, far = r.full ? (past < 0 ? line : near) : past >= 0 ? line - ex.dir : near;
+  return { full: r.full, lights: judge(ex, r, c, sure), why: sure, far: known ? far : null, down: time(down), up: time(up), rep: r, usual };
 }

@@ -1,7 +1,8 @@
 // Every word the screens say about an exercise or a mistake.
-import type { Exercise, ExerciseId, FaultId } from '../engine/exercises';
+import { EXERCISES, type Exercise, type ExerciseId, type FaultId } from '../engine/exercises';
 import type { J } from '../engine/geometry';
 import type { Need } from '../engine/advice';
+import type { Next } from '../engine/review';
 import type { Why } from '../engine/session';
 import type { LightName, Reason } from '../engine/verdict';
 import type { Mode } from '../voice/player';
@@ -18,6 +19,23 @@ export const FAULTS: Record<FaultId, [wrong: string, fix: string]> = {
 export const REASONS: Record<Reason, [wrong: string, fix: string]> = { ...FAULTS, drop: ['Too fast on the way down', 'Count to two while you go down.'] };
 /** What the three lights are called. Only some exercises are about how deep you go. */
 export const lightName = (l: LightName, ex: Exercise) => (l === 'form' ? 'Form' : l === 'control' ? 'Control' : ex.depth ? 'Depth' : 'Range');
+/** The same as something that happened. "on 3 of 12 squats" follows. */
+const HAPPENED: Record<Reason, string> = {
+  shallow: 'You stopped too high', knees: 'Your knees caved in', lean: 'You tipped forward', lockout: 'You didn’t straighten your arms', arch: 'You leaned back', short: 'You stopped short', swing: 'You swung the weight', elbows: 'Your elbows drifted forward',
+  hinge: 'You didn’t go low enough', stand: 'You didn’t stand all the way up', away: 'The weight drifted away from you', pull: 'You didn’t pull far enough', rise: 'Your chest came up', raise: 'You didn’t lift high enough', chest: 'You didn’t go low enough',
+  sag: 'Your hips sagged', pike: 'Your hips were too high', reach: 'Your hands didn’t go high enough', wide: 'You didn’t jump your feet wide enough', sit: 'You didn’t sit all the way up', drive: 'You didn’t lift your hips high enough', drop: 'You went down too fast',
+};
+/** More than one of an exercise. */
+export const many = (ex: ExerciseId) => { const n = EXERCISES[ex].name.toLowerCase(); return n.endsWith('s') ? `${n}es` : `${n}s`; };
+/** What to work on, and how. */
+export function toDo(n: Next): [title: string, text: string] {
+  if (n.kind === 'fix') return [`${HAPPENED[n.why]} ${n.of ? `on ${n.n} of ${n.of} ${many(n.exercise)}` : `${n.n === 1 ? 'once' : n.n === 2 ? 'twice' : `${n.n} times`} in the ${EXERCISES[n.exercise].name.toLowerCase()}`}.`, REASONS[n.why][1]];
+  if (n.kind === 'unseen') { const place = PLACE[EXERCISES[n.exercise].stand]; return [`I couldn’t judge your ${lightName(n.light, EXERCISES[n.exercise]).toLowerCase()} on ${n.n} of ${n.of} ${many(n.exercise)}.`, `Next time, ${place[0].toLowerCase()}${place.slice(1)}.`]; }
+  if (n.kind === 'counted') return ['Only counted for now.', `I can’t judge ${many(n.exercise)} well enough yet to correct them.`];
+  if (n.kind === 'steady') return ['No red lights.', 'You stopped early. Finish every set before you make it harder.'];
+  if (EXERCISES[n.exercise].timed) return ['You held it to the end.', 'If that felt easy, hold it ten seconds longer next time.'];
+  return ['No red lights.', n.kg ? `If that felt easy, add ${n.kg} kg next time.` : `If that felt easy, do two more ${many(n.exercise)} a set next time.`];
+}
 /** What to do when the camera can't see enough of you to start. Shown under the exercise's name. */
 export const NEEDS: Record<Need, string> = {
   nobody: 'I can’t see you yet. Step in front of the camera.', feet: 'I can’t see your feet. Step back a little.', knees: 'I can’t see your knees. Step back a little.', hips: 'I can’t see your hips. Step back a little.',

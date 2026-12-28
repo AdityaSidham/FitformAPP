@@ -51,8 +51,10 @@ async function open({ args = [], context = big, search = '?still', quiet = /$^/,
   page.on('response', r => { if (r.status() >= 400 && !quiet.test(r.url())) missing.push(r.url()); });
   await before?.(page, c);
   await page.addInitScript(() => {
-    const G = WebGL2RenderingContext.prototype; window.pen = true;
-    for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear']) { const keep = G[k]; G[k] = function (...a) { if (window.pen || this.canvas?.id !== 'stage') return keep.apply(this, a); }; }
+    // With the pen off, nothing is drawn on the screen or into the shadows, because that takes long without a graphics card. What's drawn once while loading, like the light in a room, still is.
+    const G = WebGL2RenderingContext.prototype, { bindFramebuffer: bind, viewport: port } = G; window.pen = true;
+    G.bindFramebuffer = function (kind, into) { if (kind !== this.READ_FRAMEBUFFER) this.into = into; return bind.call(this, kind, into); }; G.viewport = function (x, y, w, h) { this.wide = w; return port.call(this, x, y, w, h); };
+    for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear']) { const keep = G[k]; G[k] = function (...a) { if (window.pen || this.canvas?.id !== 'stage' || (this.into && this.wide < 1000)) return keep.apply(this, a); }; }
     window.freeze = { on: false, worst: 0, after: '', ours: 0, what: '' }; { let was = performance.now(); (function f() { const n = performance.now(); if (freeze.on && n - was > freeze.worst) { freeze.worst = n - was; const e = window.heard?.at(-1); freeze.after = e ? `${e.type} ${e.line ?? e.phase ?? ''}`.trim() : 'loading'; } was = n; requestAnimationFrame(f); })();
       new PerformanceObserver(l => { for (const e of l.getEntries()) for (const s of e.scripts) if (freeze.on && s.duration > freeze.ours) { freeze.ours = s.duration; freeze.what = `${s.invoker} after ${window.heard?.at(-1)?.type}`; } }).observe({ type: 'long-animation-frame' }); }
     window.heard = []; document.addEventListener('coach', e => window.heard.push({ ...e.detail, at: performance.now() }));
@@ -192,8 +194,10 @@ const tests = {
       const said = await t.said(), cut = said.filter((s, i) => /got|name/.test(s.line) && said[i + 1]?.at - s.at < 900).map(s => s.line);
       check(`${name}: finishes introducing each movement`, !cut.length, cut.length ? `cut off: ${cut.join(' ')}` : 'none cut off');
       await t.shot(name.replaceAll(' ', '-')); // last, because drawing a picture freezes a machine without a graphics card
-      await t.page.click('#end'); const rows = await t.page.$$eval('#sets li', l => l.map(x => x.textContent));
+      await t.page.click('#end'); await t.page.waitForTimeout(900); const rows = await t.page.$$eval('#sets > li', l => l.map(x => x.textContent));
       check(`${name}: ends with both movements`, rows.length === 2 && /7 reps/.test(rows[0]), rows.join(' | '));
+      const cols = await t.page.$$eval('#sets > [data-open] [role=radio]', l => l.map(c => c.getAttribute('aria-label'))); check(`${name}: compares every rep with your best one`, cols.length === 7 && cols.some(l => /your fullest one/.test(l)) && cols.some(l => /\d\d% as far/.test(l)), cols.join(' '));
+      check(`${name}: any rep can be watched again`, await t.page.isVisible('#replay')); await t.shot(`${name.replaceAll(' ', '-')}-done`);
       clean(name, t); await t.browser.close();
     }
   },
@@ -436,10 +440,29 @@ async function workout(name, options, short = false, also) {
     await t.until(() => heard.filter(e => e.type === 'summary').length > 1); await t.page.waitForTimeout(500); await t.page.click('#skip');
     await t.until(() => document.body.dataset.view === 'done');
   }
-  const rows = await t.page.$$eval('#sets li', l => l.map(x => x.textContent)), title = await t.text('done-title');
+  const rows = await t.page.$$eval('#sets > li', l => l.map(x => x.textContent)), title = await t.text('done-title');
   check(`${name}: ends with the results`, short ? title === '6 reps' : title === '17 reps' && rows.length === 3, `${title}: ${rows.join(' | ')}`);
   if (!short) {
-    await t.shot(`${name.replaceAll(' ', '-')}-done`);
+    await t.page.waitForTimeout(1200); await t.shot(`${name.replaceAll(' ', '-')}-done`);
+    const at = () => t.page.evaluate(() => { const li = document.querySelector('#sets > [data-open]'), cols = [...li.querySelectorAll('[role=radio]')]; return { set: [...li.parentElement.children].indexOf(li), rep: cols.findIndex(c => c.getAttribute('aria-checked') === 'true'), about: li.querySelector('.about').textContent, calls: cols.map(c => [...c.querySelectorAll('.bulb')].map(b => b.dataset.call ?? 'dark').join(' ')), focus: cols.indexOf(document.activeElement) }; });
+    const first = await at(), todo = await t.text('todo-what');
+    check(`${name}: says what to work on, and opens the set that shows it`, todo === 'Your knees caved in on 2 of 13 squats.' && first.set === 0 && first.rep === 3 && /knees caving in/.test(first.about), `${todo} Set ${first.set + 1}, rep ${first.rep + 1}: ${first.about}`);
+    check(`${name}: every rep has its own lights`, first.calls.join() === 'good good good,bad good good,good good good,good bad good,good bad good,good good good,good good good', first.calls.join(', '));
+    const headline = await t.page.evaluate(() => { const r = document.getElementById('done-title').getBoundingClientRect(), s = document.querySelector('.roll').getBoundingClientRect(), t = document.getElementById('todo').getBoundingClientRect(); return { seen: r.top >= s.top - 1 && t.bottom <= s.bottom + 1, gap: Math.round(t.top - r.bottom) }; });
+    check(`${name}: opens on the headline and what to work on`, headline.seen, JSON.stringify(headline));
+    const broken = await t.page.$$eval('#sets > [data-open] .names i, #sets > [data-open] .names > span:not(.deep, .pace)', l => l.filter(e => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map(b => Math.round(b.top))).size > 1; }).map(e => e.textContent)); check(`${name}: every name fits on one line`, !broken.length, broken.join(', '));
+    const lined = await t.page.evaluate(() => { const li = document.querySelector('#sets > [data-open]'), y = e => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }, names = [...li.querySelectorAll('.names > span')].slice(1, 4), bulbs = [...li.querySelectorAll('.col .bulb')].slice(0, 3); return names.map((n, i) => Math.round(y(n) - y(bulbs[i]))); });
+    check(`${name}: every light is next to its name`, lined.length === 3 && lined.every(d => Math.abs(d) < 3), lined.join(', '));
+    const moving = await t.page.evaluate(async () => { const s = document.getElementById('scrub'), a = Number(s.value); await new Promise(r => setTimeout(r, 900)); return Number(s.value) - a; });
+    check(`${name}: the athlete does that rep again`, await t.page.isVisible('#replay') && moving !== 0, `moved by ${moving}`);
+    const named = await t.text('replay-title'); check(`${name}: the replay says what went wrong`, named === 'Squat, set 1, rep 4: knees caving in', named); check(`${name}: Show me stays away while that rep is on`, !(await t.page.isVisible('#todo-show')));
+    await t.page.locator('#sets [aria-checked=true]').focus(); await t.page.keyboard.press('ArrowRight'); await t.page.keyboard.press('ArrowRight'); const next = await at();
+    check(`${name}: arrow keys go through the reps`, next.rep === 5 && next.focus === 5 && /nothing to fix/.test(next.about), `rep ${next.rep + 1}: ${next.about}`);
+    await t.page.locator('#sets .fold').nth(2).click(); const third = await at(); check(`${name}: opening another set closes this one`, third.set === 2 && /swinging the weight/.test(third.about) && (await t.page.$$('#sets > [data-open]')).length === 1, `set ${third.set + 1}: ${third.about}`);
+    await t.page.click('#todo-show'); const back = await at(); check(`${name}: Show me goes back to it`, back.set === 0 && back.rep === 3 && back.focus === 3, `set ${back.set + 1}, rep ${back.rep + 1}, the keys go on from rep ${back.focus + 1}`);
+    const more = await t.page.evaluate(async () => { const r = document.querySelector('.roll'), next = () => new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f))), long = r.scrollHeight - r.clientHeight > 8; r.scrollTop = 0; await next(); const top = r.dataset.more !== undefined; r.scrollTop = 1e5; await next(); return { long, top, end: r.dataset.more !== undefined }; }); check(`${name}: shows when there's more below`, more.top === more.long && !more.end, JSON.stringify(more));
+    const fits = await t.page.evaluate(() => { const r = document.getElementById('again').getBoundingClientRect(), p = document.getElementById('replay').getBoundingClientRect(); return { below: r.bottom <= innerHeight, wide: document.documentElement.scrollWidth <= innerWidth && p.right <= innerWidth && p.left >= 0, small: [...document.querySelectorAll('#sets [data-open] [role=radio], #sets .fold, #replay button')].filter(b => { const s = b.getBoundingClientRect(); return s.height < 24 || s.width < 24; }).length }; });
+    check(`${name}: the buttons stay in view and are big enough to hit`, fits.below && fits.wide && !fits.small, JSON.stringify(fits));
     const said = await t.said(), keys = said.map(s => s.line), d = delays(said), lost = inOrder(keys, ['intro.squat', 'ready', 'count.1', 'cue.shallow', 'count.2', 'praise.fixed', 'count.3', 'cue.knees', 'last', 'count.6', 'set.done', 'talk.all.6', 'next.last', 'count.6', 'intro.curl', 'cue.swing', 'last', 'finish']);
     check(`${name}: says the right things in order`, !lost, lost ? `no ${lost} in ${keys.join(' ')}` : `${keys.length} lines`);
     check(`${name}: cues start within 200 ms`, d.length > 10 && d.at(-1) <= 200, `median ${Math.round(d[d.length >> 1])} ms, slowest ${Math.round(d.at(-1))} ms, ${d.length} cues`);

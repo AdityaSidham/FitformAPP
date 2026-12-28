@@ -14,6 +14,7 @@ export interface Block { exercise: ExerciseId; sets: number; reps: number; rest:
 /** The facts about one set. The coach may only quote numbers found in here. */
 export interface SetSummary {
   exercise: ExerciseId; name: string;
+  weight?: number; kit?: Kit; /** The depth you chose. */ depth?: number;
   set: number; sets: number;
   target: number; reps: number; notCounted: number;
   /** Counted in seconds instead of reps. */
@@ -71,7 +72,7 @@ export class Session {
   private hold = { from: 0, lost: 0 }; private sight = new Sight(); private seenAt = 0; private legsAt = 0; private fineSince: number | null = null; private trusting = false;
 
   private cues!: CuePicker;
-  private log: { rep: Rep; faults: FaultId[]; checked: Checked }[] = [];
+  private log: { rep: Rep; faults: FaultId[]; checked: Checked; usual: number }[] = [];
   private notice = new Notice(); private early: number[] = []; private tipped = false; private hurried = 0;
   private lastMove = 0;
   private warned = false;
@@ -238,7 +239,7 @@ export class Session {
   }
 
   /** Checks a rep and writes it down. */
-  private look(rep: Rep): Checked { const c = check(this.exercise, rep, this.expect(rep)); this.log.push({ rep, faults: found(c).filter(isFault), checked: c }); return c; }
+  private look(rep: Rep): Checked { const usual = this.expect(rep), c = check(this.exercise, rep, usual); this.log.push({ rep, faults: found(c).filter(isFault), checked: c, usual }); return c; }
 
   private judge(t: number, rep: Rep, out: SessionEvent[]) {
     const c = this.look(rep), wrong = found(c), said = this.cues.next(wrong, rep.full), { sure } = said;
@@ -272,13 +273,14 @@ export class Session {
     if (ex.timed) for (const id of this.slips) faults[id] = (faults[id] ?? 0) + 1;
     const slipped = this.slips.length > 0; this.slips = [];
     const worst = (Object.entries(faults) as [FaultId, number][]).sort((a, b) => b[1] - a[1])[0], drops = this.log.filter(l => l.checked.drop).length, holds = (w: Reason) => (isFault(w) ? !!faults[w] : drops > 1);
+    const { weight, kit, depth } = this.current;
     return {
-      exercise: ex.id, name: ex.name, set: this.set, sets: this.current.sets,
+      exercise: ex.id, name: ex.name, ...(weight !== undefined && { weight, kit }), ...(depth !== undefined && { depth }), set: this.set, sets: this.current.sets,
       target: this.current.reps, reps: this.reps, notCounted: all.length - full.length,
       range: round(mean(all.map(r => r.extreme))), fullRange: ex.full,
       lowerSeconds: round(mean(lowers), 1), liftSeconds: round(mean(lifts), 1),
       slowdown: lifts.length >= 3 ? Math.max(0, round((lifts[lifts.length - 1] / Math.min(...lifts) - 1) * 100)) : 0,
-      faults, mainFault: worst && (worst[1] >= 2 || slipped) ? worst[0] : null, list: this.log.map(l => noted(ex, l.rep, l.checked, found(l.checked).filter(holds))), ...(ex.timed && { timed: true }),
+      faults, mainFault: worst && (worst[1] >= 2 || slipped) ? worst[0] : null, list: this.log.map(l => noted(ex, l.rep, l.checked, found(l.checked).filter(holds), l.usual)), ...(ex.timed && { timed: true }),
     };
   }
 
