@@ -115,16 +115,22 @@ body[data-view='pick'] [data-in~='pick'], body[data-view='past'] [data-in~='past
 .count.unsure { opacity: 0.45; }
 .hint { font: 750 clamp(30px, 3.7vw, 54px) / 1.02 var(--show); font-stretch: 105%; letter-spacing: -0.025em; margin: 14px 0 16px; text-wrap: balance; }
 .hint:empty, body[data-phase='set'] #hint { display: none; }
-body:is([data-phase='framing'], [data-phase='loading']) :is(.count, .lamps, .best) { display: none; }
-.lamps { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 7px; min-height: 22px; }
-.lamps li { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); }
-.lamps li[data-call='good'] { background: var(--ink); border-color: var(--ink); animation: lamp 0.4s cubic-bezier(0.3, 2, 0.5, 1); }
-.lamps li[data-call='bad'] { background: var(--red); border-color: var(--red); animation: lamp 0.4s cubic-bezier(0.3, 2, 0.5, 1); }
-@keyframes lamp { from { transform: scale(0.3); } }
+body:is([data-phase='framing'], [data-phase='loading']) :is(.count, .calls, .lamps, .best) { display: none; }
+/* The three lights for your last rep. A red one has a cross in it, for people who can't tell it by its colour. */
+@property --on { syntax: '<number>'; inherits: true; initial-value: 1; }
+.calls { list-style: none; padding: 0; display: flex; gap: 10px 26px; margin: 2px 0 18px; font-size: 21px; }
+.calls li { display: flex; align-items: center; gap: 10px; color: var(--soft); }
+.calls li::before { content: ''; width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); transform: scale(var(--on)); }
+.calls [data-call] { color: var(--ink); font-weight: 650; } .calls [data-call='good']::before { background: var(--ink); border-color: var(--ink); }
+.calls [data-call='bad']::before { border-color: var(--red); background: linear-gradient(45deg, #0000 45.5%, #fff 0 54.5%, #0000 0) 50% / 17px 17px no-repeat, linear-gradient(-45deg, #0000 45.5%, #fff 0 54.5%, #0000 0) 50% / 17px 17px no-repeat, var(--red); }
+/* A mark for every rep. The ones that didn't count stop short, like the rep did. */
+.lamps { list-style: none; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; min-height: 26px; }
+.lamps li { width: 10px; height: 26px; border-radius: 3px; border: 2px solid var(--line); }
+.lamps li[data-call='good'] { background: var(--ink); border-color: var(--ink); }
+.lamps li[data-call='bad'] { height: 14px; background: var(--red); border-color: var(--red); }
 .wrong { margin-top: 16px; font-size: 19px; max-width: 34ch; }
 .wrong strong { display: block; font: 800 30px/1.08 var(--show); font-stretch: 104%; letter-spacing: -0.02em; color: var(--bad); }
-.wrong span::after { content: ' Blue shows the right way.'; color: var(--good); font-weight: 600; }
-body[data-flat] .wrong span::after { content: none; }
+.wrong[data-blue] span::after { content: ' Blue shows the right way.'; color: var(--good); font-weight: 600; }
 .words { min-height: 1.45em; margin-top: 14px; max-width: 34ch; font-size: 19px; color: var(--soft); }
 .best { display: flex; gap: 26px; margin-top: 14px; }
 .best dt { color: var(--soft); font-size: 16px; }
@@ -132,7 +138,7 @@ body[data-flat] .wrong span::after { content: none; }
 .best .low { color: var(--bad); }
 
 /* From three steps away you read one thing at a time, so only the most important message shows. */
-body[data-held] :is(#hint, #check, .sight, .words, .wrong, .lamps, .best, .replay, .after), body:has(#sight:not([hidden])) :is(#hint, .words, .best), #hint:not(:empty) ~ .words, #wrong:not([hidden]) ~ .words { display: none; }
+body[data-held] :is(#hint, #check, .sight, .words, .wrong, .calls, .lamps, .best, .replay, .after), body:has(#sight:not([hidden])) :is(#hint, .words, .best), #hint:not(:empty) ~ .words, #wrong:not([hidden]) ~ .words { display: none; }
 body[data-phase='set'] #hint:not(:empty) { display: block; }
 .sight { font: 750 clamp(26px, 3vw, 44px) / 1.05 var(--show); font-stretch: 105%; letter-spacing: -0.02em; margin: 14px 0; text-wrap: balance; }
 .hand { display: none; margin-top: 14px; font-size: 20px; color: var(--soft); max-width: 34ch; }
@@ -150,7 +156,7 @@ body[data-held] .count { font-size: clamp(110px, min(17vw, 30vh), 250px); }
 
 .replay { display: none; }
 body[data-view='rest'] .replay { display: block; }
-body[data-view='rest'] :is(.lamps, .wrong, .best) { display: none; }
+body[data-view='rest'] :is(.calls, .lamps, .wrong, .best) { display: none; }
 body[data-view='rest'] .count { font-size: clamp(110px, min(17vw, 30vh), 250px); }
 .replay p { text-wrap: balance; font: 750 24px/1.15 var(--show); font-stretch: 104%; letter-spacing: -0.015em; }
 .replay p em { font-style: normal; color: var(--bad); }
@@ -218,6 +224,8 @@ dialog h2 { font: 850 32px/1.05 var(--show); letter-spacing: -0.02em; } dialog p
   body[data-view='rest'] .count { font-size: 92px; }
   .after .go-row { margin-top: 6px; }
   .hint { font-size: 30px; }
+  .calls { font-size: 17px; gap: 6px 18px; margin: 0 0 12px; } .calls li { gap: 7px; } .calls li::before { width: 26px; height: 26px; }
+  .lamps { min-height: 20px; } .lamps li { height: 20px; } .lamps li[data-call='bad'] { height: 11px; }
   .words { margin-top: 8px; font-size: 17px; }
   .wrong { margin-top: 10px; font-size: 17px; } .wrong strong { font-size: 24px; }
   .best { gap: 18px; } .best dd { font-size: 20px; }

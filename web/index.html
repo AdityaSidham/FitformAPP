@@ -218,6 +218,7 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
       <div class="go-row"><button class="plain" id="anyway" type="button">Start anyway</button><button class="plain" id="sound" type="button">Test the sound</button></div>
     </div>
     <p class="count" id="count"><span id="number">0</span></p>
+    <ul class="calls" id="calls" aria-label="Your last rep" hidden></ul>
     <div class="held" id="held" hidden>
       <p class="hint" id="held-why" role="status"></p>
       <button class="go" id="resume" type="button">Resume</button>

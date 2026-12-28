@@ -1,8 +1,9 @@
 // Every word the screens say about an exercise or a mistake.
-import type { ExerciseId, FaultId } from '../engine/exercises';
+import type { Exercise, ExerciseId, FaultId } from '../engine/exercises';
 import type { J } from '../engine/geometry';
 import type { Need } from '../engine/advice';
 import type { Why } from '../engine/session';
+import type { LightName, Reason } from '../engine/verdict';
 import type { Mode } from '../voice/player';
 
 /** What's wrong, and what to do about it. */
@@ -13,6 +14,10 @@ export const FAULTS: Record<FaultId, [wrong: string, fix: string]> = {
   raise: ['Not high enough', 'Lift to shoulder height.'], chest: ['Not low enough', 'Bring your chest closer to the floor.'], sag: ['Hips sagging', 'Brace your stomach and lift your hips.'], pike: ['Hips too high', 'Bring them level with your shoulders.'],
   reach: ['Hands not high enough', 'Bring them together overhead.'], wide: ['Feet too close', 'Jump them wider than your shoulders.'], sit: ['Not sitting all the way up', 'Bring your chest to your knees.'], drive: ['Hips not high enough', 'Lift until your body makes a straight line.'],
 };
+/** Everything that can turn a light red. */
+export const REASONS: Record<Reason, [wrong: string, fix: string]> = { ...FAULTS, drop: ['Too fast on the way down', 'Count to two while you go down.'] };
+/** What the three lights are called. Only some exercises are about how deep you go. */
+export const lightName = (l: LightName, ex: Exercise) => (l === 'form' ? 'Form' : l === 'control' ? 'Control' : ex.depth ? 'Depth' : 'Range');
 /** What to do when the camera can't see enough of you to start. Shown under the exercise's name. */
 export const NEEDS: Record<Need, string> = {
   nobody: 'I can’t see you yet. Step in front of the camera.', feet: 'I can’t see your feet. Step back a little.', knees: 'I can’t see your knees. Step back a little.', hips: 'I can’t see your hips. Step back a little.',

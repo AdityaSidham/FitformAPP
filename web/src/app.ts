@@ -13,6 +13,7 @@ import { Session, type Block, type SessionEvent, type SetSummary, type Why } fro
 import { seen } from './engine/sight';
 import type { Build } from './engine/skeleton';
 import { talk } from './engine/talk';
+import { LIGHTS, lightsFor, type LightName, type Lights, type Reason } from './engine/verdict';
 import { Mirror } from './engine/track';
 import { Hands } from './hands';
 import type { Reading } from './light';
@@ -29,7 +30,7 @@ import { Past, when, type Row, type Workout } from './ui/past';
 import { picture } from './ui/picture';
 import type { Readout } from './ui/readout';
 import { beat, LOW } from './ui/rep';
-import { clock, COACH, FAULTS, HELD, NEEDS, PARTS, PLACE, plural } from './ui/words';
+import { clock, COACH, FAULTS, HELD, lightName, NEEDS, PARTS, PLACE, plural, REASONS } from './ui/words';
 import { Player, type Mode, type Said } from './voice/player';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T, all = (q: string) => [...document.querySelectorAll<HTMLElement>(q)], body = document.body;
@@ -173,7 +174,7 @@ async function begin(what: Kind, demo: boolean) {
     eyes = new Eyes(); mirror = show ? new Mirror(cast) : null; moments = []; log = []; $('hint').textContent = ''; $('words').textContent = '';
     const start = performance.now() / 1000;
     if (what === 'workout') { session = new Session(plan, null); live(); }
-    else { free = new FreePlay(); body.dataset.phase = 'ready'; if (mirror) show?.copy(mirror, null, { how: 'none', kg: 0 }); aim(); lamps(); }
+    else { free = new FreePlay(); body.dataset.phase = 'ready'; if (mirror) show?.copy(mirror, null, { how: 'none', kg: 0 }); aim(); lamps(); board(); }
     if (tracker) stop = watch(video, tracker, onFrame, e => { console.error(e); stash(); back(); note('The body tracker stopped. Reload the page and start again.'); });
     else {
       canvas.width = CAMERA.width; canvas.height = CAMERA.height; inset();
@@ -300,7 +301,7 @@ function live() {
   if (check) show?.perform(b.exercise, load(b), b.depth); else if (mirror) show?.copy(mirror, b.exercise, load(b)); // while you get into place, the athlete shows you the movement
   if (body.dataset.view !== 'live') go('live'); else aim();
   if (s.phase !== 'set') { moments = []; log = []; } sign(b);
-  lamps(); lights([null, null, null]);
+  lamps(); board();
 }
 
 function onFrame(raw: Frame | null, now: number, shot?: Shot, took = 0, light: Reading | null = null) {
@@ -337,8 +338,8 @@ function handle(events: SessionEvent[], since: number) {
     if (e.type === 'say') { say(e.line, e.urgent, since); if (e.urgent && e.line.startsWith('count')) spring(); }
     if (e.type === 'pause') held(e.why);
     if (e.type === 'rep') {
-      log.push({ rep: e.rep, faults: e.sure, usual: s.usual }); call(e.rep.full);
-      amiss(e.sure[0] ? { fault: e.sure[0], exercise: s.current.exercise, rep: { ...e.rep }, usual: s.usual } : null);
+      log.push({ rep: e.rep, faults: e.sure, usual: s.usual }); call(e.rep.full, e.lights);
+      amiss(e.sure[0] ? { fault: e.sure[0], exercise: s.current.exercise, rep: { ...e.rep }, usual: s.usual } : null); if (!e.sure[0] && e.why[0]) wrong(e.why[0]);
     }
     if (e.type === 'tip') { $('hint').textContent = 'Good reps. Take a little longer on the way down.'; setTimeout(() => { if (session === s && s.phase === 'set') $('hint').textContent = ''; }, 4500); }
     if (e.type === 'view' && s.phase === 'framing') $('hint').textContent = e.needs === 'still' ? `${PLACE[EXERCISES[s.current.exercise].stand]}. ${NEEDS[e.needs]}` : e.needs ? NEEDS[e.needs] : '';
@@ -362,31 +363,44 @@ function amiss(next: Fix | null) {
   if (next || fix) show?.correct(next);
   fix = next; wrong(next?.fault ?? null);
 }
-function wrong(fault: FaultId | null) { $('wrong').hidden = !fault; if (fault) { $('wrong-what').textContent = FAULTS[fault][0]; $('wrong-fix').textContent = FAULTS[fault][1]; } }
+function wrong(why: Reason | null) { $('wrong').hidden = !why; $('wrong').toggleAttribute('data-blue', !!fix && !!show); if (why) [$('wrong-what').textContent, $('wrong-fix').textContent] = REASONS[why]; }
 
 /* The numbers */
 
 const spring = () => { speed -= 9; };
-/** One lamp for each rep, like the referees' lights: lit when it counted, red when it didn't. */
+/** One mark for each rep: a tall one when it counted, a short red one when it didn't. */
 function lamps() {
   const n = session && !EXERCISES[session.current.exercise].timed ? session.current.reps : 0;
   $('lamps').replaceChildren(...Array.from({ length: n }, () => document.createElement('li')));
 }
-/** The referees' lights in the hall. A phone's screen is too narrow for them. */
-function lights(calls: (boolean | null)[]) { show?.stage.judge(body.dataset.room === 'hall' && innerWidth > 760 ? calls : null); }
-function call(good: boolean) {
+/** Puts up the lights this exercise has, all dark. */
+function board() {
+  const ex = session && EXERCISES[session.current.exercise], has = ex ? lightsFor(ex) : [], list = $('calls'); list.hidden = !has.length;
+  list.replaceChildren(...has.map(l => { const li = document.createElement('li'); li.dataset.light = l; li.append(lightName(l, ex!), Object.assign(document.createElement('span'), { className: 'unseen' })); return li; })); lights(null);
+}
+/** Lights them on the screen, where they stay for the next rep, and over the arena if there's room. Null puts them all out. */
+function lights(l: Lights | null) {
+  const list = [...$('calls').children] as HTMLElement[]; judged = l ? performance.now() : 0;
+  for (const li of list) {
+    const c = l?.[li.dataset.light as LightName] ?? null; if (c === null) delete li.dataset.call; else li.dataset.call = c ? 'good' : 'bad';
+    li.lastElementChild!.textContent = !l ? '' : c === null ? ', can’t tell' : c ? ', good' : ', not good';
+    if (c !== null && !calm) li.animate([{ '--on': 0.35 }, { '--on': 1 }], { duration: 380, easing: 'cubic-bezier(0.3, 2, 0.5, 1)' });
+  }
+  referees(l);
+}
+function referees(l: Lights | null) { show?.stage.judge($('calls').childElementCount && body.dataset.room === 'hall' && innerWidth > 760 ? LIGHTS.map(k => l?.[k] ?? null) : null); }
+function call(good: boolean, l: Lights) {
   const list = $('lamps'), next = [...list.children].find(l => !(l as HTMLElement).dataset.call) as HTMLElement | undefined, open = [...list.children].filter(l => (l as HTMLElement).dataset.call !== 'good').length;
   if (next) next.dataset.call = good ? 'good' : 'bad';
   // Reps counted before it was sure of you have no light of their own yet.
   for (const l of [...list.children] as HTMLElement[]) if (session && !l.dataset.call && [...list.children].filter(x => (x as HTMLElement).dataset.call === 'good').length < session.reps) l.dataset.call = 'good';
   if (!good && open) list.append(document.createElement('li')); // it didn't count, so there's still one to do
-  lights([good, good, good]); show?.stage.react(good ? 'good' : 'bad');
-  judged = performance.now();
+  lights(l); show?.stage.react(good ? 'good' : 'bad');
 }
 function numbers(dt: number) {
   for (let i = 0; i < 3; i++) { speed += ((bent - squash) * 300 - speed * 22) * (dt / 3); squash += speed * (dt / 3); }
   $('count').style.setProperty('--squash', squash.toFixed(3));
-  if (judged && performance.now() - judged > 2200) { judged = 0; if (session && session.phase !== 'rest') lights([null, null, null]); }
+  if (judged && bent > 0.35 && performance.now() - judged > 1200) { judged = 0; referees(null); } // the next rep is under way, so the referees are watching again
   const s = session, el = $('number'), put = (t: string) => { if (el.textContent !== t) el.textContent = t; };
   if (s?.phase === 'rest') put(clock(s.restLeft(performance.now() / 1000))); else if (s) put(String(s.reps)); else if (free) { put(String(free.reps || (free.counter.maybe ? free.counter.maybe : 0))); $('count').classList.toggle('unsure', !free.reps && free.counter.maybe > 0); }
   if (!free) $('count').classList.remove('unsure');

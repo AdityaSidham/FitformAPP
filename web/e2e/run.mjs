@@ -412,11 +412,17 @@ const tests = {
 async function workout(name, options, short = false, also) {
   const t = await open(options); await t.ready();
   if (options.context?.reducedMotion) check(`${name}: goes straight to the first screen`, await t.page.evaluate(() => heard[0].type === 'open' && heard[0].at < 60000 && !document.getElementById('title').style.getPropertyValue('--squash')));
+  await t.page.evaluate(() => { window.calls = []; document.addEventListener('coach', e => { if (e.detail.type === 'rep') setTimeout(() => calls.push([...document.querySelectorAll('#calls li')].map(l => (l.dataset.call ?? 'dark')).join(' ')), 40); }); });
   await t.page.click('#to-demo'); await also?.(t);
   await t.until(() => heard.some(e => e.type === 'rep' && e.faults.includes('shallow'))); await t.page.waitForTimeout(250);
   check(`${name}: points out the shallow rep`, await t.page.isVisible('#wrong') && (await t.text('wrong-what')) === 'Too shallow', await t.text('wrong-what'));
+  await t.until(() => Number(getComputedStyle(document.getElementById('count')).getPropertyValue('--squash')) > 0.6);
+  check(`${name}: the lights still say so on the way into the next rep`, (await t.page.$$eval('#calls li', l => l.map(x => x.dataset.call ?? 'dark'))).join(' ') === 'bad good good');
   if (!short) { await t.page.waitForTimeout(1300); await t.shot(`${name.replaceAll(' ', '-')}-mistake`); }
   await t.until(() => document.body.dataset.view === 'rest'); await t.page.waitForTimeout(400);
+  // One rep is too shallow, and in two the knees cave in. The first time that happens it could still be the camera's mistake.
+  const calls = await t.page.evaluate(() => calls.slice(0, 7)), all = 'good good good', want = [all, 'bad good good', all, 'good dark good', 'good bad good', all, all];
+  check(`${name}: three lights say what was right and wrong about each rep`, calls.join() === want.join(), calls.join(', '));
   const flat = await t.page.evaluate(() => document.body.dataset.flat !== undefined);
   check(`${name}: replays the rep to fix while you rest`, flat ? await t.page.isHidden('#replay') : /knees caving in/.test(await t.text('replay-title')), await t.text('replay-title'));
   if (!flat) {
