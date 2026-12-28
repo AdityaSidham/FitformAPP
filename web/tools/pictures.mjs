@@ -1,0 +1,86 @@
+// Draws the home page's pictures with the site's own athlete, so they always match the live ones.
+//   node tools/pictures.mjs              all of them
+//   node tools/pictures.mjs arena moves  just those
+// Makes public/home/*.webp and src/ui/pictures.json, which says how big the cut-outs are and where hip and knee are in each beat.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+
+const root = new URL('..', import.meta.url).pathname, wanted = process.argv.slice(2), does = name => !wanted.length || wanted.includes(name);
+mkdirSync(`${root}public/home`, { recursive: true });
+const server = await createServer({ root, logLevel: 'error', server: { port: 0, host: '127.0.0.1', hmr: false, watch: null } }); await server.listen();
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await browser.newPage();
+page.on('pageerror', e => { console.error(e); process.exitCode = 1; });
+await page.route('**/blank', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><canvas id="c"></canvas>' }));
+await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/blank`);
+
+await page.evaluate(async () => {
+  await import('/node_modules/@fontsource-variable/anybody/standard.css'); await document.fonts.load('800 40px "Anybody Variable"');
+  const [{ Show }, { beat, LOW }, { gear }] = await Promise.all([import('/src/scene/show.ts'), import('/src/ui/rep.ts'), import('/src/engine/exercises.ts')]), show = await Show.make(document.querySelector('#c'), 'man', false, 'high', true, 'hall'), { stage } = show, draw = stage.draw.bind(stage);
+  await show.prepare();
+  Object.assign(window, { show, beat, LOW, gear,
+    size(w, h) { stage.renderer.setPixelRatio(2); stage.renderer.setSize(w, h, false); stage.camera.aspect = w / h; const m = (h * 2) / Math.tan((stage.camera.fov * Math.PI) / 360) / 2; stage.dust.material.uniforms.uSize.value = m; stage.places.hall.scale(m); },
+    /** Lets everything come to rest without drawing it. */
+    settle(n = 70) { stage.draw = () => {}; for (let i = 0; i < n; i++) show.tick(0.03); stage.draw = draw; },
+    /** The picture, at the size it was asked for. It's drawn twice as big, which smooths the edges. */
+    async take(quality, from) {
+      const c = from ?? stage.renderer.domElement, out = Object.assign(document.createElement('canvas'), { width: Math.round(c.width / 2), height: Math.round(c.height / 2) }), x = out.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, out.width, out.height);
+      const blob = await new Promise(r => out.toBlob(r, 'image/webp', quality)); return btoa(Array.from(new Uint8Array(await blob.arrayBuffer()), b => String.fromCharCode(b)).join(''));
+    },
+  });
+});
+const save = (name, data) => { const b = Buffer.from(data, 'base64'); writeFileSync(`${root}public/home/${name}.webp`, b); console.log(`${name}.webp  ${Math.round(b.length / 1024)} KB`); };
+const file = `${root}src/ui/pictures.json`; let facts = {}; try { facts = JSON.parse(readFileSync(file, 'utf8')); } catch { /* the first time */ }
+
+/* The arena before the bar comes down. It's on screen while the 3D loads, so it has to line up with it. */
+if (does('arena')) for (const who of ['man', 'woman']) for (const [name, w, h, more] of [['arena', 2200, 1000, { aside: 0.225, up: 0 }], ['arena-tall', 640, 1067, { aside: 0, up: 0.2, far: 5.7 * 1.45, rise: 8 }]]) {
+  save(`${name}-${who}`, await page.evaluate(async ([who, w, h, more]) => { await show.cast(who); size(w, h); show.perform('squat', { how: 'none', kg: 0 }); show.hold(0); show.view({ ...beat(0).view, ...more }, true); settle(); show.view({ ...beat(0).view, ...more }, true); show.tick(0.001); return take(0.74); }, [who, w, h, more]));
+}
+
+/* The rep, one picture a beat, for phones and for people who don't want things to move. */
+if (does('beats')) await page.evaluate(async () => { await show.cast('man'); await show.prepare(); show.dots.size = 38; });
+if (does('beats')) for (const [i, p] of [[2, 0.25], [3, 0.42], [4, 0.6], [5, 0.77], [6, 0.95]]) {
+  const got = await page.evaluate(async p => {
+    size(960, 1080); show.perform('squat', { how: 'back', kg: 100 }, LOW); show.weight.grip = 1; const b = beat(p), view = { ...b.view, far: b.view.far * (b.lights ? 0.92 : 1.02), look: b.view.look + (b.lights ? 0.1 : 0.08), aside: 0, up: 0 };
+    show.direct(b); show.view(view, true); stage_(b); settle(); show.view(view, true); show.tick(0.001); const { hip, knee } = show.levels;
+    const data = await take(0.72); show.direct(null); show.stage.judge(null); show.stage.react('calm'); show.stage.sign('FitForm'); return { data, hip, knee };
+    function stage_(b) { const { stage } = show, hall = stage.places.hall; stage.sign(['Finding you', 'Too high', 'Go to the blue', '1 rep', 'Good lift'][[0.25, 0.42, 0.6, 0.77, 0.95].indexOf(p)]); stage.judge(b.lights ? [true, true, true] : null); stage.react(b.red > 0.5 ? 'bad' : b.lights ? 'good' : 'calm', b.lights ? 1 : 0); for (let i = 0; i < 40; i++) hall.tick(0.03); hall.back = 0; }
+  }, p);
+  save(`beat-${i}`, got.data); (facts.beats ??= {})[i] = { hip: +got.hip.toFixed(4), knee: +got.knee.toFixed(4) };
+}
+
+/* The line-up: every exercise cut out, at the start and at the end of the movement. All at the same scale. */
+const MOVES = [['man', 'squat', 'bar', 80, 42], ['woman', 'deadlift', 'bar', 70, 46], ['man', 'press', 'bar', 40, 40], ['woman', 'curl', 'pair', 10, 40], ['man', 'row', 'bar', 50, 54], ['woman', 'lunge', 'pair', 12, 56], ['man', 'raise', 'pair', 8, 16], ['woman', 'squat', null, 0, 44], ['man', 'lunge', null, 0, 60], ['woman', 'pushup', null, 0, 66], ['man', 'jack', null, 0, 12], ['woman', 'situp', null, 0, 66], ['man', 'bridge', null, 0, 66], ['woman', 'plank', null, 0, 66]];
+if (does('moves')) {
+  await page.evaluate(async () => {
+    const { ShadowMaterial, PlaneGeometry, Mesh } = await import('/node_modules/.vite/deps/three.js'), { stage } = show; size(1400, 1000); show.room('hall', true); settle(2);
+    for (const p of Object.values(stage.places)) p.group.visible = false; stage.dust.visible = false; stage.board.visible = false; stage.sky.intensity = 1.5; stage.scene.environmentIntensity = 0.7; stage.key.shadow.radius = 9;
+    const floor = new Mesh(new PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new ShadowMaterial({ opacity: 0.3 })); floor.receiveShadow = true; stage.scene.add(floor);
+  });
+  facts.moves = {};
+  for (const [who, ex, kit, kg, turn] of MOVES) {
+    const key = kit ? `${ex}-weight` : ex;
+    const got = await page.evaluate(async ([who, ex, kit, kg, turn]) => {
+      await show.cast(who); const { stage } = show;
+      stage.key.position.set(-1.3, 6.2, 2.3).applyAxisAngle(stage.camera.up, (turn * Math.PI) / 180); // over your left shoulder, so shadows stay short
+      const how = kit ? gear(ex, kit).hold : 'none', view = { turn, rise: 7, far: 7, look: 0.95, aside: 0, up: 0 }, c = stage.renderer.domElement, W = c.width, H = c.height, gl = stage.renderer.getContext(), px = {}, both = [];
+      show.perform(ex, { how, kg }, ex === 'squat' ? LOW : undefined);
+      for (const k of [0, 1]) {
+        show.weight.grip = how === 'none' ? 0 : 1; show.hold(k); show.view(view, true); settle(); show.view(view, true); show.hero.eyes = 0;
+        // Once on black and once on white. What differs is what you can see through.
+        for (const [name, colour] of [['black', '#000'], ['white', '#fff']]) { const set = stage.scene.background.set.bind(stage.scene.background); set(colour); stage.camera.updateMatrixWorld(); show.tick(0.0001); set(colour); stage.renderer.render(stage.scene, stage.camera); const a = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, a); px[name] = a; }
+        const out = new ImageData(W, H), d = out.data;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = ((H - 1 - y) * W + x) * 4, o = (y * W + x) * 4, a = 255 - Math.round((px.white[i] + px.white[i + 1] + px.white[i + 2] - px.black[i] - px.black[i + 1] - px.black[i + 2]) / 3); if (a < 4) continue; for (let j = 0; j < 3; j++) d[o + j] = Math.min(255, (px.black[i + j] * 255) / a); d[o + 3] = a; }
+        both.push(out);
+      }
+      // The same frame for both, so one can take the other's place.
+      let x0 = W, x1 = 0, y0 = H, y1 = 0; for (const { data } of both) for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (data[(y * W + x) * 4 + 3] > 24) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      x0 = Math.max(0, x0 - 8) & ~1; y0 = Math.max(0, y0 - 8) & ~1; const w = ((x1 - x0 + 10) >> 1) << 1, h = ((y1 - y0 + 10) >> 1) << 1, { Vector3 } = await import('/node_modules/.vite/deps/three.js'), floor = (1 - new Vector3(0, 0, 0).project(stage.camera).y) / 2, middle = (new Vector3(0, 0, 0).project(stage.camera).x + 1) / 2, metre = H / 2 / Math.tan((stage.camera.fov * Math.PI) / 360) / view.far;
+      const data = []; for (const im of both) { const c = Object.assign(document.createElement('canvas'), { width: W, height: H }); c.getContext('2d').putImageData(im, 0, 0); const cut = Object.assign(document.createElement('canvas'), { width: w, height: h }); cut.getContext('2d').drawImage(c, -x0, -y0); data.push(await take(0.8, cut)); }
+      return { data, w: w / metre, h: h / metre, foot: (y0 + h - floor * H) / metre, left: (middle * W - x0) / metre };
+    }, [who, ex, kit, kg, turn]);
+    got.data.forEach((d, k) => save(`${key}-${k}`, d)); const n = v => +v.toFixed(3); facts.moves[key] = { w: n(got.w), h: n(got.h), foot: n(got.foot), left: n(got.left) };
+  }
+}
+writeFileSync(file, `${JSON.stringify(facts, null, 1)}\n`);
+await browser.close(); await server.close(); process.exit();
