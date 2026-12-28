@@ -186,21 +186,25 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
 <!-- the app -->
   <section class="build" data-in="pick" aria-labelledby="pick-title">
     <h2 id="pick-title" class="unseen" tabindex="-1">Choose an exercise</h2>
+    <div class="fields">
     <div class="rooms" role="group" aria-label="Kind of workout">
       <button type="button" data-to="hall" aria-pressed="false">With weight</button>
       <button type="button" data-to="studio" aria-pressed="true">Without weight</button>
     </div>
     <ul class="moves" id="moves" aria-label="Exercise"></ul>
     <div class="plan" data-plan hidden></div>
+    </div>
     <div class="go-row"><button class="go" id="next" type="button">Next</button></div>
   </section>
 
   <section class="build" data-in="build" aria-labelledby="build-title">
+    <div class="fields">
     <h2 id="build-title" class="big" tabindex="-1"></h2>
     <div id="dials"></div>
     <div class="kit" role="group" aria-label="Coach" aria-describedby="coach-is"><button type="button" data-coach="full">Full coaching</button><button type="button" data-coach="numbers">Numbers only</button><button type="button" data-coach="silent">Silent</button></div>
     <p class="stand" id="coach-is"></p>
     <div class="plan" data-plan hidden></div>
+    </div>
     <div class="go-row">
       <button class="go" id="start" type="button">Start</button>
       <button class="plain" id="add" type="button">Add another exercise</button>
@@ -239,7 +243,7 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
     <p class="words" id="words" aria-live="polite"></p>
     <div class="after">
       <div class="heavier" id="heavier" hidden><span id="heavier-name"></span><button class="nudge" id="lighter" type="button" aria-label="Less weight">&minus;</button><output id="kg"></output><button class="nudge" id="more-kg" type="button" aria-label="More weight">+</button></div>
-      <div class="go-row"><button class="go" id="skip" type="button">Start next set</button><button class="plain" id="more" type="button">15 seconds more</button></div>
+      <div class="go-row"><button class="go" id="skip" type="button">Start next set</button><button class="plain" id="more" type="button">+15 seconds</button></div>
     </div>
     <p class="hand" id="hand">Hands full? Hold one hand up for two seconds.</p>
   </section>

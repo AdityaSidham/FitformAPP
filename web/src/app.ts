@@ -60,9 +60,11 @@ const builder = new Builder(), store = (() => { try { return localStorage; } cat
 const quality = innerWidth <= 760 || matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4 ? 'low' : 'high';
 const load = (b: Pick<Block, 'exercise' | 'weight' | 'kit'>) => ({ how: b.weight === undefined ? 'none' as const : gear(b.exercise, b.kit)?.hold ?? 'none' as const, kg: b.weight ?? 0 });
 
+/** An upright phone, and one on its side, like in ui.css. */
+const media = (q: string) => { const m = matchMedia(q); return () => m.matches; }, slim = media('(max-width: 760px) and (max-aspect-ratio: 4/3)'), onSide = media('(max-height: 520px) and (min-aspect-ratio: 1334/1000)');
 /** The small picture takes the camera's own shape, so your head and feet are never cut off. */
 function inset() {
-  const shape = Math.min(1.8, Math.max(0.55, canvas.width / canvas.height)), area = innerWidth <= 760 ? 14400 : 43800;
+  const shape = Math.min(1.8, Math.max(0.55, canvas.width / canvas.height)), area = slim() ? 14400 : onSide() ? 17000 : 43800;
   body.toggleAttribute('data-wide', canvas.width > canvas.height); body.style.setProperty('--ar', (canvas.width / canvas.height).toFixed(4)); body.style.setProperty('--in-w', `${Math.round(Math.sqrt(area * shape))}px`); body.style.setProperty('--in-h', `${Math.round(Math.sqrt(area / shape))}px`);
   if (body.dataset.view === 'live') fit();
 }
@@ -71,7 +73,7 @@ function inset() {
 const TURNED = { side: 90, angle: 40, front: 0 };
 /** Where the camera stands for each screen. */
 function view(screen: Screen, ex: ExerciseId | null): Partial<View> {
-  const small = innerWidth <= 760, flat = !!ex && lying(ex), high = ex === 'press' || ex === 'jack', live = screen === 'live' || screen === 'rest';
+  const small = slim(), flat = !!ex && lying(ex), high = ex === 'press' || ex === 'jack', live = screen === 'live' || screen === 'rest';
   const v: Omit<View, 'x' | 'z'> = flat ? { turn: live ? 0 : 64, rise: live ? 9 : 11, far: 5.3, look: 0.42, aside: 0.17, up: 0.02 } : { turn: live ? 0 : 32, rise: 6, far: high ? 6.6 : 5.7, look: high ? 1.12 : 0.95, aside: 0.18, up: 0 };
   if (small) { v.aside = screen === 'live' && !flat ? -0.1 : 0; v.up = flat ? 0.17 : 0.19; v.far *= flat ? 1.8 : 1.6; v.rise += 2; }
   else v.far *= Math.min(1.5, Math.max(1, 1.45 / (innerWidth / innerHeight)));
@@ -80,7 +82,10 @@ function view(screen: Screen, ex: ExerciseId | null): Partial<View> {
     const r = stageEl.getBoundingClientRect(), [wide, tall, look] = flat ? [ex === 'situp' || ex === 'bridge' ? 1.8 : 2.3, 0.95, 0.32] : [ex === 'jack' || ex === 'raise' ? 2.1 : 1.45, ...(high ? [2.65, 1.13] : [2.2, 0.9])]; // metres
     Object.assign(v, { aside: 0, up: 0, rise: flat ? 12 : 6, look, far: Math.max(tall, (wide * r.height) / (r.width || 1)) / 0.48 });
   }
-  if (screen === 'done' || screen === 'past') {
+  if (screen === 'rest' || (screen === 'done' && onSide())) { // whole, in what the words, the top bar and the replay's controls leave free
+    const words = document.querySelector(`[data-in~=${screen}]:is(.live, .sheet)`)!.getBoundingClientRect(), film = $('replay').getBoundingClientRect(), [l, r, t, b] = [small ? 0 : words.right, innerWidth, small || onSide() ? 58 : 84, (film.height ? film.top : small ? words.top + 56 : innerHeight) - 14], [wide, tall] = flat ? [2.3, 0.95] : [ex === 'jack' || ex === 'raise' ? 2.1 : 1.5, high ? 2.6 : 2.15];
+    Object.assign(v, { aside: (l + r) / 2 / innerWidth - 0.5, up: 0.5 - (t + b) / 2 / innerHeight, look: flat ? 0.3 : tall / 2 - 0.08, far: (Math.max(tall / Math.max(b - t, 60), wide / (r - l)) * innerHeight) / 0.48 });
+  } else if (screen === 'done' || screen === 'past') {
     if (!small) { v.aside = 0.24; v.far *= 1.08; }
     else { const top = 56, low = innerHeight * 0.44 - 64, tall = flat ? 1.1 : high ? 2.35 : 2; v.up = 0.5 - (top + low) / 2 / innerHeight; if (!flat) { v.far = (tall * innerHeight) / (low - top) / 0.48; v.look = tall / 2 - 0.05; } } // from head to feet above the cards
   }
@@ -92,13 +97,13 @@ function seat(b = beat(home.at)): Partial<View> {
   return shape < 1 ? { ...v, rise: v.rise + 2, far: v.far * 1.45, aside: 0, up: 0.2 } : { ...v, far: v.far * Math.min(1.5, Math.max(1, 1.45 / shape)), aside: last ? 0.2 : 0.225, up: 0 };
 }
 function aim(quick = false) {
-  if (show) show.pair = innerWidth <= 760 ? { apart: 0.72, aside: -0.05, far: 1.22 } : { apart: 0.98, aside: -0.1, far: 1.16 };
+  if (show) show.pair = slim() ? { apart: 0.72, aside: -0.05, far: 1.22 } : { apart: 0.98, aside: -0.1, far: 1.16 };
   const s = body.dataset.view as Screen; show?.view(s === 'hello' ? seat() : view(s, s === 'build' || s === 'pick' ? builder.chosen : s === 'live' || s === 'rest' ? exercise() : s === 'past' ? watched?.ex ?? null : s === 'done' && finished && picked ? ('sets' in finished ? finished.sets : finished.frees)[picked.set]?.exercise ?? null : null), quick);
 }
 function go(screen: Screen) { body.dataset.view = screen; aim(); fit(); }
 function fit() {
   spots = null; const r = stageEl.getBoundingClientRect(), v = body.dataset.view!, words = v === 'hello' ? null : document.querySelector(`:is(.build, .sheet)[data-in="${v}"]`); if (r.width && r.height) show?.resize(r.width, r.height);
-  if (show && v !== 'hello') show.stage.quiet = words && innerWidth > 760 ? words.getBoundingClientRect().right / innerWidth + 0.06 : 0; // nothing lights up behind the words
+  if (show && v !== 'hello') show.stage.quiet = slim() ? 0 : words ? words.getBoundingClientRect().right / innerWidth + (onSide() ? 0.1 : 0.06) : onSide() ? 0.6 : 0.34; // nothing lights up behind the words
 }
 
 function room(to: Room, quick = calm) {
@@ -148,7 +153,7 @@ const exercise = (): ExerciseId | null => (session ? session.current.exercise : 
 
 function onSaid(s: Said) {
   // The talk between sets comes in pieces, so let it build up on screen.
-  $('words').textContent = [lastSaid, s.line].every(l => l.startsWith('talk.')) ? `${$('words').textContent} ${s.text}` : s.text;
+  const text = s.text.replaceAll("'", '’'); $('words').textContent = [lastSaid, s.line].every(l => l.startsWith('talk.')) ? `${$('words').textContent} ${text}` : text;
   lastSaid = s.line; tell({ type: 'said', ...s });
 }
 /** Some lines talk about the bar, and have a version for dumbbells. */
@@ -179,7 +184,7 @@ async function begin(what: Kind, demo: boolean) {
   const ready = player.unlock(), plan = demo ? DEMO.plan.map(b => ({ ...b })) : builder.workout, cut = body.dataset.view === 'hello' && home.scene !== 'rep', late = !show;
   offHome(); room(demo ? (what === 'workout' ? 'hall' : 'studio') : builder.room, cut || calm);
   body.dataset.kind = what; body.dataset.phase = 'loading'; body.dataset.big = 'athlete';
-  $('end').textContent = what === 'free' ? 'Finish' : innerWidth <= 760 ? 'End' : 'End workout'; $('end').setAttribute('aria-label', what === 'free' ? 'Finish' : 'End workout'); body.toggleAttribute('data-cam', !demo); held(null); $('check').hidden = true; if (what === 'workout') steps('check');
+  $('end').textContent = what === 'free' ? 'Finish' : slim() ? 'End' : 'End workout'; $('end').setAttribute('aria-label', what === 'free' ? 'Finish' : 'End workout'); body.toggleAttribute('data-cam', !demo); held(null); $('check').hidden = true; if (what === 'workout') steps('check');
   $('what').textContent = what === 'free' ? 'Free mode' : EXERCISES[plan[0].exercise].name;
   bid(...(demo ? ['Getting the athlete ready'] : ['Starting the camera.', 'Allow it if your browser asks.']));
   $('words').textContent = ''; $('sight').hidden = true; $('best').hidden = true; $('number').textContent = '0'; wrong(null);
@@ -441,7 +446,7 @@ function lights(l: Lights | null) {
   }
   referees(l);
 }
-function referees(l: Lights | null) { show?.stage.judge($('calls').childElementCount && body.dataset.room === 'hall' && innerWidth > 760 ? LIGHTS.map(k => l?.[k] ?? null) : null); }
+function referees(l: Lights | null) { show?.stage.judge($('calls').childElementCount && body.dataset.room === 'hall' && !slim() ? LIGHTS.map(k => l?.[k] ?? null) : null); }
 function call(good: boolean, l: Lights) {
   const list = $('lamps'), next = [...list.children].find(l => !(l as HTMLElement).dataset.call) as HTMLElement | undefined, open = [...list.children].filter(l => (l as HTMLElement).dataset.call !== 'good').length;
   if (next) next.dataset.call = good ? 'good' : 'bad';
@@ -492,7 +497,7 @@ function rest() {
   const s = session!, set = shownSet!, next = s.set < s.current.sets ? `Set ${s.set + 1} of ${s.current.sets} is next` : `${EXERCISES[s.plan[s.block + 1]?.exercise ?? s.current.exercise].name} is next`;
   body.dataset.phase = 'rest'; body.dataset.big = 'athlete'; wrong(null); fix = null; bid();
   $('what').replaceChildren('Rest', Object.assign(document.createElement('small'), { textContent: `${set.timed ? `Held for ${set.reps} seconds` : `${plural(set.reps, 'rep')} counted${set.notCounted ? `, ${set.notCounted} didn’t` : ''}`}. ${next}.` }));
-  show?.stage.judge(null); $('check').hidden = true; raised.reset(); hint('Or hold one hand up for two seconds to start the next set.'); heavier();
+  show?.stage.judge(null); $('check').hidden = true; raised.reset(); hint('Or hold one hand up for two seconds.'); heavier();
   const top = worth(set), has = !!top && again(set, top.rep); replayed = has && !!top.why && isFault(top.why); $('live-replay').append($('replay'));
   if (has) $('replay-title').replaceChildren(`Rep ${top.rep + 1} in slow motion: `, top.why ? Object.assign(document.createElement('em'), { textContent: REASONS[top.why][0].toLowerCase() }) : 'your fullest one');
   else show?.perform(set.exercise, load(s.current), s.current.depth);
@@ -519,7 +524,7 @@ const done = () => (free ? { reps: free.sets.reduce((n, m) => n + m.reps.length,
 const rowOf = (c: Card): Row => ({ name: c.name, count: c.count, more: c.note });
 /** The rep that shows what to work on. */
 let work: { set: number; rep: number } | null = null; $('todo-show').onclick = () => { if (work) results.open(work.set, work.rep, 'button'); };
-for (const r of all('.roll')) softEnd(r);
+for (const r of all('.roll, .fields')) softEnd(r);
 /** The results, with the set to work on open. */
 const results = new Results($('sets'), (set, rep, about) => {
   const f = finished, s = f && ('sets' in f ? f.sets : f.frees)[set]; if (!s) return;
