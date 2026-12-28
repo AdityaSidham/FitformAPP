@@ -1,6 +1,6 @@
 // The room for training without weights: an old gymnasium in the morning. Its light was worked out beforehand
 // (tools/rooms/gym.py), except for the sun, which is live so the athlete can stand in it and cast a shadow.
-import { type BufferGeometry, CircleGeometry, DoubleSide, Group, type IUniform, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, RepeatWrapping, ShaderChunk, SRGBColorSpace, TextureLoader, type Texture } from 'three';
+import { type BufferGeometry, CircleGeometry, DoubleSide, Group, type IUniform, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, ShaderChunk, type Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import GYM from './gym.json';
 import { type Own, type Place, type Shared, SCALE, TOUCH, picture, ringed, unpacked } from './rooms';
@@ -18,9 +18,9 @@ export class Gym implements Place {
   constructor(private shared: Shared, private sharp: number) { this.group.visible = false; this.ready = this.load().catch(e => { console.warn('gym:', e); this.plain(); }); }
 
   private async load() {
-    const at = `${import.meta.env.BASE_URL}room/`, files = new TextureLoader(), get = async (name: string, colour = false) => { const t = await files.loadAsync(at + name); t.colorSpace = colour ? SRGBColorSpace : NoColorSpace; t.channel = colour ? 0 : 1; return picture(t, this.sharp); };
+    const at = `${import.meta.env.BASE_URL}room/`, get = async (name: string, colour = false) => { const t = await picture(at + name, colour, this.sharp); t.channel = colour ? 0 : 1; return t; };
     const [file, walls, light, planks] = await Promise.all([unpacked(`${at}gym.glb.gz`).then(b => new GLTFLoader().parseAsync(b, '')), get('gym-walls.webp'), get('gym-floor.webp'), get('planks.webp', true)]);
-    walls.flipY = light.flipY = false; planks.wrapS = planks.wrapT = RepeatWrapping;
+    planks.wrapS = planks.wrapT = RepeatWrapping;
     const part = (name: string, m: Material) => { const from = file.scene.getObjectByName(name) as Mesh<BufferGeometry>, o = new Mesh(from.geometry, m); o.position.copy(from.position); o.scale.copy(from.scale); this.group.add(o); return o; };
     const things = this.things(); part('things', things).castShadow = true; part('panes', things); part('walls', this.walls(walls)); part('floor', this.planks(planks, light)).receiveShadow = true;
   }
@@ -48,7 +48,7 @@ export class Gym implements Place {
       const kept = ShaderChunk.lights_fragment_maps.replace('irradiance += getIBLIrradiance( geometryNormal );', '').replace('lightMapTexel.rgb * lightMapIntensity', `${LIGHT('lightMapTexel.rgb')} * PI * uLit`);
       s.fragmentShader = s.fragmentShader.replace('varying vec3 vAt;', `varying vec3 vAt; uniform sampler2D uPlanks; uniform float uAround; ${TOUCH} `).replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${SCALE}`)
         .replace('#include <color_fragment>', /* glsl */`
-          vec3 wood = texture2D(uPlanks, vAt.xz / vec2(2., 3.)).rgb; wood *= .94 + .12 * n2(vAt.xz * .6);
+          vec3 wood = texture2D(uPlanks, vAt.xz / vec2(2., -3.)).rgb; wood *= .94 + .12 * n2(vAt.xz * .6);
           float mark = scale(vAt.xz, 1.62, .022) * .82; // the ring of angles
           wood = mix(wood, vec3(.90, .92, .91), mark * (.75 + .25 * n2(vAt.xz * 60.)));
           diffuseColor.rgb = mix(wood, vec3(.93), chalk); float open = touch(vAt);`)

@@ -3,12 +3,12 @@
 import {
   type Object3D,
   BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, Group, HemisphereLight, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PMREMGenerator, PlaneGeometry, Points, Scene, ShaderMaterial, SphereGeometry, SpotLight, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderer, type Texture,
+  NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PMREMGenerator, PlaneGeometry, Points, Scene, ShaderMaterial, SphereGeometry, SpotLight, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget, type Texture,
 } from 'three';
 import { Arena, type Tone } from './arena';
 import { DEPTH } from './athlete';
 import { Gym } from './gym';
-import { BLOBS, type Place, type Room, type Shared } from './rooms';
+import { BLOBS, fresh, type Place, type Room, type Shared } from './rooms';
 import { beam, panes } from './sun';
 
 export type { Room };
@@ -24,6 +24,8 @@ const LIGHT = {
 };
 const spring = (now: number, to: number, speed: number, dt: number) => to + (now - to) * Math.exp(-speed * dt);
 
+/** Waits for the next picture, so the page can do its own things in between. */
+export const frame = () => new Promise<void>(r => { requestAnimationFrame(() => { r(); }); });
 function canvas(size: number, draw: (x: CanvasRenderingContext2D, s: number) => void): CanvasTexture {
   const c = Object.assign(document.createElement('canvas'), { width: size, height: size });
   draw(c.getContext('2d')!, size);
@@ -64,49 +66,65 @@ export class Stage {
   private dust: Points; private lamps: Mesh[] = []; private lit = false; private board = new Group();
   /** Pixels drawn for each point on the page. It moves up and down to keep the picture smooth. */
   private ratio = 1; private pace = new Pace();
+  /** How many pixels a metre takes up at a distance of one metre. */
+  private metre = 1;
+  /** Makes what shiny things reflect. One for both rooms, so its own shaders are only built once. */
+  private mirror: PMREMGenerator;
 
   constructor(canvasEl: HTMLCanvasElement, readonly quality: Quality = 'high', private sharp = false, private still = false) {
-    this.renderer = new WebGLRenderer({ canvas: canvasEl, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.toneMapping = NeutralToneMapping;
+    this.renderer = new WebGLRenderer({ canvas: canvasEl, antialias: true, powerPreference: 'high-performance' }); this.renderer.debug.checkShaderErrors = import.meta.env.DEV; // asking whether each one worked makes the page wait for the graphics card
+    this.renderer.toneMapping = NeutralToneMapping; this.mirror = new PMREMGenerator(this.renderer);
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = PCFShadowMap;
-    this.env.hall = this.reflections(); this.scene.background = new Color();
+    this.scene.background = new Color();
 
     this.key.castShadow = true; this.key.shadow.mapSize.setScalar(quality === 'high' ? 2048 : 1024); this.key.shadow.bias = -0.0004; this.key.shadow.normalBias = 0.03;
     this.rims[0].position.set(3.4, 3.2, -4.2); this.rims[1].position.set(-3.8, 2.6, -3.6);
-    this.scene.add(this.key, this.key.target, ...this.rims, this.sky, this.floor, (this.dust = this.motes()));
+    this.scene.add(this.key, this.key.target, ...this.rims, this.sky, this.floor, (this.dust = this.motes())); for (const l of [this.key, ...this.rims, this.sky]) l.layers.enable(1); // `unseen` draws in there
     this.referees();
-    void this.place('hall'); this.settle();
+    this.fit(canvasEl.clientWidth || innerWidth, canvasEl.clientHeight || innerHeight); this.settle();
   }
 
   /** Less motion: the sign stands still and nobody jumps up. */
-  set calm(on: boolean) { this.still = on; (this.places.hall as Arena).calm = on; }
+  set calm(on: boolean) { this.still = on; this.hall.calm = on; }
 
   /** The room, made the first time it's needed. */
   private place(room: Room): Place {
     const sharp = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), high = this.quality === 'high';
-    return (this.places[room] ??= this.arrive(room, room === 'hall' ? new Arena(this.u, sharp, high ? { rows: 9, share: 0.86 } : { rows: 6, share: 0.6 }, this.still) : new Gym(this.u, sharp)));
+    const make = () => { if (room === 'studio') return new Gym(this.u, sharp); const hall = new Arena(this.u, sharp, high ? { rows: 9, share: 0.86 } : { rows: 6, share: 0.6 }, this.still); hall.scale(this.metre); return hall; };
+    return (this.places[room] ??= this.arrive(room, make()));
   }
+  private get hall() { return this.place('hall') as Arena; }
   private arrive(room: Room, p: Place) {
     this.scene.add(p.group);
-    this.arriving[room] = p.ready.then(async () => { await this.warm(); if (room === 'studio') this.look(); });
+    this.arriving[room] = (async () => {
+      if (room === 'hall') { await frame(); this.env.hall = this.reflections(); this.lamp = null; this.settle(); }
+      await p.ready; await this.warm(); if (room === 'studio') await this.look();
+    })();
     return p;
   }
   /** Gets a room ready, light and all, so that entering it never waits. */
   async prepare(room: Room) { this.place(room); await this.arriving[room]; }
   /** Takes in the studio from where the athlete stands, so they and the weight reflect the room they're in. */
-  private look() {
+  private async look() {
+    const { renderer, scene, camera, mirror } = this, nowhere = new WebGLRenderTarget(1, 1); // a picture that isn't for the screen has shaders of its own
+    await this.inside(() => { renderer.setRenderTarget(nowhere); const ready = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); return ready; });
+    for (const one of [...this.places.studio!.group.children]) { await frame(); this.inside(() => { this.unseen(one, nowhere); }); }
+    await frame(); nowhere.dispose();
+    this.env.studio = this.inside(() => mirror.fromScene(scene, 0, 0.1, 40, { position: new Vector3(0, 1.2, 0) }).texture); mirror.dispose();
+  }
+  /** Does something while there's only the studio, whatever is on screen. */
+  private inside<T>(see: () => T): T {
     const hidden = [this.floor, this.dust, this.board, ...Object.values(this.places).map(p => p.group)].filter(o => o.visible), was = this.scene.environment, room = this.room, wave = this.wave, ring = this.u.uRing.value;
     hidden.forEach(o => { o.visible = false; }); this.scene.environment = null; this.u.uRing.value = 99; this.light('studio', 1); this.places.studio!.show(1, 1);
-    const pmrem = new PMREMGenerator(this.renderer); this.env.studio = pmrem.fromScene(this.scene, 0, 0.1, 40, { position: new Vector3(0, 1.2, 0) }).texture; pmrem.dispose();
-    this.places.studio!.show(0, 0); hidden.forEach(o => { o.visible = true; }); this.scene.environment = was; this.lamp = null; this.u.uRing.value = ring; this.wave = wave; this.light(room, 1);
+    const got = see();
+    this.places.studio!.show(0, 0); hidden.forEach(o => { o.visible = true; }); this.scene.environment = was; this.lamp = null; this.u.uRing.value = ring; this.wave = wave; this.light(room, 1); return got;
   }
 
   /** What shiny things reflect in the hall: strips of light. */
   private reflections(): Texture {
-    const pmrem = new PMREMGenerator(this.renderer), s = new Scene(), panel = (w: number, h: number, x: number, y: number, z: number, k: number) => { const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(k, k, k), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
+    const s = new Scene(), panel = (w: number, h: number, x: number, y: number, z: number, k: number) => { const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(k, k, k), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
     s.add(new Mesh(new SphereGeometry(9, 24, 16), new MeshBasicMaterial({ color: '#1a2024', side: BackSide }))); panel(1.1, 7, -3.5, 5, 1, 9); panel(1.1, 7, 3.5, 5, 1, 7); panel(6, 0.5, 0, 2, -7, 3);
-    const out = pmrem.fromScene(s, 0.03).texture; pmrem.dispose();
-    return out;
+    return this.mirror.fromScene(s, 0.03).texture;
   }
 
   /** Chalk hanging in the air, and the puff when a bar lands. */
@@ -157,9 +175,9 @@ export class Stage {
     if (this.env[room]) go(); else void this.prepare(room).then(go); // it's still on its way
   }
   /** Changes what the sign round the arena says. */
-  sign(text: string, quiet = 0) { const hall = this.places.hall as Arena; hall.write(text); hall.quiet = quiet; }
+  sign(text: string, quiet = 0) { this.hall.write(text); this.hall.quiet = quiet; }
   /** The arena answers a rep: the sign lights up, and people get on their feet. */
-  react(tone: Tone, cheer = 0) { (this.places.hall as Arena).react(tone, cheer); }
+  react(tone: Tone, cheer = 0) { this.hall.react(tone, cheer); }
   puff(at = new Vector3(), wide = 0.85) { const u = (this.dust.material as ShaderMaterial).uniforms; u.uPuff.value = 0; u.uAt.value.copy(at); u.uWide.value = wide; }
 
   /** The size of the picture on the page. */
@@ -180,7 +198,7 @@ export class Stage {
   private light(room: Room, k: number) {
     const l = LIGHT[room], key = this.key;
     if (this.lamp !== room) {
-      this.lamp = room; this.gobo[room] ??= GOBO[room](); this.scene.environment = this.env[room] ?? this.env.hall!; key.map = this.gobo[room]!; key.position.copy(l.from); key.target.position.copy(l.to); key.color.set(l.colour);
+      this.lamp = room; this.gobo[room] ??= GOBO[room](); this.scene.environment = this.env[room] ?? this.env.hall ?? null; key.map = this.gobo[room]!; key.position.copy(l.from); key.target.position.copy(l.to); key.color.set(l.colour);
       key.angle = l.angle; key.penumbra = l.soft; key.decay = l.fade; key.shadow.radius = l.blur; key.shadow.camera.near = l.near; key.shadow.camera.far = l.far; key.shadow.camera.updateProjectionMatrix(); DEPTH.value = (l.near * l.far) / (l.far - l.near);
       this.rims.forEach(r => r.color.set(l.rimColour));
     }
@@ -193,15 +211,44 @@ export class Stage {
     const u = (this.dust.material as ShaderMaterial).uniforms; u.uInk.value = room === 'hall' ? 1 : 1.5; u.uSun.value = key.map; u.uSunAt.value = key.shadow.matrix;
   }
 
-  resize(w: number, h: number) {
+  /** Fits the picture to its place on the page. A canvas goes blank when its size changes, so it's drawn again before anybody can see that. */
+  resize(w: number, h: number) { if (this.fit(w, h) && this.clock > 0) this.draw(0); }
+  /** Says whether the size changed. Changing it waits until the graphics card is through with everything it was given, so that only happens when it has to. */
+  private fit(w: number, h: number): boolean {
     const top = Math.min(devicePixelRatio, 2, Math.sqrt(MOST / (w * h)));
-    this.ratio = this.sharp ? devicePixelRatio : this.pace.fit(Math.min(top, Math.sqrt(FIRST / (w * h))), top);
-    this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h;
-    const metre = (h * this.ratio) / Math.tan((this.camera.fov * Math.PI) / 360) / 2; (this.dust.material as ShaderMaterial).uniforms.uSize.value = metre; (this.places.hall as Arena).scale(metre);
+    const was = this.renderer.getSize(new Vector2()), ratio = this.sharp ? devicePixelRatio : this.pace.fit(Math.min(top, Math.sqrt(FIRST / (w * h))), top);
+    if (was.x === w && was.y === h && this.renderer.getPixelRatio() === ratio) return false;
+    this.ratio = ratio; this.renderer.setDrawingBufferSize(w, h, ratio); this.camera.aspect = w / h;
+    const metre = (h * this.ratio) / Math.tan((this.camera.fov * Math.PI) / 360) / 2; (this.dust.material as ShaderMaterial).uniforms.uSize.value = this.metre = metre; (this.places.hall as Arena | undefined)?.scale(metre); return true;
   }
 
-  /** Gets everything ready to draw while the page stays responsive. */
-  async warm() { const hidden: Object3D[] = []; this.scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } }); const ready = this.renderer.compileAsync(this.scene, this.camera); hidden.forEach(o => { o.visible = false; }); await ready; }
+  /** Gets everything ready to draw while the page stays responsive: the shaders beside the page, and the rest in small steps, a few milliseconds a frame. */
+  async warm() {
+    const hidden: Object3D[] = []; this.scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } }); const ready = this.renderer.compileAsync(this.scene, this.camera); hidden.forEach(o => { o.visible = false; });
+    const pictures = async () => { for (let t; (t = fresh.shift()); ) { this.renderer.initTexture(t); await frame(); } };
+    await pictures(); await ready; await this.through(); let from = performance.now(); const pause = async () => { if (performance.now() - from > 5) { await frame(); from = performance.now(); } };
+    for (const p of [...(this.renderer.info.programs ?? [])]) { p.getUniforms(); p.getAttributes(); await pause(); }
+    const things: Object3D[] = []; this.scene.traverse(o => { if (((o as Mesh).isMesh || (o as Points).isPoints) && !this.given.has(o)) { this.given.add(o); things.push(o); } });
+    const nowhere = Object.assign(new WebGLRenderTarget(1, 1, { colorSpace: SRGBColorSpace }), { isXRRenderTarget: true }); // this makes it use the screen's own shaders
+    for (const one of things) { await pictures(); this.unseen(one, nowhere); await pause(); }
+    nowhere.dispose();
+  }
+  /** Waits until the graphics card is through with what it was given, but not for long. Asking it anything before that would hold up the page. */
+  private async through() {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext, sign = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), until = performance.now() + 150; gl.flush();
+    do await frame(); while (sign && performance.now() < until && gl.getSyncParameter(sign, gl.SYNC_STATUS) === gl.UNSIGNALED);
+    gl.deleteSync(sign);
+  }
+  /** What the graphics card already has. */
+  private given = new WeakSet<Object3D>();
+  /** Draws one thing where nobody sees it, shadow and all, so it's on the graphics card before it's needed. */
+  private unseen(one: Object3D, to: WebGLRenderTarget) {
+    const { renderer, scene, camera } = this, hidden: Object3D[] = [], culled = one.frustumCulled;
+    for (let o: Object3D | null = one; o; o = o.parent) if (!o.visible) { hidden.push(o); o.visible = true; }
+    one.frustumCulled = false; one.layers.enable(1); camera.layers.set(1); renderer.setRenderTarget(to);
+    try { renderer.render(scene, camera); }
+    finally { renderer.setRenderTarget(null); camera.layers.set(0); one.layers.disable(1); one.frustumCulled = culled; hidden.forEach(o => { o.visible = false; }); }
+  }
 
   /** Draws one frame. */
   draw(dt: number) {
@@ -226,9 +273,8 @@ export class Stage {
     this.jolt *= Math.exp(-9 * k); this.camera.position.y += this.jolt * Math.sin(this.clock * 62); this.camera.updateMatrixWorld();
     this.board.position.set(-Math.sin(a) * 4.7, 2.5, -Math.cos(a) * 4.7); this.board.rotation.y = a;
     this.camera.near = closest(v.far); this.camera.setViewOffset(size.x, size.y, -v.aside * size.x, v.up * size.y, size.x, size.y);
+    const next = this.sharp ? null : this.pace.beat(dt); if (next !== null && Math.abs(next - this.ratio) > 0.01) this.fit(size.x, size.y);
     this.renderer.render(this.scene, this.camera);
-    const next = this.sharp ? null : this.pace.beat(dt);
-    if (next !== null && Math.abs(next - this.ratio) > 0.01) { const s = this.renderer.getSize(new Vector2()); this.resize(s.x, s.y); }
   }
   /** How many pixels each picture has. */
   get pixels() { const c = this.renderer.domElement; return c.width * c.height; }

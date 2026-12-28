@@ -9,6 +9,8 @@ declare global { interface Window { /** When the page keeps still: small screens
 const root = document.documentElement, body = document.body;
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T, all = (q: string, from: ParentNode = document) => [...from.querySelectorAll<HTMLElement>(q)];
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x)), calm = matchMedia('(prefers-reduced-motion: reduce)');
+/** A note this tab keeps until it's closed. Some private windows keep none, and then there's just no note. */
+function tab(name: string, value?: string): string | null { try { if (value === undefined) return sessionStorage.getItem(name); sessionStorage.setItem(name, value); } catch { /* private window */ } return null; }
 /** Where hip and knee are while there's no athlete to measure, as shares of the screen's height. */
 const USUAL: Levels = { hip: 0.54, knee: 0.66, left: 0.26 };
 /** The curve of the rep under the words, in its own units. */
@@ -52,9 +54,10 @@ class Home {
     addEventListener('resize', () => { this.measure(); this.wake(); }); addEventListener('scroll', () => { this.over(); this.wake(); }, { passive: true }); new ResizeObserver(() => this.measure()).observe(this.rep.parentElement!);
     void document.fonts.ready.then(() => { this.letters(); this.measure(); this.fresh = true; this.wake(); });
     document.addEventListener('click', e => this.press(e)); document.addEventListener('focusin', e => this.bring(e.target as HTMLElement));
-    // Reloading leaves you where you were.
-    const was = history.state as { s?: string; y?: number } | null; if (was?.s === 'hello' && was.y) scrollTo({ top: was.y, behavior: 'instant' });
-    addEventListener('pagehide', () => { if (body.dataset.view === 'hello') history.replaceState({ s: 'hello', from: null, ...history.state as object, y: scrollY }, ''); });
+    // Reloading, or coming back from another site, leaves you where you were. The tab remembers the place itself, because by the time a page closes it's too late to add it to the history.
+    const kept = Number(tab('place')), way = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type, was = history.state as { s?: string } | null; tab('place', '');
+    if (kept && way !== 'navigate' && (was?.s ?? 'hello') === 'hello') { history.replaceState({ s: 'hello', from: null, y: kept }, ''); scrollTo({ top: kept, behavior: 'instant' }); }
+    addEventListener('pagehide', () => { if (body.dataset.view === 'hello') tab('place', String(scrollY)); });
     this.wake();
   }
 
@@ -76,7 +79,7 @@ class Home {
     if (this.changed('hip', hip, 0.2)) $('hip').style.transform = `translateY(${hip.toFixed(1)}px)`; if (this.changed('knee', knee, 0.2)) $('knee').style.transform = `translateY(${knee.toFixed(1)}px)`;
     if (this.changed('left', Math.max(0, Math.round(l.left * 100)), 0.5)) $('left').textContent = `${Math.max(0, Math.round(l.left * 100))} cm`;
     [2, 3].forEach((n, i) => {
-      const el = this.parts[n].el; if (this.changed(`ride${n}`, hip - this.baseline[i], 0.2)) el.querySelector<HTMLElement>('.ride')!.style.transform = `translateY(${(hip - this.baseline[i]).toFixed(1)}px)`;
+      const el = this.parts[n].el, on = Math.min(hip, knee) - this.baseline[i]; if (this.changed(`ride${n}`, on, 0.2)) el.querySelector<HTMLElement>('.ride')!.style.transform = `translateY(${on.toFixed(1)}px)`; // on the higher line, so the other never cuts through the letters
       if (this.changed(`under${n}`, Math.max(hip, knee) - this.under[i], 0.2)) el.querySelector<HTMLElement>('.under')!.style.transform = `translateY(${(Math.max(hip, knee) - this.under[i]).toFixed(1)}px)`;
     });
     if (this.changed('gap', (hip + knee) / 2 - this.between, 0.2)) this.parts[2].el.querySelector<HTMLElement>('.to-go')!.style.transform = `translateY(${((hip + knee) / 2 - this.between).toFixed(1)}px)`;

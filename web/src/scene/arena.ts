@@ -1,7 +1,7 @@
 // The room for training with weights: a round arena, dark except for the platform, with people in the stands.
 import {
   AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, LatheGeometry, Mesh, MeshStandardMaterial,
-  Points, Quaternion, RepeatWrapping, RingGeometry, ShaderChunk, ShaderMaterial, Sphere, SRGBColorSpace, TextureLoader, Vector2, Vector3, type IUniform, type Texture,
+  Points, Quaternion, RepeatWrapping, RingGeometry, ShaderChunk, ShaderMaterial, Sphere, SRGBColorSpace, Vector2, Vector3, type IUniform, type Texture,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { AISLES, RINGS, seats, type Seat } from './seats';
@@ -39,7 +39,7 @@ export class Arena implements Place {
   private async load() {
     const at = `${import.meta.env.BASE_URL}room/`;
     await Promise.all([
-      new TextureLoader().loadAsync(`${at}wood.webp`).then(t => { t.colorSpace = SRGBColorSpace; this.wood.value = picture(t, this.sharp); }),
+      picture(`${at}wood.webp`, true, this.sharp).then(t => { this.wood.value = t; }),
       new GLTFLoader().loadAsync(`${at}crowd.glb`).then(g => { this.group.add(...this.people(g.scene.children as Mesh[])); }),
     ]);
   }
@@ -54,7 +54,7 @@ export class Arena implements Place {
           vec3 p = vAt; float far = fwidth(p.x) + fwidth(p.z), e = max(far, .002);
           vec3 rubber = vec3(.020, .024, .028) * (.85 + .3 * n2(p.xz * 14.));
           vec2 q = vec2(p.x / 3.2, (p.z - .15) / 2.6); float in1 = max(abs(q.x) * 3.2 - 1.6, abs(q.y) * 2.6 - 1.3);
-          vec3 wood = texture2D(uWood, vec2(q.x + .5, .5 - q.y)).rgb * .9;
+          vec3 wood = texture2D(uWood, vec2(q.x + .5, .5 + q.y)).rgb * .9;
           float line = ss(e, -e, abs(in1 + .085) - .022), on = ss(e, -e, in1);
           float mark = scale(p.xz, 2.75, .012) * (1. - on);
           vec3 c = mix(mix(rubber, vec3(.42, .46, .48), mark * .55), mix(wood, vec3(.80, .82, .81), line * .92), on);

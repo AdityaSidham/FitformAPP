@@ -565,7 +565,7 @@ async function raise() {
 async function open() {
   let been = calm || params.has('still') || scrollY > 8 || body.dataset.view !== 'hello'; try { been ||= !!sessionStorage.getItem('opened'); sessionStorage.setItem('opened', '1'); } catch { /* private window */ }
   if (been || !show) return;
-  show.wait = 2.9; show.weight.set(SQUAT, true); const o = opening(show, $('title'), $('line')), key = (e: KeyboardEvent) => { if (e.key === 'Escape') o.skip(); };
+  show.wait = home.scrolls ? Infinity : 2.9; /* where the page scrolls, he stands until you do */ show.weight.set(SQUAT, true); const o = opening(show, $('title'), $('line')), key = (e: KeyboardEvent) => { if (e.key === 'Escape') o.skip(); };
   endOpening = o.skip; addEventListener('keydown', key); addEventListener('scroll', o.hurry, { once: true, passive: true });
   await o.done; endOpening = null; removeEventListener('keydown', key); removeEventListener('scroll', o.hurry); show.wait = 0;
 }

@@ -1,5 +1,5 @@
 // What both rooms share: the ring that carries one room in over the other, and the marks on the floor.
-import type { Group, IUniform, Material, Texture, Vector4, WebGLProgramParametersWithUniforms } from 'three';
+import { NoColorSpace, SRGBColorSpace, Texture, TextureLoader, type Group, type IUniform, type Material, type Vector4, type WebGLProgramParametersWithUniforms } from 'three';
 
 export type Room = 'hall' | 'studio';
 /** Values the stage keeps up to date for both rooms. */
@@ -60,4 +60,12 @@ export async function unpacked(url: string): Promise<ArrayBuffer> {
   const raw = await r.arrayBuffer(), b = new Uint8Array(raw);
   return b[0] === 0x1f && b[1] === 0x8b ? new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw;
 }
-export const picture = (t: Texture, sharp = 1) => { t.anisotropy = sharp; t.needsUpdate = true; return t; };
+/** Pictures that aren't on the graphics card yet. */
+export const fresh: Texture[] = [];
+/** A picture for the graphics card. It's unpacked in the background: left to the graphics card's first use of it, that would hold up the whole page. `wide` makes it smaller. */
+export async function picture(url: string, colour = false, sharp = 1, wide?: number): Promise<Texture> {
+  let t: Texture;
+  try { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); t = new Texture(await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(wide && { resizeWidth: wide, resizeQuality: 'high' }) })); }
+  catch { t = await new TextureLoader().loadAsync(url); } // browsers without that
+  t.flipY = false; t.colorSpace = colour ? SRGBColorSpace : NoColorSpace; t.anisotropy = sharp; t.needsUpdate = true; fresh.push(t); return t;
+}

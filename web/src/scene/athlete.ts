@@ -1,6 +1,7 @@
 // The athlete. One mesh, posed bone by bone from a Posture. The red marks and the see-through blue body are drawn by the shader.
-import { BackSide, Color, DoubleSide, FrontSide, Group, Matrix4, MeshBasicMaterial, MeshDepthMaterial, MeshPhysicalMaterial, RGBADepthPacking, SkinnedMesh, ShaderChunk, SRGBColorSpace, TextureLoader, Vector3, Vector4, type Bone, type BufferGeometry, type Material, type Skeleton as ThreeSkeleton, type Texture } from 'three';
+import { BackSide, Color, DoubleSide, FrontSide, Group, Matrix4, MeshBasicMaterial, MeshDepthMaterial, MeshPhysicalMaterial, RGBADepthPacking, SkinnedMesh, ShaderChunk, Vector3, Vector4, type Bone, type BufferGeometry, type Material, type Skeleton as ThreeSkeleton, type Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { picture } from './rooms';
 import { Surface } from '../engine/contact';
 import { outline, refine } from './refine';
 import { along, BONES, REST, type BoneName, type Build, type Posture } from '../engine/skeleton';
@@ -60,17 +61,11 @@ vArm = uArm[int(skinIndex.x)] * skinWeight.x + uArm[int(skinIndex.y)] * skinWeig
 const CUT = 'if (vRest.y < uCut && vArm < .5) discard;';
 
 const pictures = new Map<string, Promise<Texture>>();
-function picture(name: string, colour = false): Promise<Texture> {
-  if (!pictures.has(name)) pictures.set(name, new TextureLoader().loadAsync(`${import.meta.env.BASE_URL}body/${name}.webp`).then(t => {
-    if (colour) t.colorSpace = SRGBColorSpace;
-    t.flipY = false; t.anisotropy = 4;
-    return t;
-  }));
-  return pictures.get(name)!;
-}
+const look = (name: string, colour = false, wide?: number) => { const k = `${name} ${wide}`; if (!pictures.has(k)) pictures.set(k, picture(`${import.meta.env.BASE_URL}body/${name}.webp`, colour, 4, wide)); return pictures.get(k)!; };
 interface Paint { skin: Texture; bumps: Texture; rough: Texture }
 
-export interface Look { build?: Build; ghost?: boolean }
+/** `small` takes a quarter of the memory for the skin, for phones and small computers. */
+export interface Look { build?: Build; ghost?: boolean; small?: boolean }
 
 export class Athlete {
   readonly group = new Group();
@@ -79,8 +74,9 @@ export class Athlete {
   private rest: Record<BoneName, Vector3>;
   private u: Record<string, { value: unknown }>;
 
-  static async make({ build = 'man', ghost = false }: Look = {}) {
-    const [body, skin, bumps, rough] = await Promise.all([load(build), ...(ghost ? [] : [picture(`${build}-skin`, true), picture(`${build}-bumps`), picture(`${build}-rough`)])]);
+  static async make({ build = 'man', ghost = false, small = false }: Look = {}) {
+    const wide = small ? 2048 : undefined;
+    const [body, skin, bumps, rough] = await Promise.all([load(build), ...(ghost ? [] : [look(`${build}-skin`, true, wide), look(`${build}-bumps`, false, wide), look(`${build}-rough`)])]);
     return new Athlete(body, build, ghost, ghost ? undefined : { skin, bumps, rough });
   }
 

@@ -145,7 +145,7 @@ body:is([data-flat], :not([data-drawn])) .last { background: url('/home/arena-em
 @media (orientation: portrait) { #still img { object-position: 50% 50%; } }
 /* An upright phone: the athlete above, the words below. Held sideways it's side by side, like a computer. */
 @media (max-width: 760px) and (orientation: portrait) {
-  :root { --say: clamp(38px, 13.8vw, 84px); } #title { font-stretch: calc(88% + var(--squash, 0) * 26%); } .say { font-stretch: 90%; } .last .say { font-size: min(var(--say), 12.4vw); }
+  :root { --say: clamp(38px, 13.8vw, 84px); } #title { font-stretch: calc(88% + var(--squash, 0) * 14%); white-space: nowrap; } .say { font-stretch: 90%; } .last .say { font-size: min(var(--say), 12.4vw); }
   .beat[data-beat='0']::before, .last::before { background: linear-gradient(rgb(14 18 20 / 0) 34%, rgb(14 18 20 / 0.82) 70%); }
 }
 @media (max-width: 760px) {

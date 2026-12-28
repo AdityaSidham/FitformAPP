@@ -2,7 +2,7 @@
 import { Quaternion, Vector3 } from 'three';
 import type { Show } from './show';
 
-const HALF = 0.665; // half the bar between the plates, in metres
+const HALF = 0.665, PLATE = 0.225; // half the bar between the plates, and the plates' radius, in metres
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), ease = (k: number) => { const x = clamp(k, 0, 1); return x * x * x * (x * (x * 6 - 15) + 10); };
 /** Seconds: the bar lets go, the athlete takes it, and it's over. */
 const DROP = 0.55, LIFT = 1.95, CARRY = 0.85, END = 3.6;
@@ -34,8 +34,13 @@ export function opening(show: Show, title: HTMLElement, line: HTMLElement): { do
     return { at, turn: new Quaternion().setFromUnitVectors(new Vector3(1, 0, 0), across), size: k };
   };
 
+  /** Where the lowest point of the plates is on the screen, in pixels from the top. */
+  const lowest = (b: { at: Vector3; size: number }) => (1 - b.at.clone().add(new Vector3(0, -PLATE * b.size, 0)).project(cam).y) / 2 * stage.size.y;
+  while (lowest(rest(fall)) > 0 && fall < 6) fall += 0.1; // it always falls into the picture from above
+  document.dispatchEvent(new CustomEvent('coach', { detail: { type: 'bar', y: lowest(rest(fall)) } })); // lets tests follow along
+
   show.script = dt => {
-    const step = Math.min(dt, 0.05) * pace; t += step;
+    const step = dt * pace; t += step; // the same clock as the athlete, however slow the machine
     // The letters are a spring under the weight.
     for (let i = 0; i < 4 * pace; i++) { const s = step / 4 / pace; speed += ((target - squash) * 190 - speed * 13) * s; squash += speed * s; }
     if (t < LIFT) {

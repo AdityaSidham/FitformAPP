@@ -10,7 +10,7 @@ import type { Surface } from '../engine/contact';
 import { Barbell, makeDumbbell, rimOf, sizeOf } from './bar';
 import { Steady, carries, hold, paired, spread, type Around, type Held, type Hold } from './hold';
 import { Marks } from './points';
-import { Stage, type Quality, type Room, type View } from './stage';
+import { Stage, type Quality, type Room, type View, frame } from './stage';
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), smooth = (k: number) => { const x = clamp(k, 0, 1); return x * x * (3 - 2 * x); };
 const near = (rate: number, dt: number) => 1 - Math.exp(-rate * dt), LYING = new Set<ExerciseId>(['pushup', 'situp', 'bridge', 'plank']);
@@ -106,8 +106,8 @@ export class Show {
   private gone = false; private still = false;
 
   static async make(canvas: HTMLCanvasElement, build: Build, calm: boolean, quality?: Quality, sharp?: boolean, room: Room = 'hall'): Promise<Show> {
-    const show = new Show(new Stage(canvas, quality, sharp, calm)); show.still = calm;
-    await Promise.all([show.cast(build), show.stage.prepare(room)]); show.stage.enter(room, true); await show.stage.warm();
+    await frame(); const show = new Show(new Stage(canvas, quality, sharp, calm)); show.still = calm; await frame(); // one thing a frame, so the page can scroll meanwhile
+    await Promise.all([show.cast(build, show.stage.prepare(room)), show.stage.prepare(room)]); show.stage.enter(room, true); await show.stage.warm();
     return show;
   }
   private constructor(stage: Stage) {
@@ -119,10 +119,12 @@ export class Show {
   get calm() { return this.still; }
   set calm(on: boolean) { this.still = this.stage.calm = on; }
 
-  /** Changes who's on stage. */
-  async cast(build: Build) {
-    if (this.hero?.build === build) return;
-    const next = await Athlete.make({ build });
+  private asked: Build | null = null;
+  /** Changes who's on stage, once the stage is ready for them. Whoever was asked for last comes. */
+  async cast(build: Build, ready?: Promise<void>) {
+    this.asked = build; if (this.hero?.build === build) return;
+    const next = await Athlete.make({ build, small: this.stage.quality === 'low' }); await (ready ?? this.stage.warm()); // their pictures go to the graphics card while the one before still stands there
+    if (this.asked !== build || this.hero?.build === build) return;
     if (this.hero) this.stage.floor.remove(this.hero.group);
     if (this.ghost) { this.stage.floor.remove(this.ghost.group); this.ghost = null; } this.guided = null; this.loading = null;
     this.hero = next; this.skin = next.body(); this.sk = new Skeleton(build); this.ghostSk = new Skeleton(build); this.now = null;

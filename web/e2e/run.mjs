@@ -36,9 +36,15 @@ const check = (name, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}$
 const GL = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const big = { viewport: { width: 1280, height: 760 } }, small = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 
+/** The rest of the internet, as far as the browser knows. It answers nobody and remembers who asked. */
+async function outside() {
+  const asked = [], s = createServer((q, r) => { asked.push(q.url); r.writeHead(403).end(); }).on('connect', (q, socket) => { asked.push(q.url); socket.on('error', () => {}); socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); });
+  await new Promise(done => s.listen(0, '127.0.0.1', done)); return { asked, port: s.address().port, close: () => s.close() };
+}
+
 /** Opens the page. Without a graphics card, drawing 3D takes most of the machine, so the stage only draws for pictures. Everything else runs as normal. */
-async function open({ args = [], context = big, search = '?still', quiet = /$^/, init, before } = {}) {
-  const browser = await chromium.launch({ args: [...GL, '--autoplay-policy=no-user-gesture-required', ...args] }), errors = [], missing = [];
+async function open({ args = [], context = big, search = '?still', quiet = /$^/, init, before, early = false } = {}) {
+  const world = await outside(), browser = await chromium.launch({ args: [...GL, `--proxy-server=127.0.0.1:${world.port}`, '--autoplay-policy=no-user-gesture-required', ...args] }), errors = [], missing = []; browser.on('disconnected', world.close);
   const c = await browser.newContext(context), page = await c.newPage();
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/TfLite|INFO|GPU stall|GL Driver/.test(m.text()) && !quiet.test(`${m.text()} ${m.location().url}`)) errors.push(m.text()); });
@@ -52,11 +58,11 @@ async function open({ args = [], context = big, search = '?still', quiet = /$^/,
     window.heard = []; document.addEventListener('coach', e => window.heard.push({ ...e.detail, at: performance.now() }));
   });
   if (init) await page.addInitScript(init);
-  await page.goto(url + search);
+  await page.goto(url + search, { waitUntil: early ? 'commit' : 'load' });
   const until = (f, arg, timeout = 60000) => page.waitForFunction(f, arg, { timeout, polling: 60 });
   const pen = on => page.evaluate(v => { window.pen = v; }, on);
   return {
-    browser, page, errors, missing, until, pen,
+    browser, page, errors, missing, asked: world.asked, until, pen,
     ready: async () => { await until(() => heard.some(e => e.type === 'open') || document.body.dataset.flat !== undefined); await pen(false); },
     shot: async name => { await pen(true); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await page.screenshot({ path: `${opt.shots}/${name}.png` }); await pen(false); },
     said: () => page.evaluate(() => heard.filter(e => e.type === 'said')),
@@ -65,25 +71,34 @@ async function open({ args = [], context = big, search = '?still', quiet = /$^/,
 }
 /** A browser whose camera plays this file, or its own test picture. */
 const filmed = file => ({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(file ? [`--use-file-for-fake-video-capture=${file}`] : [])], context: { ...big, permissions: ['camera'] } });
-const clean = (name, { errors, missing }) => check(`${name}: nothing broken on the page`, !errors.length && !missing.length, [...errors, ...missing].join('; ') || 'no errors');
+const clean = (name, { errors, missing, asked }) => { check(`${name}: nothing broken on the page`, !errors.length && !missing.length, [...errors, ...missing].join('; ') || 'no errors'); check(`${name}: nothing was sent anywhere else`, !asked.length, [...new Set(asked)].join(', ') || 'no requests'); };
 const delays = (said, k = 'delay') => said.filter(s => !s.waited).map(s => s[k]).sort((a, b) => a - b);
+/** How clear each beat's words are. */
+const beats = t => t.page.$$eval('.beat', l => l.map(b => Number(getComputedStyle(b).opacity)));
+/** Scrolls to a point of the rep, from 0 to 1, and waits for the page to catch up. */
+const scrollTo = async (t, p) => { await t.page.evaluate(p => { const r = document.getElementById('rep'); scrollTo({ top: r.offsetTop + p * (r.offsetHeight - innerHeight), behavior: 'instant' }); }, p); await t.until(p => Math.abs(home.at - p) < 0.002, p, 20000); };
 const inOrder = (keys, order) => { let at = -1; return order.find(k => (at = keys.indexOf(k, at + 1)) < 0); };
 
 const tests = {
   async opening() {
-    const t = await open({ search: '' });
-    await t.pen(false);
-    await t.until(() => !document.getElementById('skip-intro').hidden);
-    check('opening: starts in the studio', (await t.page.evaluate(() => document.body.dataset.room)) === 'studio');
-    await t.until(() => heard.some(e => e.type === 'open'), null, 20000);
-    check('opening: ends in the hall, ready to use', (await t.page.evaluate(() => document.body.dataset.room)) === 'hall' && await t.page.isVisible('#to-build') && await t.page.isHidden('#skip-intro'));
-    await t.page.reload(); await t.until(() => heard.some(e => e.type === 'open'));
-    check('opening: plays once a visit', await t.page.isHidden('#skip-intro'));
-    await t.page.evaluate(() => sessionStorage.clear()); await t.page.reload(); await t.pen(false);
-    await t.until(() => !document.getElementById('skip-intro').hidden);
-    const before = Date.now(); await t.page.keyboard.press('Escape'); await t.until(() => heard.some(e => e.type === 'open'), null, 5000);
-    check('opening: Escape skips it', true, `${Date.now() - before} ms`);
+    const t = await open({ search: '' }), over = () => heard.some(e => e.type === 'open'), squash = () => t.page.evaluate(() => Number(document.getElementById('title').style.getPropertyValue('--squash') || 0));
+    await t.pen(false); await t.until(() => Number(document.getElementById('title').style.getPropertyValue('--squash')) > 0.3); check('opening: the bar lands on the headline, and the letters give', true, `${Math.round((await squash()) * 100)}% flatter`);
+    check('opening: you can already press everything', await t.page.isVisible('#to-build') && await t.page.isEnabled('#to-build')); await t.until(over, null, 20000); check('opening: the letters are upright again when it ends', Math.abs(await squash()) < 0.02);
+    await t.page.reload(); await t.until(over); check('opening: plays once a visit', (await squash()) === 0);
+    const again = async () => { await t.page.evaluate(() => sessionStorage.clear()); await t.page.reload(); await t.pen(false); await t.until(() => Number(document.getElementById('title').style.getPropertyValue('--squash')) > 0.3); return Date.now(); };
+    let from = await again(); await t.page.keyboard.press('Escape'); await t.until(over, null, 5000); const skipped = Date.now() - from; from = await again(); await t.page.mouse.move(400, 400); await t.page.mouse.wheel(0, 400); await t.until(over, null, 8000); const hurried = Date.now() - from;
+    check('opening: Escape skips it, and scrolling hurries it', skipped < 1500 && hurried < 2500 && (await t.page.evaluate(() => scrollY)) > 300, `${skipped} and ${hurried} ms`);
     clean('opening', t); await t.browser.close();
+    // The flattest letters are also the widest, so that's when a line could break. And the bar has to come from above, not hang in the air first.
+    const f = await open({ search: '?still&test' }); await f.ready(); const broken = [];
+    for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [667, 375], [1024, 768], [1280, 760], [1920, 1080]]) {
+      await f.page.setViewportSize({ width, height }); await f.page.waitForTimeout(300);
+      const got = await f.page.evaluate(() => { const h = document.getElementById('title'), l = [...h.querySelectorAll('.line')], lines = () => Math.round(h.offsetHeight / parseFloat(getComputedStyle(h).lineHeight)), was = lines(); h.style.setProperty('--squash', '0.8'); const now = lines(), right = Math.max(...l.map(x => { const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect().right; })); h.style.removeProperty('--squash'); return { was, now, over: Math.round(right - innerWidth) }; });
+      if (got.now !== got.was || got.over > 0) broken.push(`${width} by ${height}: ${got.was} lines, then ${got.now}, ${got.over} px past the edge`);
+    }
+    check('opening: the flat headline keeps its lines and stays on the screen', !broken.length, broken.join('; ') || 'seven sizes'); await f.browser.close();
+    const m = await open({ search: '', context: small, init: () => { window.high = []; document.addEventListener('coach', e => { if (e.detail.type === 'bar') high.push(e.detail.y); }); } }); await m.pen(false); await m.until(() => Number(document.getElementById('title').style.getPropertyValue('--squash')) > 0.3, null, 20000);
+    const first = await m.page.evaluate(() => high[0]); check('opening on a phone: the bar comes from above the screen', first < 0, `it starts at ${Math.round(first)} px`); clean('opening on a phone', m); await m.browser.close();
   },
 
   async builder() {
@@ -122,6 +137,27 @@ const tests = {
     }
   },
 
+  /** Changing the athlete: the last click wins, and the page doesn't stop for the new one's pictures. */
+  async athletes() {
+    const t = await open({ search: '?still&test' }); await t.ready(); await t.page.click('#to-build'); await t.page.waitForTimeout(3000); const who = () => t.page.evaluate(() => fitform().hero.build);
+    await t.page.evaluate(() => { freeze.ours = 0; freeze.on = true; }); await t.page.click('[data-build=woman]'); await t.page.waitForFunction(() => fitform().hero.build === 'woman', null, { timeout: 15000 }).catch(() => {}); await t.page.waitForTimeout(700);
+    const froze = await t.page.evaluate(() => { freeze.on = false; return freeze; }); check('athletes: nothing blocks for 50 ms when the other one steps up', await who() === 'woman' && froze.ours < 50, `${await who()}, at most ${Math.round(froze.ours)} ms${froze.what && ` (${froze.what})`}`);
+    await t.page.evaluate(() => { for (const b of ['man', 'woman']) document.querySelector(`[data-build=${b}]`).click(); }); await t.page.waitForTimeout(2500); const on = await t.page.evaluate(() => document.querySelector('[data-build][aria-pressed=true]').dataset.build);
+    check('athletes: the last of two quick clicks wins', on === 'woman' && await who() === 'woman', `the button says ${on}, on stage stands the ${await who()}`); clean('athletes', t); await t.browser.close();
+  },
+
+  /** The page draws fewer pixels when it falls behind. Changing that clears the canvas, so it has to be drawn again before anybody sees it. */
+  async blank() {
+    const t = await open({ search: '?still', init: () => {
+      window.blank = { now: false, changes: 0, seen: 0 }; const d = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width');
+      Object.defineProperty(HTMLCanvasElement.prototype, 'width', { ...d, set(v) { d.set.call(this, v); if (this.id === 'stage') { blank.now = true; blank.changes++; } } });
+      const G = WebGL2RenderingContext.prototype; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const keep = G[k]; G[k] = function (...a) { if (this.canvas?.id === 'stage') blank.now = false; return keep.apply(this, a); }; }
+      const after = new MessageChannel(); after.port1.onmessage = () => { if (blank.now && document.body.dataset.drawn !== undefined) blank.seen++; }; (function f() { after.port2.postMessage(0); requestAnimationFrame(f); })(); // by the time the message arrives, the frame is on the screen
+    } });
+    await t.until(() => heard.some(e => e.type === 'open')); const first = await t.page.evaluate(() => blank.changes); await t.until(n => blank.changes >= n + 2, first, 40000).catch(() => {});
+    await t.page.setViewportSize({ width: 1100, height: 700 }); await t.page.waitForTimeout(700); await t.page.setViewportSize({ width: 1280, height: 760 }); await t.page.waitForTimeout(1500);
+    const got = await t.page.evaluate(() => blank); check('the picture never goes blank when its size changes', got.changes > first + 3 && !got.seen, `${got.changes - first} changes, ${got.seen} empty pictures`); clean('changing size', t); await t.browser.close();
+  },
   async rooms() {
     const t = await open({ search: '?still&test' }); await t.ready(); await t.page.click('#to-build'); const bad = [];
     const settle = to => t.until(to => fitform().stage.room === to && !fitform().stage.changing, to, 60000), lamp = async (to, how) => { await settle(to); const is = await t.page.evaluate(() => fitform().stage.lamp); if (is !== to) bad.push(`${how}: ${is}'s light in the ${to}`); };
@@ -169,79 +205,85 @@ const tests = {
     clean('no camera', t); await t.browser.close();
   },
 
-  /** The home page: one rep that follows the scroll, then the rest of the page. */
-  async home() {
-    const HIGH = 760, beats = t => t.page.$$eval('.beat', l => l.map(b => Number(getComputedStyle(b).opacity)));
-    /** Scrolls to a point of the rep, from 0 to 1, and waits for the page to catch up. */
-    const scrollTo = async (t, p) => { await t.page.evaluate(p => { const r = document.getElementById('rep'); scrollTo({ top: r.offsetTop + p * (r.offsetHeight - innerHeight), behavior: 'instant' }); }, p); await t.until(p => Math.abs(home.at - p) < 0.002, p, 20000); };
-
-    // Words and picture, on an ordinary home connection.
-    const quick = async () => {
-      const t = await open({ search: '?still', before: async (page, c) => { const s = await c.newCDPSession(page); await s.send('Network.enable'); await s.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: 10e6 / 8, uploadThroughput: 5e6 / 8 }); await page.addInitScript(() => { window.paints = []; new PerformanceObserver(l => { for (const e of l.getEntries()) paints.push([Math.round(e.startTime), e.element?.tagName ?? e.name, Math.round(e.size ?? 0)]); }).observe({ type: 'largest-contentful-paint', buffered: true }); }); } });
-      await t.page.waitForTimeout(1200); const { paints, fonts } = await t.page.evaluate(() => ({ paints, fonts: performance.getEntriesByType('resource').filter(r => /woff2/.test(r.name)).map(r => Math.round(r.responseEnd)) }));
-      check('home: words and picture within a second', paints.length > 0 && paints.at(-1)[0] < 1000 && paints.some(p => p[1] === 'IMG') && Math.max(...fonts) < 1000, `${paints.map(p => `${p[1]} at ${p[0]} ms`).join(', ')}, letters at ${Math.max(...fonts)} ms`);
-      clean('home on an ordinary connection', t); await t.browser.close();
-    };
-
-    /** The words, for three speeds of scrolling. */
-    const words = async () => {
-      const t = await open({ search: '?still&test' }); await t.ready(); const long = await t.page.evaluate(() => { const r = document.getElementById('rep'); return r.offsetHeight - innerHeight; });
-      const flick = async step => { await t.page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await t.until(() => home.at < 0.001); await t.page.mouse.move(300, 300); const seen = []; for (let y = 0; y < long; y += step) { await t.page.mouse.wheel(0, step); await t.page.waitForTimeout(400); seen.push(await beats(t)); } return seen; };
-      const slow = await flick(120), run = i => slow.reduce(([now, best], b) => { const n = b[i] > 0.98 ? now + 1 : 0; return [n, Math.max(best, n)]; }, [0, 0])[1], runs = [0, 1, 2, 3, 4, 5].map(run);
-      check('home: every beat stays long enough to read', runs.length === 6 && runs.every(n => n >= 5), `${runs.join(', ')} turns of the wheel at full strength`);
-      const both = slow.filter(b => b.filter(o => o > 0.05).length > 1).length; check('home: one beat at a time', !both, `${both} moments with two`);
-      for (const step of [240, 360]) { const seen = await flick(step), lost = [0, 1, 2, 3, 4, 5].filter(i => !seen.some(b => b[i] > 0.98)); check(`home: scrolling ${step} pixels at a time skips nothing`, !lost.length, lost.length ? `lost ${lost}` : 'all six'); }
-      clean('home words', t); await t.browser.close();
-    };
-
-    /** What the athlete does, what the lines show, and what the page costs while it scrolls. */
-    const story = async () => {
-      const t = await open({ search: '?still&test' }); await t.ready(); const mid = i => t.page.evaluate(i => (home.bands[i][0] + home.bands[i][1]) / 2, i), lines = () => t.page.evaluate(() => { const y = id => document.getElementById(id).getBoundingClientRect().top, base = document.querySelector('[data-beat="2"] .base').getBoundingClientRect().bottom; return { hip: y('hip'), knee: y('knee'), base, tone: document.querySelector('.levels').dataset.tone, sign: fitform().stage.places.hall.words, reps: document.getElementById('reps').textContent, lamps: fitform().stage.lamps.map(l => l.material.emissiveIntensity > 0) }; });
-      await scrollTo(t, await mid(2)); await t.page.waitForTimeout(900); const high = await lines(); check('home: too high means the hip is over the knee, in red, and the words stand on that line', high.knee - high.hip > 40 && high.tone === 'red' && Math.abs(high.base - high.hip) < 4 && high.sign === 'Too high', JSON.stringify(high));
-      await scrollTo(t, await mid(3)); await t.page.waitForTimeout(900); const low = await lines(); check('home: at the blue the hip is as low as the knee', low.hip - low.knee > -3 && low.tone === 'blue' && low.sign === 'Go to the blue', JSON.stringify(low));
-      await scrollTo(t, 0.69); const before = await lines(); await scrollTo(t, await mid(4)); const after = await lines(); check('home: it counts once he stands', before.reps === '0' && after.reps === '1', `${before.reps}, then ${after.reps}`);
-      await scrollTo(t, await mid(5)); await t.page.waitForTimeout(300); const end = await lines(); check('home: three white lights at the end', end.lamps.every(Boolean) && end.sign === 'Good lift', JSON.stringify(end.lamps));
-      await scrollTo(t, 0); check('home: it all runs backwards', (await beats(t))[0] === 1 && (await lines()).lamps.every(l => !l));
-      // Something you can press is never hidden from the keyboard.
-      await t.page.focus('[data-beat="5"] [data-go]'); await t.until(() => Number(getComputedStyle(document.querySelector('[data-beat="5"]')).opacity) > 0.98, null, 8000).catch(() => {}); check('home: the keyboard brings its own words along', (await beats(t))[5] > 0.98);
-      // The cost: our own code, while the page scrolls from top to bottom. Drawing is left out, because there's no graphics card here.
-      await t.page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await t.page.waitForTimeout(1500); await t.page.evaluate(() => { freeze.ours = 0; freeze.on = true; }); const all = await t.page.evaluate(() => document.documentElement.scrollHeight);
-      for (let y = 0; y < all; y += 240) { await t.page.mouse.wheel(0, 240); await t.page.waitForTimeout(90); } const froze = await t.page.evaluate(() => { freeze.on = false; return freeze; });
-      check('home: nothing blocks for 50 ms while it scrolls', froze.ours < 50, `at most ${Math.round(froze.ours)} ms${froze.what && ` (${froze.what})`}`); clean('home story', t); await t.browser.close();
-    };
-
-    /** Every way on from the home page, and back to where you were. */
-    const ways = async () => {
-      const t = await open(); await t.ready(); const view = () => t.page.evaluate(() => document.body.dataset.view), back = async () => { await t.page.goBack(); await t.until(() => document.body.dataset.view === 'hello'); };
-      const all = await t.page.$$eval('[data-go]', l => l.map((b, i) => (b.dataset.i = i, [i, b.dataset.go, b.closest('[hidden]') !== null]))), bad = [];
-      for (const [i, to, hidden] of all) { if (hidden || to === 'free') continue; await t.page.evaluate(i => document.querySelector(`[data-i="${i}"]`).click(), i); await t.page.waitForTimeout(120); const now = await view(), [room, ex] = to.split(' '), got = await t.page.evaluate(() => [document.body.dataset.room, document.getElementById('build-title').textContent]);
-        if (ex ? now !== 'build' || got[0] !== room : now !== { build: 'pick', demo: 'live', past: 'past' }[to]) bad.push(`${to} went to ${now} in the ${got[0]}`); await back(); }
-      check('home: every button goes where it says', all.length > 16 && !bad.length, bad.join(', ') || `${all.length} buttons`);
-      const dead = await t.page.$$eval('.home a, .foot a, .top a', l => l.filter(a => !/^https:\/\//.test(a.getAttribute('href')) && !a.matches('.brand')).map(a => a.outerHTML)); check('home: every link leads somewhere', !dead.length, dead.join(' ') || 'all links');
-      await t.page.evaluate(() => document.getElementById('lineup').scrollIntoView({ behavior: 'instant' })); await t.page.waitForTimeout(200); const was = await t.page.evaluate(() => scrollY); await t.page.evaluate(() => document.querySelector('[data-go="hall deadlift"]').click()); await t.until(() => document.body.dataset.view === 'build'); check('home: picking an exercise opens its settings', /Deadlift/.test(await t.text('build-title')));
-      await back(); await t.page.waitForTimeout(150); const now = await t.page.evaluate(() => scrollY); check('home: Back returns to where you were', was > 1000 && Math.abs(now - was) < 4, `${Math.round(was)}, then ${Math.round(now)}`);
-      await t.page.evaluate(() => document.querySelector('[data-go="hall deadlift"]').click()); await t.page.click('#home'); await t.until(() => document.body.dataset.view === 'hello'); await t.page.waitForTimeout(150); check('home: Home returns to the top', (await t.page.evaluate(() => scrollY)) === 0);
-      clean('home ways', t); await t.browser.close();
-    };
-
-    /** The still version: small screens, less motion, no 3D. */
-    const still = async () => {
-      const t = await open(), wide = () => t.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), scrolls = () => t.page.evaluate(() => document.documentElement.dataset.scrolls !== undefined), clear = () => t.page.$$eval('.beat', l => l.every(b => getComputedStyle(b).opacity === '1' && b.checkVisibility())); await t.ready();
-      check('home: a computer gets the scrolled version', await scrolls()); const over = [];
-      await t.page.emulateMedia({ reducedMotion: 'reduce' }); await t.page.waitForTimeout(300); check('home: asking for less motion changes it at once', !(await scrolls()) && await clear()); await t.page.emulateMedia({ reducedMotion: 'no-preference' }); await t.page.waitForTimeout(300); check('home: and back', await scrolls());
-      for (const [width, height] of [[375, 812], [375, 667], [768, 1024], [1280, 800], [1920, 1080]]) { await t.page.setViewportSize({ width, height }); await t.page.waitForTimeout(250); if (await wide() > 0) over.push(`${width}: ${await wide()} px`); if (width < 1000 && (await scrolls() || !(await clear()))) over.push(`${width}: not the still version`); }
-      check('home: nothing sticks out sideways, and small screens get the still version', !over.length, over.join(', ') || '375, 768, 1280 and 1920 wide'); clean('home still', t); await t.browser.close();
-      const f = await open({ args: ['--disable-3d-apis'], quiet: /WebGL/ }); await f.ready(); check('home: without 3D you get the pictures', (await f.page.evaluate(() => document.documentElement.dataset.scrolls)) === undefined && await f.page.$$eval('.beat', l => l.every(b => b.checkVisibility({ opacityProperty: true }))) && await f.page.isVisible('#still')); await f.page.click('#to-build'); check('home: and it still leads on', (await f.page.evaluate(() => document.body.dataset.view)) === 'pick'); clean('home without 3D', f); await f.browser.close();
-    };
-
-    /** Compares the words with the brightest thing behind them, in the middle of every beat and halfway to its edges. */
-    const read = async () => {
-      const t = await open({ search: '?still&test' }); await t.ready(); const poor = [];
-      for (let i = 0; i < 6; i++) for (const at of [0.35, 0.5, 0.8]) { await scrollTo(t, await t.page.evaluate(([i, at]) => home.bands[i][0] + (home.bands[i][1] - home.bands[i][0]) * at, [i, at])); await t.page.waitForTimeout(600); for (const [text, ratio] of await legible(t, `[data-beat="${i}"], #cue`)) if (ratio < 3.5) poor.push(`beat ${i + 1} at ${at}: "${text}" ${ratio.toFixed(1)}`); }
-      check('home: words stand out from the worst pixel behind them, 3.5 to 1', !poor.length, poor.join('; ') || 'all six beats'); clean('home words over the arena', t); await t.browser.close();
-    };
-    await quick(); await Promise.all([words(), story()]); await Promise.all([ways(), still()]); await read(); void HIGH;
+  /* The home page: one rep that follows the scroll, then the rest of the page. */
+  // Words and picture, on an ordinary home connection.
+  async homeSpeed() {
+    for (const [name, context] of [['a computer', big], ['a phone', small]]) {
+    const t = await open({ context, search: '', before: async (page, c) => { const s = await c.newCDPSession(page); await s.send('Network.enable'); await s.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: 10e6 / 8, uploadThroughput: 5e6 / 8 }); await page.addInitScript(() => { window.paints = []; new PerformanceObserver(l => { for (const e of l.getEntries()) paints.push([Math.round(e.startTime), e.element?.tagName ?? e.name, Math.round(e.size ?? 0)]); }).observe({ type: 'largest-contentful-paint', buffered: true });
+      // The browser leaves pictures that fill the whole screen out of that list, so this one gets timed by name.
+      new PerformanceObserver(l => { for (const e of l.getEntries()) paints.push([Math.round(e.renderTime || e.loadTime), 'IMG', 0]); }).observe({ type: 'element', buffered: true }); new MutationObserver(() => document.querySelector('#still img')?.setAttribute('elementtiming', 'still')).observe(document, { childList: true, subtree: true }); }); } });
+    await t.page.waitForTimeout(1200); const { paints, fonts } = await t.page.evaluate(() => ({ paints, fonts: performance.getEntriesByType('resource').filter(r => /woff2/.test(r.name)).map(r => Math.round(r.responseEnd)) }));
+    check(`home on ${name}: words and picture within a second`, paints.length > 0 && Math.max(...paints.map(p => p[0])) < 1000 && paints.some(p => p[1] === 'IMG') && Math.max(...fonts) < 1000, `${paints.map(p => `${p[1]} at ${p[0]} ms`).join(', ')}, letters at ${Math.max(...fonts)} ms`);
+    clean(`home on ${name} with an ordinary connection`, t); await t.browser.close();
+    }
   },
+
+  /** Somebody who scrolls straight away, while the stage and the other room are still being prepared. */
+  async homeFirst() {
+    const t = await open({ search: '?still', early: true, init: () => { freeze.on = true; document.addEventListener('coach', e => { if (e.detail.type === 'open') window.pen = false; }); } }); await t.page.mouse.move(600, 400);
+    for (let i = 0; i < 70; i++) { await t.page.mouse.wheel(0, i % 30 < 22 ? 120 : -240); await t.page.waitForTimeout(100); }
+    const froze = await t.page.evaluate(() => freeze); check('home: nothing blocks for 50 ms if you scroll straight away', froze.ours > 0 && froze.ours < 50, `at most ${Math.round(froze.ours)} ms${froze.what && ` (${froze.what})`}`); check('home: the stage opened in the meantime', await t.page.evaluate(() => heard.some(e => e.type === 'open'))); clean('home first', t); await t.browser.close();
+  },
+  /** The words, for three speeds of scrolling. */
+  async homeWords() {
+    const t = await open({ search: '?still&test' }); await t.ready(); const long = await t.page.evaluate(() => { const r = document.getElementById('rep'); return r.offsetHeight - innerHeight; });
+    const flick = async step => { await t.page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await t.until(() => home.at < 0.001); await t.page.mouse.move(300, 300); const seen = []; for (let y = 0; y < long; y += step) { await t.page.mouse.wheel(0, step); await t.page.waitForTimeout(400); seen.push(await beats(t)); } return seen; };
+    const slow = await flick(120), run = i => slow.reduce(([now, best], b) => { const n = b[i] > 0.98 ? now + 1 : 0; return [n, Math.max(best, n)]; }, [0, 0])[1], runs = [0, 1, 2, 3, 4, 5].map(run);
+    check('home: every beat stays long enough to read', runs.length === 6 && runs.every(n => n >= 5), `${runs.join(', ')} turns of the wheel at full strength`);
+    const both = slow.filter(b => b.filter(o => o > 0.05).length > 1).length; check('home: one beat at a time', !both, `${both} moments with two`);
+    for (const step of [240, 360]) { const seen = await flick(step), lost = [0, 1, 2, 3, 4, 5].filter(i => !seen.some(b => b[i] > 0.98)); check(`home: scrolling ${step} pixels at a time skips nothing`, !lost.length, lost.length ? `lost ${lost}` : 'all six'); }
+    clean('home words', t); await t.browser.close();
+  },
+
+  /** What the athlete does, what the lines show, and what the page costs while it scrolls. */
+  async homeStory() {
+    const t = await open({ search: '?still&test' }); await t.ready(); const mid = i => t.page.evaluate(i => (home.bands[i][0] + home.bands[i][1]) / 2, i), lines = () => t.page.evaluate(() => { const y = id => document.getElementById(id).getBoundingClientRect().top, base = document.querySelector('[data-beat="2"] .base').getBoundingClientRect().bottom; return { hip: y('hip'), knee: y('knee'), base, tone: document.querySelector('.levels').dataset.tone, sign: fitform().stage.places.hall.words, reps: document.getElementById('reps').textContent, lamps: fitform().stage.lamps.map(l => l.material.emissiveIntensity > 0) }; });
+    await scrollTo(t, await mid(2)); await t.page.waitForTimeout(900); const high = await lines(); check('home: too high means the hip is over the knee, in red, and the words stand on that line', high.knee - high.hip > 40 && high.tone === 'red' && Math.abs(high.base - high.hip) < 4 && high.sign === 'Too high', JSON.stringify(high));
+    await scrollTo(t, await mid(3)); await t.page.waitForTimeout(900); const low = await lines(); check('home: at the blue the hip is as low as the knee', low.hip - low.knee > -3 && low.tone === 'blue' && low.sign === 'Go to the blue', JSON.stringify(low));
+    await scrollTo(t, 0.69); const before = await lines(); await scrollTo(t, await mid(4)); const after = await lines(); check('home: it counts once he stands', before.reps === '0' && after.reps === '1', `${before.reps}, then ${after.reps}`);
+    await scrollTo(t, await mid(5)); await t.page.waitForTimeout(300); const end = await lines(); check('home: three white lights at the end', end.lamps.every(Boolean) && end.sign === 'Good lift', JSON.stringify(end.lamps));
+    await scrollTo(t, 0); check('home: it all runs backwards', (await beats(t))[0] === 1 && (await lines()).lamps.every(l => !l));
+    // Something you can press is never hidden from the keyboard.
+    await t.page.focus('[data-beat="5"] [data-go]'); await t.until(() => Number(getComputedStyle(document.querySelector('[data-beat="5"]')).opacity) > 0.98, null, 8000).catch(() => {}); check('home: the keyboard brings its own words along', (await beats(t))[5] > 0.98);
+    // The cost: our own code, while the page scrolls from top to bottom. Drawing is left out, because there's no graphics card here.
+    await t.page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await t.page.waitForTimeout(1500); await t.page.evaluate(() => { freeze.ours = 0; freeze.on = true; }); const all = await t.page.evaluate(() => document.documentElement.scrollHeight);
+    for (let y = 0; y < all; y += 240) { await t.page.mouse.wheel(0, 240); await t.page.waitForTimeout(90); } const froze = await t.page.evaluate(() => { freeze.on = false; return freeze; });
+    const caught = await t.page.evaluate(async () => { freeze.ours = 0; freeze.on = true; await new Promise(r => requestAnimationFrame(() => { const end = performance.now() + 80; while (performance.now() < end); r(); })); await new Promise(r => setTimeout(r, 400)); freeze.on = false; return freeze.ours; });
+    check('home: nothing blocks for 50 ms while it scrolls', froze.ours < 50 && caught > 70, `at most ${Math.round(froze.ours)} ms${froze.what && ` (${froze.what})`}. A block of 80 ms on purpose shows up as ${Math.round(caught)}`); clean('home story', t); await t.browser.close();
+  },
+
+  /** Every way on from the home page, and back to where you were. */
+  async homeWays() {
+    const t = await open(); await t.ready(); const view = () => t.page.evaluate(() => document.body.dataset.view), back = async () => { await t.page.goBack(); await t.until(() => document.body.dataset.view === 'hello'); };
+    const all = await t.page.$$eval('[data-go]', l => l.map((b, i) => (b.dataset.i = i, [i, b.dataset.go, b.closest('[hidden]') !== null]))), bad = [];
+    for (const [i, to, hidden] of all) { if (hidden || to === 'free') continue; await t.page.evaluate(i => document.querySelector(`[data-i="${i}"]`).click(), i); await t.page.waitForTimeout(120); const now = await view(), [room, ex] = to.split(' '), got = await t.page.evaluate(() => [document.body.dataset.room, document.getElementById('build-title').textContent]);
+      if (ex ? now !== 'build' || got[0] !== room : now !== { build: 'pick', demo: 'live', past: 'past' }[to]) bad.push(`${to} went to ${now} in the ${got[0]}`); await back(); }
+    check('home: every button goes where it says', all.length > 16 && !bad.length, bad.join(', ') || `${all.length} buttons`);
+    const dead = await t.page.$$eval('.home a, .foot a, .top a', l => l.filter(a => !/^https:\/\//.test(a.getAttribute('href')) && !a.matches('.brand')).map(a => a.outerHTML)); check('home: every link leads somewhere', !dead.length, dead.join(' ') || 'all links');
+    await t.page.evaluate(() => document.getElementById('lineup').scrollIntoView({ behavior: 'instant' })); await t.page.waitForTimeout(200); const was = await t.page.evaluate(() => scrollY); await t.page.evaluate(() => document.querySelector('[data-go="hall deadlift"]').click()); await t.until(() => document.body.dataset.view === 'build'); check('home: picking an exercise opens its settings', /Deadlift/.test(await t.text('build-title')));
+    await back(); await t.page.waitForTimeout(150); const now = await t.page.evaluate(() => scrollY); check('home: Back returns to where you were', was > 1000 && Math.abs(now - was) < 4, `${Math.round(was)}, then ${Math.round(now)}`);
+    await t.page.evaluate(() => document.querySelector('[data-go="hall deadlift"]').click()); await t.page.click('#home'); await t.until(() => document.body.dataset.view === 'hello'); await t.page.waitForTimeout(150); check('home: Home returns to the top', (await t.page.evaluate(() => scrollY)) === 0);
+    await t.page.evaluate(() => document.getElementById('results').scrollIntoView({ behavior: 'instant' })); await t.page.waitForTimeout(200); const left = await t.page.evaluate(() => scrollY); await t.page.reload(); await t.ready(); await t.page.waitForTimeout(150); const there = await t.page.evaluate(() => scrollY); check('home: a reload keeps your place', left > 1000 && Math.abs(there - left) < 4, `${Math.round(left)}, then ${Math.round(there)}`);
+    clean('home ways', t); await t.browser.close();
+  },
+
+  /** The still version: small screens, less motion, no 3D. */
+  async homeStill() {
+    const t = await open(), wide = () => t.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), scrolls = () => t.page.evaluate(() => document.documentElement.dataset.scrolls !== undefined), clear = () => t.page.$$eval('.beat', l => l.every(b => getComputedStyle(b).opacity === '1' && b.checkVisibility())); await t.ready();
+    check('home: a computer gets the scrolled version', await scrolls()); const over = [];
+    await t.page.emulateMedia({ reducedMotion: 'reduce' }); await t.page.waitForTimeout(300); check('home: asking for less motion changes it at once', !(await scrolls()) && await clear()); await t.page.emulateMedia({ reducedMotion: 'no-preference' }); await t.page.waitForTimeout(300); check('home: and back', await scrolls());
+    for (const [width, height] of [[375, 812], [375, 667], [768, 1024], [1280, 800], [1920, 1080]]) { await t.page.setViewportSize({ width, height }); await t.page.waitForTimeout(250); if (await wide() > 0) over.push(`${width}: ${await wide()} px`); if (width < 1000 && (await scrolls() || !(await clear()))) over.push(`${width}: not the still version`); }
+    check('home: nothing sticks out sideways, and small screens get the still version', !over.length, over.join(', ') || '375, 768, 1280 and 1920 wide'); clean('home still', t); await t.browser.close();
+    const f = await open({ args: ['--disable-3d-apis'], quiet: /WebGL/ }); await f.ready(); check('home: without 3D you get the pictures', (await f.page.evaluate(() => document.documentElement.dataset.scrolls)) === undefined && await f.page.$$eval('.beat', l => l.every(b => b.checkVisibility({ opacityProperty: true }))) && await f.page.isVisible('#still img')); await f.page.click('#to-build'); check('home: and it still leads on', (await f.page.evaluate(() => document.body.dataset.view)) === 'pick'); clean('home without 3D', f); await f.browser.close();
+  },
+
+  /** Compares the words with the brightest thing behind them, in the middle of every beat and halfway to its edges. */
+  async homeRead() {
+    const t = await open({ search: '?still&test' }); await t.ready(); const poor = [];
+    for (let i = 0; i < 6; i++) for (const at of [0.35, 0.5, 0.8]) { await scrollTo(t, await t.page.evaluate(([i, at]) => home.bands[i][0] + (home.bands[i][1] - home.bands[i][0]) * at, [i, at])); await t.page.waitForTimeout(600); for (const [text, ratio] of await legible(t, `[data-beat="${i}"], #cue`)) if (ratio < 3.5) poor.push(`beat ${i + 1} at ${at}: "${text}" ${ratio.toFixed(1)}`); }
+    check('home: words stand out from the worst pixel behind them, 3.5 to 1', !poor.length, poor.join('; ') || 'all six beats'); clean('home words over the arena', t); await t.browser.close();
+  },
+  
 
   /** Finding your way: Home, Back and the browser's own Back, and what happens when you leave in the middle of something. */
   async ways() {
@@ -334,18 +376,32 @@ const tests = {
     }
   },
 
+  /** Nothing leaves this device. The page tries every way out it has, and the tracker runs for longer than the minute between its reports to Google. */
+  async private() {
+    const start = async (name, before) => { const t = await open({ ...filmed(), search: '?still&test', before, quiet: /Content Security Policy|example\.com|ERR_|stays on this device/ }); await t.ready(); await t.page.click('#to-build'); await t.page.click('#next'); await t.page.click('#start'); await t.until(() => / ms each/.test(document.querySelector('#readout p + p').textContent), null, 40000); return t; };
+    let off = false; const [t, bare] = await Promise.all([start('locked'), start('the lock off', p => p.route('**/pose.worker*', async r => { const got = await r.fetch(), was = await got.text(), body = was.replace(/throw (new )?TypeError\(`This stays/, 'void TypeError(`This stays'); off = body !== was; await r.fulfill({ response: got, body }); }))]);
+    const out = await t.page.evaluate(async () => {
+      const at = n => `https://example.com/${n}`, no = f => Promise.race([Promise.resolve().then(f).then(() => 'open', () => 'shut'), new Promise(r => setTimeout(r, 2500, 'shut'))]), tag = (name, set) => new Promise((ok, bad) => { const e = Object.assign(document.createElement(name), { onload: ok, onerror: bad, ...set }); document.head.append(e); });
+      return { fetch: await no(() => fetch(at('fetch'))), request: await no(() => new Promise((ok, bad) => { const x = new XMLHttpRequest(); x.onload = ok; x.onerror = bad; x.open('GET', at('xhr')); x.send(); })), beacon: await no(() => { if (!navigator.sendBeacon(at('beacon'), 'x')) throw 0; }), socket: await no(() => new Promise((ok, bad) => { const w = new WebSocket('wss://example.com/socket'); w.onopen = ok; w.onerror = bad; })), picture: await no(() => tag('img', { src: at('picture') })), script: await no(() => tag('script', { src: at('script') })), style: await no(() => tag('link', { rel: 'stylesheet', href: at('style') })), worker: await no(() => new Promise((ok, bad) => { const w = new Worker(URL.createObjectURL(new Blob([`fetch('${at('worker')}').then(() => postMessage(1), () => postMessage(0))`]))); w.onmessage = e => (e.data ? ok() : bad()); w.onerror = bad; })) };
+    });
+    check('private: the page has no way out', Object.entries(out).every(([k, v]) => v === 'shut' || k === 'beacon') && !t.asked.length, `${Object.entries(out).map(([k, v]) => `${k} ${v}`).join(', ')}${t.asked.length ? `, but it asked ${t.asked.join(', ')}` : ''}`); // a beacon says it went out even when the browser stopped it
+    await t.page.waitForTimeout(66000);
+    check('private: the tracker reported nothing in over a minute', !t.asked.length, t.asked.join(', ') || 'no requests'); check('private: with the lock off it does report, so this check would notice', off && bare.asked.some(a => /googleapis/.test(a)), bare.asked.join(', ') || 'no requests');
+    clean('private', t); await t.browser.close(); await bare.browser.close();
+  },
+
   async keys() {
     const t = await open(); await t.ready();
     const at = () => t.page.evaluate(() => { const e = document.activeElement; if (e === document.body) return { n: null }; const s = getComputedStyle(e), n = e.getAttribute('aria-label') ?? e.textContent.trim(); return { n, seen: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 || !!e.closest('.dial, .scrub')?.matches(':has(:focus-visible)') }; });
     const path = async n => { const out = []; for (let i = 0; i < n; i++) { await t.page.keyboard.press('Tab'); const x = await at(); if (x.n !== null) out.push(x); } return out; }; // null once Tab has left the page and starts again
-    const hello = await path(5), dark = hello.filter(x => !x.seen).map(x => x.n);
-    check('keyboard: reaches everything on the first screen, and shows where you are', !dark.length && ['Set up a workout', 'Free mode', 'Watch a demo'].every(n => hello.some(x => x.n === n)), dark.join(', ') || hello.map(x => x.n).join(', '));
+    const hello = await path(7), dark = hello.filter(x => !x.seen).map(x => x.n);
+    check('keyboard: reaches everything on the first screen, and shows where you are', !dark.length && ['Skip to the content', 'FitForm', 'Set up a workout', 'Free mode', 'Watch a demo'].every(n => hello.some(x => x.n === n)), dark.join(', ') || hello.map(x => x.n).join(', '));
     await t.page.focus('#to-build'); await t.page.keyboard.press('Enter'); const pick = await path(18);
     check('keyboard: reaches every exercise', !pick.some(x => !x.seen) && ['Home', 'Back', 'With weight', 'Deadlift', 'Next: weight and reps'].every(n => pick.some(x => x.n === n)), pick.map(x => x.n + (x.seen ? '' : ' (no outline)')).join(', '));
     await t.page.focus('#next'); await t.page.keyboard.press('Enter'); const build = await path(30);
     check('keyboard: reaches everything in the builder', !build.some(x => !x.seen) && ['Weight', 'Rest', 'Silent', 'Start squat'].every(n => build.some(x => x.n === n)), build.map(x => x.n + (x.seen ? '' : ' (no outline)')).join(', '));
     const poor = [];
-    for (const [room, view] of [['hall', 'hello'], ['studio', 'hello'], ['hall', 'pick'], ['studio', 'pick'], ['hall', 'build'], ['studio', 'build']]) poor.push(...await contrast(t, room, view));
+    for (const [room, view] of [['hall', 'pick'], ['studio', 'pick'], ['hall', 'build'], ['studio', 'build']]) poor.push(...await contrast(t, room, view));
     check('contrast: at least 4.5 to 1, or 3 to 1 for large text', !poor.length, poor.join('; ') || 'all text');
     clean('keyboard', t); await t.browser.close();
   },
@@ -354,7 +410,7 @@ const tests = {
 /** The demo workout from start to end. */
 async function workout(name, options, short = false, also) {
   const t = await open(options); await t.ready();
-  if (options.context?.reducedMotion) check(`${name}: goes straight to the first screen`, await t.page.isHidden('#skip-intro'));
+  if (options.context?.reducedMotion) check(`${name}: goes straight to the first screen`, await t.page.evaluate(() => heard[0].type === 'open' && heard[0].at < 60000 && !document.getElementById('title').style.getPropertyValue('--squash')));
   await t.page.click('#to-demo'); await also?.(t);
   await t.until(() => heard.some(e => e.type === 'rep' && e.faults.includes('shallow'))); await t.page.waitForTimeout(250);
   check(`${name}: points out the shallow rep`, await t.page.isVisible('#wrong') && (await t.text('wrong-what')) === 'Too shallow', await t.text('wrong-what'));
@@ -387,7 +443,7 @@ async function workout(name, options, short = false, also) {
 /** Compares each piece of text with what is really behind it, from two pictures: one with the words and one without. */
 async function contrast(t, room, view) {
   await t.page.evaluate(() => document.getElementById('home').click()); await t.until(() => document.body.dataset.view === 'hello'); await t.page.click('#to-build'); await t.page.click(`[data-to=${room}]`);
-  if (view === 'hello') { await t.page.click('#home'); await t.until(() => document.body.dataset.view === 'hello'); } if (view === 'build') await t.page.click('#next'); await t.page.waitForTimeout(1600);
+  if (view === 'build') await t.page.click('#next'); await t.page.waitForTimeout(1600);
   const spots = await t.page.evaluate(() => [...document.querySelectorAll('button, p, h1, h2, output, .dial > span:first-child')].filter(e => e.checkVisibility({ opacityProperty: true }) && e.textContent.trim() && !e.matches('.unseen') && e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return { text: e.textContent.trim().slice(0, 28), x: r.x, y: r.y, w: r.width, h: r.height, ink: s.color, size: parseFloat(s.fontSize), bold: Number(s.fontWeight) >= 700 }; }));
   await t.pen(true); await t.page.addStyleTag({ content: '.gone * { color: transparent !important; text-decoration-color: transparent !important; }' }); await t.page.evaluate(() => document.body.classList.add('gone')); await t.page.waitForTimeout(700);
   const picture = (await t.page.screenshot()).toString('base64'); await t.page.evaluate(() => document.body.classList.remove('gone')); await t.pen(false);
@@ -406,7 +462,7 @@ async function contrast(t, room, view) {
 
 /** For each piece of text inside `where`, its contrast with the most awkward pixel right behind it. */
 async function legible(t, where) {
-  const spots = await t.page.evaluate(where => [...document.querySelectorAll(where)].flatMap(b => [...b.querySelectorAll('h1, h2, p, button, output, .to-go'), ...(b.matches('p') ? [b] : [])]).filter(e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && Number(getComputedStyle(e.closest('.beat, #cue')).opacity) > 0.9 && e.textContent.trim() && !e.matches('.unseen, .go')).map(e => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(), s = getComputedStyle(e); return { text: e.textContent.trim().slice(0, 26), x: b.x, y: b.y, w: b.width, h: b.height, ink: s.color }; }), where);
+  const spots = await t.page.evaluate(where => [...document.querySelectorAll(where)].flatMap(b => [...b.querySelectorAll('.say .line, p, button, output, .to-go'), ...(b.matches('p') ? [b] : [])]).filter(e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && Number(getComputedStyle(e.closest('.beat, #cue')).opacity) > 0.9 && e.textContent.trim() && !e.matches('.unseen, .go')).map(e => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(), s = getComputedStyle(e), on = e.closest('.ride')?.querySelector('.base').getBoundingClientRect().bottom; return { text: e.textContent.trim().slice(0, 26), x: b.x, y: b.y, w: b.width, h: Math.min(b.bottom, on === undefined ? Infinity : on - 2) - b.y, ink: s.color }; }), where); // two headlines stand on the hip's line on purpose, so there it looks above the line
   await t.pen(true); await t.page.addStyleTag({ content: '.gone :is(.beat, #cue) * , .gone #cue { color: transparent !important; text-shadow: none !important; text-decoration-color: transparent !important; } .gone .go { visibility: hidden; }' }); await t.page.evaluate(() => document.body.classList.add('gone')); await t.page.waitForTimeout(500);
   const picture = (await t.page.screenshot()).toString('base64'); await t.page.evaluate(() => document.body.classList.remove('gone')); await t.pen(false);
   return t.page.evaluate(async ({ picture, spots }) => {
@@ -444,10 +500,11 @@ async function camera() {
 }
 
 try {
-  const names = opt.clip ? [] : opt.only ? opt.only.split(',') : Object.keys(tests), run = async n => { try { await tests[n](); } catch (e) { check(`${n}: finished`, false, e.message.split('\n')[0]); } };
+  const names = opt.clip ? [] : opt.only ? opt.only.split(',').flatMap(n => (tests[n] ? [n] : Object.keys(tests).filter(k => k.startsWith(n)))) : Object.keys(tests), run = async n => { try { await tests[n](); } catch (e) { check(`${n}: finished`, false, e.message.split('\n')[0]); } };
   if (opt.clip) await camera();
   // A few at a time, so timings stay honest on a small machine.
-  const queue = [...names]; await Promise.all(Array.from({ length: 3 }, async () => { for (let n; (n = queue.shift()); ) await run(n); }));
+  const queue = [...names]; for (const n of ['homeSpeed', 'homeFirst', 'homeStory']) if (queue.includes(n)) { queue.splice(queue.indexOf(n), 1); await run(n); } // these measure time, so nothing else runs beside them
+  await Promise.all(Array.from({ length: 3 }, async () => { for (let n; (n = queue.shift()); ) await run(n); }));
 } finally { server.close(); }
 console.log(failures.length ? `\n${failures.length} failed: ${failures.join(', ')}` : '\nAll passed');
 process.exit(failures.length ? 1 : 0);
