@@ -87,7 +87,7 @@ export function pose(m: Move): P[] {
     });
   } else { // on your feet
     const stance = ex === 'deadlift' || ex === 'row' ? 0.13 : ex === 'jack' ? 0.1 + 0.32 * (1 - (m.cave ?? 0)) * Math.max(0, Math.min(1, (m.angle - 20) / 135)) : ex === 'lunge' ? 0.11 : L.stance;
-    let bendBy = ex === 'squat' ? 180 - m.angle : ex === 'row' ? 32 : 4, shin = bendBy * 0.36, thigh = bendBy * 0.64, lean = m.lean;
+    let bendBy = ex === 'squat' ? 180 - m.angle : ex === 'row' ? 32 : 4, shin = Math.min(33, bendBy * 0.36), thigh = bendBy - shin, lean = m.lean; // your heels lift once the shin leans further than that, so the rest of the way down is all hip
     if (ex === 'deadlift') { const b = 180 - m.angle; thigh = b * 0.36; shin = b * 0.08; lean = b * 0.64 + m.lean; bendBy = thigh + shin; }
     const kneeY = L.shin * cos(shin), kneeZ = L.shin * sin(shin);
     hip = [0, kneeY + L.thigh * cos(thigh), kneeZ - L.thigh * sin(thigh)];
