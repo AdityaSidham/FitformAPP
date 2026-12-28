@@ -20,7 +20,7 @@ const WAVE = 0.95;
 /** The lights on the athlete. The key light is a lamp over the platform in the hall, and the sun in the studio. */
 const LIGHT = {
   hall: { key: 175, from: new Vector3(-1.9, 5.7, 3.9), to: new Vector3(0, 0.85, 0), colour: '#fff4e4', angle: 0.42, soft: 0.6, fade: 1.6, near: 2, far: 14, blur: 5, rim: 1.7, rimColour: '#d5e2f2', sky: 0.5, env: 0.5, exposure: 1.0, back: '#07090a' },
-  studio: { key: beam.power, from: beam.from, to: beam.to, colour: '#fff0da', angle: beam.angle, soft: 0.02, fade: 0, near: beam.near, far: beam.far, blur: 4, rim: 0.3, rimColour: '#ffffff', sky: 0, env: 0.75, exposure: 1.0, back: '#dfe3e2' },
+  studio: { key: beam.power, from: beam.from, to: beam.to, colour: '#fff0da', angle: beam.angle, soft: 0.02, fade: 0, near: beam.near, far: beam.far, blur: 4, rim: 0.3, rimColour: '#ffffff', sky: 0, env: 1.2, exposure: 1.0, back: '#dfe3e2' },
 };
 const spring = (now: number, to: number, speed: number, dt: number) => to + (now - to) * Math.exp(-speed * dt);
 
@@ -80,8 +80,7 @@ export class Stage {
     this.key.castShadow = true; this.key.shadow.mapSize.setScalar(quality === 'high' ? 2048 : 1024); this.key.shadow.bias = -0.0004; this.key.shadow.normalBias = 0.03;
     this.rims[0].position.set(3.4, 3.2, -4.2); this.rims[1].position.set(-3.8, 2.6, -3.6);
     this.scene.add(this.key, this.key.target, ...this.rims, this.sky, this.floor, (this.dust = this.motes())); for (const l of [this.key, ...this.rims, this.sky]) l.layers.enable(1); // `unseen` draws in there
-    this.referees();
-    this.fit(canvasEl.clientWidth || innerWidth, canvasEl.clientHeight || innerHeight); this.settle();
+    this.referees(); this.settle();
   }
 
   /** Less motion: the sign stands still and nobody jumps up. */
@@ -97,7 +96,7 @@ export class Stage {
   private arrive(room: Room, p: Place) {
     this.scene.add(p.group);
     this.arriving[room] = (async () => {
-      if (room === 'hall') { await frame(); this.env.hall = this.reflections(); this.lamp = null; this.settle(); }
+      if (room === 'hall') { await frame(); this.env.hall = await this.reflections(); this.lamp = null; this.settle(); }
       await p.ready; await this.warm(); if (room === 'studio') await this.look();
     })();
     return p;
@@ -107,23 +106,24 @@ export class Stage {
   /** Takes in the studio from where the athlete stands, so they and the weight reflect the room they're in. */
   private async look() {
     const { renderer, scene, camera, mirror } = this, nowhere = new WebGLRenderTarget(1, 1); // a picture that isn't for the screen has shaders of its own
-    await this.inside(() => { renderer.setRenderTarget(nowhere); const ready = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); return ready; });
+    await this.inside(() => { renderer.setRenderTarget(nowhere); const ready = renderer.compileAsync(this.places.studio!.group, camera, scene); renderer.setRenderTarget(null); return ready; }); await this.ask();
     for (const one of [...this.places.studio!.group.children]) { await frame(); this.inside(() => { this.unseen(one, nowhere); }); }
-    await frame(); nowhere.dispose();
+    await this.through(); nowhere.dispose();
     this.env.studio = this.inside(() => mirror.fromScene(scene, 0, 0.1, 40, { position: new Vector3(0, 1.2, 0) }).texture); mirror.dispose();
   }
   /** Does something while there's only the studio, whatever is on screen. */
   private inside<T>(see: () => T): T {
     const hidden = [this.floor, this.dust, this.board, ...Object.values(this.places).map(p => p.group)].filter(o => o.visible), was = this.scene.environment, room = this.room, wave = this.wave, ring = this.u.uRing.value;
-    hidden.forEach(o => { o.visible = false; }); this.scene.environment = null; this.u.uRing.value = 99; this.light('studio', 1); this.places.studio!.show(1, 1);
+    this.u.uRing.value = 99; this.light('studio', 1); hidden.forEach(o => { o.visible = false; }); this.scene.environment = null; this.places.studio!.show(1, 1); // the light brings the room on screen back, so hiding that comes after it
     const got = see();
     this.places.studio!.show(0, 0); hidden.forEach(o => { o.visible = true; }); this.scene.environment = was; this.lamp = null; this.u.uRing.value = ring; this.wave = wave; this.light(room, 1); return got;
   }
 
   /** What shiny things reflect in the hall: strips of light. */
-  private reflections(): Texture {
-    const s = new Scene(), panel = (w: number, h: number, x: number, y: number, z: number, k: number) => { const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(k, k, k), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
+  private async reflections(): Promise<Texture> {
+    const { renderer } = this, nowhere = new WebGLRenderTarget(1, 1), s = new Scene(), panel = (w: number, h: number, x: number, y: number, z: number, k: number) => { const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(k, k, k), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
     s.add(new Mesh(new SphereGeometry(9, 24, 16), new MeshBasicMaterial({ color: '#1a2024', side: BackSide }))); panel(1.1, 7, -3.5, 5, 1, 9); panel(1.1, 7, 3.5, 5, 1, 7); panel(6, 0.5, 0, 2, -7, 3);
+    renderer.setRenderTarget(nowhere); const ready = renderer.compileAsync(s, this.camera); renderer.setRenderTarget(null); await ready; await this.ask(); nowhere.dispose();
     return this.mirror.fromScene(s, 0.03).texture;
   }
 
@@ -216,7 +216,7 @@ export class Stage {
   /** Fits the picture to its place on the page. A canvas goes blank when its size changes, so it's drawn again before anybody can see that. */
   resize(w: number, h: number) { if (this.fit(w, h) && this.clock > 0) this.draw(0); }
   /** Says whether the size changed. Changing it waits until the graphics card is through with everything it was given, so that only happens when it has to. */
-  private fit(w: number, h: number): boolean {
+  fit(w: number, h: number): boolean {
     const top = Math.min(devicePixelRatio, 2, Math.sqrt(MOST / (w * h)));
     const was = this.renderer.getSize(new Vector2()), ratio = this.sharp ? devicePixelRatio : this.pace.fit(Math.min(top, Math.sqrt(FIRST / (w * h))), top);
     if (was.x === w && was.y === h && this.renderer.getPixelRatio() === ratio) return false;
@@ -228,16 +228,20 @@ export class Stage {
   async warm() {
     const hidden: Object3D[] = []; this.scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } }); const ready = this.renderer.compileAsync(this.scene, this.camera); hidden.forEach(o => { o.visible = false; });
     const pictures = async () => { for (let t; (t = fresh.shift()); ) { this.renderer.initTexture(t); await frame(); } };
-    await pictures(); await ready; await this.through(); let from = performance.now(); const pause = async () => { if (performance.now() - from > 5) { await frame(); from = performance.now(); } };
-    for (const p of [...(this.renderer.info.programs ?? [])]) { p.getUniforms(); p.getAttributes(); await pause(); }
+    await pictures(); await ready; await this.ask(); let from = performance.now(); const pause = async () => { if (performance.now() - from > 5) { await frame(); from = performance.now(); } };
     const things: Object3D[] = []; this.scene.traverse(o => { if (((o as Mesh).isMesh || (o as Points).isPoints) && !this.given.has(o)) { this.given.add(o); things.push(o); } });
     const nowhere = Object.assign(new WebGLRenderTarget(1, 1, { colorSpace: SRGBColorSpace }), { isXRRenderTarget: true }); // this makes it use the screen's own shaders
     for (const one of things) { await pictures(); this.unseen(one, nowhere); await pause(); }
     nowhere.dispose();
   }
-  /** Waits until the graphics card is through with what it was given, but not for long. Asking it anything before that would hold up the page. */
+  /** Asks the graphics card about every shader. The first question about one waits for everything given to the card before it, so it's not left for the middle of a drawing. */
+  private async ask() {
+    await this.through(); let from = performance.now();
+    for (const p of [...(this.renderer.info.programs ?? [])]) { p.getUniforms(); p.getAttributes(); if (performance.now() - from > 5) { await frame(); from = performance.now(); } }
+  }
+  /** Waits until the graphics card is through with what it was given. Asking it anything before that would hold up the page. Somebody waits for the first picture, so that one doesn't wait for long. */
   private async through() {
-    const gl = this.renderer.getContext() as WebGL2RenderingContext, sign = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), until = performance.now() + 150; gl.flush();
+    const gl = this.renderer.getContext() as WebGL2RenderingContext, sign = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), until = performance.now() + (this.clock ? 2000 : 150); gl.flush();
     do await frame(); while (sign && performance.now() < until && gl.getSyncParameter(sign, gl.SYNC_STATUS) === gl.UNSIGNALED);
     gl.deleteSync(sign);
   }

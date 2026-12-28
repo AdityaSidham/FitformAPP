@@ -69,11 +69,12 @@ class Weight {
   }
 }
 
+const BLUE = new MeshPhysicalMaterial({ color: '#2f74ea', roughness: 0.35, transparent: true, opacity: 0.55, depthWrite: false, side: DoubleSide });
 /** A see-through blue copy of the weight, for the body that shows the right way. */
 function blueprint(source: Weight): Group {
-  const g = new Group(), blue = new MeshPhysicalMaterial({ color: '#2f74ea', roughness: 0.35, transparent: true, opacity: 0.55, depthWrite: false, side: DoubleSide });
+  const g = new Group();
   const copies = paired(source.kind) ? source.group.children.filter(c => c !== source.bar.group) : [source.bar.group];
-  for (const c of copies) { const k = c.clone(true); k.position.set(0, 0, 0); k.quaternion.identity(); k.visible = true; k.traverse(o => { if (o instanceof Mesh) { o.material = o.material instanceof MeshBasicMaterial ? o.material : blue; o.castShadow = o.receiveShadow = false; o.renderOrder = 3; } }); g.add(k); }
+  for (const c of copies) { const k = c.clone(true); k.position.set(0, 0, 0); k.quaternion.identity(); k.visible = true; k.traverse(o => { if (o instanceof Mesh) { o.material = o.material instanceof MeshBasicMaterial ? o.material : BLUE; o.castShadow = o.receiveShadow = false; o.renderOrder = 3; } }); g.add(k); }
   return g;
 }
 
@@ -109,7 +110,8 @@ export class Show {
   private gone = false; private still = false;
 
   static async make(canvas: HTMLCanvasElement, build: Build, calm: boolean, quality?: Quality, sharp?: boolean, room: Room = 'hall'): Promise<Show> {
-    await frame(); const show = new Show(new Stage(canvas, quality, sharp, calm)); show.still = calm; await frame(); // one thing a frame, so the page can scroll meanwhile
+    // One thing a frame, so the page can scroll meanwhile.
+    await frame(); const stage = new Stage(canvas, quality, sharp, calm); await frame(); stage.fit(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight); await frame(); const show = new Show(stage); show.still = calm; await frame(); show.weight.set({ how: 'back', kg: 100 }, true); // a bare bar would leave the plates' shaders for the middle of the first drawing
     await Promise.all([show.cast(build, show.stage.prepare(room)), show.stage.prepare(room)]); show.stage.enter(room, true); await show.stage.warm();
     return show;
   }
@@ -184,7 +186,11 @@ export class Show {
     return (this.loading ??= Athlete.make({ build, ghost: true }).then(g => { if (this.hero.build !== build) return; this.ghost = g; g.show = 0; this.stage.floor.add(g.group); }).catch(e => { this.loading = null; throw e; }));
   }
   /** Everything the blue body needs, ready before it's first shown. */
-  async prepare() { const first = !this.ghost; await this.summon(); if (this.scene) this.guide(0, true); if (first) await this.stage.warm(); }
+  async prepare() {
+    const first = !this.ghost; await this.summon(); if (this.scene) this.guide(0, true);
+    if (!this.blue.children.length) { this.blue.visible = false; this.blue.add(blueprint(this.weight)); }
+    if (first) await this.stage.warm();
+  }
 
   /* Where you see it from */
 

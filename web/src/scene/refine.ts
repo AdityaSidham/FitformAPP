@@ -1,41 +1,46 @@
 // Rounds off a body made of few triangles. Each one becomes four, and the new corners follow the curve the surface already hints at (curved PN edges).
 // It happens here, once, so the download stays small.
-import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, type InterleavedBufferAttribute, Vector3 } from 'three';
 
 const HARD = 0.86; // a place whose directions disagree more than this is a real edge, such as a hem, and stays straight
 
-export function refine(g: BufferGeometry): BufferGeometry {
-  const { position: P, normal: N, uv: U, skinIndex: J, skinWeight: W } = g.attributes, faces = g.index!.array, n = P.count, lids = g.morphAttributes.position?.[0];
-  // Corners that share a place must move together, or the skin would crack open where the pictures meet.
-  const places = new Map<string, { sum: Vector3; of: number }>(), place = Array.from({ length: n }, (_, i) => {
-    const key = [P.getX(i), P.getY(i), P.getZ(i)].map(x => Math.round(x * 2e4)).join(); let at = places.get(key); if (!at) places.set(key, (at = { sum: new Vector3(), of: 0 }));
-    at.sum.add(new Vector3(N.getX(i), N.getY(i), N.getZ(i)).normalize()); at.of++; return at;
-  });
-  for (const at of places.values()) { if (at.sum.length() / at.of < HARD) at.sum.set(0, 0, 0); else at.sum.normalize(); }
+/** The numbers of an attribute, one after another. Asking three for each of them again and again takes most of the time. */
+const read = (a: BufferAttribute | InterleavedBufferAttribute, w: number) => { const n = a.count, l = new Float64Array(n * w); for (let i = 0, at = 0; i < n; i++) for (let k = 0; k < w; k++) l[at++] = a.getComponent(i, k); return l; };
 
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], bones: number[] = [], pull: number[] = [], blink: number[] = [], index: number[] = [], made = new Map<number, number>();
+export function refine(g: BufferGeometry): BufferGeometry {
+  const { position, normal, uv, skinIndex, skinWeight } = g.attributes, faces = g.index!.array, n = position.count, blink = g.morphAttributes.position?.[0];
+  const P = read(position, 3), N = read(normal, 3), U = read(uv, 2), J = read(skinIndex, 4), W = read(skinWeight, 4), L = blink && read(blink, 3);
+  // Corners that share a place must move together, or the skin would crack open where the pictures meet.
+  const places = new Map<string, number>(), place = new Int32Array(n), sum = new Float64Array(n * 3), of = new Float64Array(n);
   for (let i = 0; i < n; i++) {
-    pos.push(P.getX(i), P.getY(i), P.getZ(i)); nor.push(N.getX(i), N.getY(i), N.getZ(i)); uv.push(U.getX(i), U.getY(i)); if (lids) blink.push(lids.getX(i), lids.getY(i), lids.getZ(i));
-    for (let k = 0; k < 4; k++) { bones.push(J.getComponent(i, k)); pull.push(W.getComponent(i, k)); }
+    const x = i * 3, key = `${Math.round(P[x] * 2e4)},${Math.round(P[x + 1] * 2e4)},${Math.round(P[x + 2] * 2e4)}`; let at = places.get(key); if (at === undefined) places.set(key, (at = places.size)); place[i] = at;
+    const long = Math.hypot(N[x], N[x + 1], N[x + 2]) || 1; of[at]++; for (let k = 0; k < 3; k++) sum[at * 3 + k] += N[x + k] / long;
   }
-  const a3 = new Vector3(), b3 = new Vector3(), d = new Vector3(), at = new Vector3();
+  for (let at = 0; at < places.size; at++) { const x = at * 3, long = Math.hypot(sum[x], sum[x + 1], sum[x + 2]), by = long / of[at] < HARD ? 0 : 1 / (long || 1); for (let k = 0; k < 3; k++) sum[x + k] *= by; }
+
+  // Every edge gets a corner in its middle, and most edges have two sides.
+  const most = n + faces.length, pos = new Float32Array(most * 3), nor = new Float32Array(most * 3), uvs = new Float32Array(most * 2), bones = new Uint8Array(most * 4), pull = new Float32Array(most * 4), lids = L && new Float32Array(most * 3), index = new Uint32Array(faces.length * 4), made = new Map<number, number>();
+  pos.set(P); nor.set(N); uvs.set(U); bones.set(J); pull.set(W); if (L) lids!.set(L);
+  let end = n; const bone = new Float64Array(8), share = new Float64Array(8);
   const middle = (a: number, b: number): number => {
     const key = Math.min(a, b) * n + Math.max(a, b), old = made.get(key); if (old !== undefined) return old;
-    const id = pos.length / 3, na = place[a].sum, nb = place[b].sum; made.set(key, id);
-    a3.fromBufferAttribute(P, a); b3.fromBufferAttribute(P, b); d.subVectors(b3, a3);
-    at.addVectors(a3, b3).multiplyScalar(0.5).addScaledVector(na, -d.dot(na) / 8).addScaledVector(nb, d.dot(nb) / 8); pos.push(at.x, at.y, at.z);
-    at.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); nor.push(at.x, at.y, at.z);
-    uv.push((U.getX(a) + U.getX(b)) / 2, (U.getY(a) + U.getY(b)) / 2); if (lids) for (let k = 0; k < 3; k++) blink.push((lids.getComponent(a, k) + lids.getComponent(b, k)) / 2);
-    const share = new Map<number, number>(); for (const i of [a, b]) for (let k = 0; k < 4; k++) { const w = W.getComponent(i, k); if (w) share.set(J.getComponent(i, k), (share.get(J.getComponent(i, k)) ?? 0) + w); }
-    const best = [...share].sort((x, y) => y[1] - x[1] || x[0] - y[0]).slice(0, 4), sum = best.reduce((s, [, w]) => s + w, 0); for (let k = 0; k < 4; k++) { bones.push(best[k]?.[0] ?? 0); pull.push((best[k]?.[1] ?? 0) / sum); }
+    const id = end++, o = id * 3, i = a * 3, j = b * 3, na = place[a] * 3, nb = place[b] * 3; made.set(key, id);
+    let da = 0, db = 0; for (let k = 0; k < 3; k++) { const d = P[j + k] - P[i + k]; da += d * sum[na + k]; db += d * sum[nb + k]; }
+    for (let k = 0; k < 3; k++) { pos[o + k] = (P[i + k] + P[j + k]) * 0.5 - (sum[na + k] * da) / 8 + (sum[nb + k] * db) / 8; if (L) lids![o + k] = (L[i + k] + L[j + k]) / 2; }
+    const x = N[i] + N[j], y = N[i + 1] + N[j + 1], z = N[i + 2] + N[j + 2], long = Math.hypot(x, y, z) || 1; nor[o] = x / long; nor[o + 1] = y / long; nor[o + 2] = z / long;
+    uvs[id * 2] = (U[a * 2] + U[b * 2]) / 2; uvs[id * 2 + 1] = (U[a * 2 + 1] + U[b * 2 + 1]) / 2;
+    // The four bones that pull hardest at both ends together, hardest first.
+    let of = 0; for (const c of [a, b]) for (let k = c * 4; k < c * 4 + 4; k++) { if (!W[k]) continue; let at = 0; while (at < of && bone[at] !== J[k]) at++; if (at === of) { bone[of] = J[k]; share[of++] = 0; } share[at] += W[k]; }
+    for (let k = 1; k < of; k++) { const w = share[k], f = bone[k]; let at = k; while (at && (share[at - 1] < w || (share[at - 1] === w && bone[at - 1] > f))) { share[at] = share[at - 1]; bone[at] = bone[at - 1]; at--; } share[at] = w; bone[at] = f; }
+    let all = 0; const few = Math.min(of, 4); for (let k = 0; k < few; k++) all += share[k]; for (let k = 0; k < few; k++) { bones[id * 4 + k] = bone[k]; pull[id * 4 + k] = share[k] / all; }
     return id;
   };
-  for (let i = 0; i < faces.length; i += 3) { const [a, b, c] = [faces[i], faces[i + 1], faces[i + 2]], x = middle(a, b), y = middle(b, c), z = middle(c, a); index.push(a, x, z, x, b, y, z, y, c, x, y, z); }
+  for (let i = 0, at = 0; i < faces.length; i += 3) { const a = faces[i], b = faces[i + 1], c = faces[i + 2], x = middle(a, b), y = middle(b, c), z = middle(c, a); index[at++] = a; index[at++] = x; index[at++] = z; index[at++] = x; index[at++] = b; index[at++] = y; index[at++] = z; index[at++] = y; index[at++] = c; index[at++] = x; index[at++] = y; index[at++] = z; }
 
-  const out = new BufferGeometry(), put = (name: string, list: number[], size: number) => out.setAttribute(name, new BufferAttribute(new Float32Array(list), size));
-  put('position', pos, 3); put('normal', nor, 3); put('uv', uv, 2); put('skinWeight', pull, 4); out.setAttribute('skinIndex', new BufferAttribute(new Uint8Array(bones), 4));
-  out.setIndex(new BufferAttribute(pos.length / 3 > 65535 ? new Uint32Array(index) : new Uint16Array(index), 1));
-  if (lids) { out.morphAttributes.position = [new BufferAttribute(new Float32Array(blink), 3)]; out.morphTargetsRelative = g.morphTargetsRelative; }
+  const out = new BufferGeometry(), put = (name: string, list: Float32Array | Uint8Array, size: number) => out.setAttribute(name, new BufferAttribute(list.slice(0, end * size), size));
+  put('position', pos, 3); put('normal', nor, 3); put('uv', uvs, 2); put('skinWeight', pull, 4); put('skinIndex', bones, 4);
+  out.setIndex(new BufferAttribute(end > 65535 ? index : new Uint16Array(index), 1));
+  if (lids) { out.morphAttributes.position = [new BufferAttribute(lids.slice(0, end * 3), 3)]; out.morphTargetsRelative = g.morphTargetsRelative; }
   return out;
 }
 
