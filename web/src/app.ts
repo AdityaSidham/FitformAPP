@@ -180,6 +180,9 @@ function onSaid(s: Said) {
   const text = s.text.replaceAll("'", '’'); $('words').textContent = [lastSaid, s.line].every(l => l.startsWith('talk.')) ? `${$('words').textContent} ${text}` : text;
   lastSaid = s.line; tell({ type: 'said', ...s });
 }
+const speaker = () => (player ??= Object.assign(new Player(), { onSaid }));
+/** Makes the coach's voice while you choose, so the click that starts doesn't wait for it. The browser has to know the sound hardware first, and only asking for the list lets it find out in the background. */
+const tuneIn = async () => { if (!player) await navigator.mediaDevices?.enumerateDevices().catch(() => null); speaker(); };
 /** Some lines talk about the bar, and have a version for dumbbells. */
 const say = (line: string, urgent = false, since = performance.now()) => player?.say(session?.current.kit === 'pair' && player.has(`${line}.pair`) ? `${line}.pair` : line, urgent, since);
 let mode: Mode = 'full';
@@ -204,7 +207,7 @@ async function begin(what: Kind, demo: boolean) {
   const from = at.s === 'live' ? 'build' : at.s;
   const mine = ++attempt;
   stopAll(); note(''); kind = what; isDemo = demo;
-  player ??= Object.assign(new Player(), { onSaid }); player.mode = mode; swapped = freeHeld = false; raised.reset();
+  player = speaker(); player.mode = mode; swapped = freeHeld = false; raised.reset();
   const ready = player.unlock(), plan = demo ? DEMO.plan.map(b => ({ ...b })) : builder.workout, cut = body.dataset.view === 'hello' && home.scene !== 'rep', late = !show;
   offHome(); room(demo ? (what === 'workout' ? 'hall' : 'studio') : builder.room, cut || calm);
   body.dataset.kind = what; body.dataset.phase = 'loading'; body.dataset.big = 'athlete';
@@ -223,7 +226,7 @@ async function begin(what: Kind, demo: boolean) {
       bid('Loading the body tracker.', 'It only takes this long the first time.');
       tracker = tracking = await loadPose(); hands.reset(); if (show) hands.start(); if (readout) { readout.tracker = tracker; readout.hands = hands; } // the hands can join late
     }
-    await Promise.all([ready, player.load(), up.then(() => show?.prepare())]);
+    await Promise.all([ready, player.load(what === 'free' ? 'free.intro' : `intro.${plan[0].exercise}`), up.then(() => show?.prepare())]);
     if (mine !== attempt) return; if (late) act();
     eyes = new Eyes(); mirror = show ? new Mirror(cast) : null; moments = []; shelf.clear(); finished = picked = null; bid(); $('words').textContent = '';
     const start = performance.now() / 1000;
@@ -271,7 +274,7 @@ function visit(to: Screen, top = false) {
 function arrive(to: Screen) {
   const cut = body.dataset.view === 'hello' && home.scene !== 'rep'; if (to !== 'hello') offHome();
   delete body.dataset.phase; body.removeAttribute('data-cam'); held(null); body.dataset.big = 'athlete'; steps(to === 'pick' || to === 'build' ? to : null);
-  if (to === 'pick' || to === 'build') { builder.draw(); void loadPose().catch(() => {}); }
+  if (to === 'pick' || to === 'build') { builder.draw(); void tuneIn().then(loadPose).catch(() => {}); } // the voice first: loading the tracker keeps the whole machine busy
   if (to === 'past') { watched = null; records.draw(); }
   if (to === 'hello') { set = null; room('hall', true); show?.perform('squat', SQUAT, LOW); }
   else if (to !== 'done') { if (body.dataset.room !== builder.room) room(builder.room, cut || calm); if (watched) perform(watched); else pose(); }

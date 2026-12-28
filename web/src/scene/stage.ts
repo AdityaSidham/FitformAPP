@@ -185,8 +185,9 @@ export class Stage {
   react(tone: Tone, cheer = 0) { this.hall.react(tone, cheer); }
   puff(at = new Vector3(), wide = 0.85) { const u = (this.dust.material as ShaderMaterial).uniforms; u.uPuff.value = 0; u.uAt.value.copy(at); u.uWide.value = wide; }
 
+  private box = new Vector2(1, 1);
   /** The size of the picture on the page. */
-  get size() { return this.renderer.getSize(new Vector2()); }
+  get size() { return this.box.clone(); }
   private jolt = 0;
   /** A knock, in metres. It dies away by itself. */
   shake(by: number) { this.jolt = by; }
@@ -216,15 +217,23 @@ export class Stage {
     const u = (this.dust.material as ShaderMaterial).uniforms; u.uInk.value = room === 'hall' ? 1 : 1.5; u.uSun.value = key.map; u.uSunAt.value = key.shadow.matrix;
   }
 
-  /** Fits the picture to its place on the page. A canvas goes blank when its size changes, so it's drawn again before anybody can see that. */
-  resize(w: number, h: number) { if (this.fit(w, h) && this.clock > 0) this.draw(0); }
-  /** Says whether the size changed. Changing it waits until the graphics card is through with everything it was given, so that only happens when it has to. */
-  fit(w: number, h: number): boolean {
-    const top = Math.min(devicePixelRatio, 2, Math.sqrt(MOST / (w * h)));
-    const was = this.renderer.getSize(new Vector2()), ratio = this.sharp ? devicePixelRatio : this.pace.fit(Math.min(top, Math.sqrt(FIRST / (w * h))), top);
-    if (was.x === w && was.y === h && this.renderer.getPixelRatio() === ratio) return false;
-    this.ratio = ratio; this.renderer.setDrawingBufferSize(w, h, ratio); this.camera.aspect = w / h;
-    const metre = (h * this.ratio) / Math.tan((this.camera.fov * Math.PI) / 360) / 2; (this.dust.material as ShaderMaterial).uniforms.uSize.value = this.metre = metre; (this.places.hall as Arena | undefined)?.scale(metre); return true;
+  /** Fits the picture to its place on the page. Its proportions are right at once. The browser stretches it until it has the right number of pixels too. */
+  resize(w: number, h: number) {
+    const moved = this.box.x !== w || this.box.y !== h, top = Math.min(devicePixelRatio, 2, Math.sqrt(MOST / (w * h))); this.box.set(w, h); this.camera.aspect = w / h;
+    this.ratio = this.sharp ? devicePixelRatio : this.pace.fit(Math.min(top, Math.sqrt(FIRST / (w * h))), top);
+    if (!this.clock) this.fit(); else { if (moved) this.draw(0); void this.refit(); }
+  }
+  private get fits() { return this.renderer.getSize(new Vector2()).equals(this.box) && this.renderer.getPixelRatio() === this.ratio; }
+  private fitting = false;
+  /** Changes the number of pixels when the graphics card is free. The browser waits for the card then, and that takes long while the body tracker reads from it. */
+  private async refit() {
+    if (this.fitting || this.fits) return; this.fitting = true; await this.through(Infinity); this.fitting = false;
+    if (this.fit()) this.draw(0); // a canvas goes blank when its size changes, so it's drawn again before anybody can see that
+  }
+  /** Gives the canvas as many pixels as it should have. Says whether that changed anything. */
+  private fit(): boolean {
+    if (this.fits) return false; const { box, ratio } = this; this.renderer.setDrawingBufferSize(box.x, box.y, ratio);
+    const metre = (box.y * ratio) / Math.tan((this.camera.fov * Math.PI) / 360) / 2; (this.dust.material as ShaderMaterial).uniforms.uSize.value = this.metre = metre; (this.places.hall as Arena | undefined)?.scale(metre); return true;
   }
 
   /** Gets everything ready to draw while the page stays responsive: the shaders beside the page, and the rest in small steps, a few milliseconds a frame. */
@@ -243,8 +252,8 @@ export class Stage {
     for (const p of [...(this.renderer.info.programs ?? [])]) { p.getUniforms(); p.getAttributes(); if (performance.now() - from > 5) { await frame(); from = performance.now(); } }
   }
   /** Waits until the graphics card is through with what it was given. Asking it anything before that would hold up the page. Somebody waits for the first picture, so that one doesn't wait for long. */
-  private async through() {
-    const gl = this.renderer.getContext() as WebGL2RenderingContext, sign = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), until = performance.now() + (this.clock ? 2000 : 150); gl.flush();
+  private async through(most = this.clock ? 2000 : 150) {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext, sign = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), until = performance.now() + most; gl.flush();
     do await frame(); while (sign && performance.now() < until && gl.getSyncParameter(sign, gl.SYNC_STATUS) === gl.UNSIGNALED);
     gl.deleteSync(sign);
   }
@@ -276,14 +285,14 @@ export class Stage {
     this.u.uRing.value = this.wave >= 1 ? 99 : Math.max(0, this.wave - 0.12) ** 1.7 * 17;
     (this.dust.material as ShaderMaterial).uniforms.uPuff.value += k;
 
-    const a = (v.turn * Math.PI) / 180, r = (v.rise * Math.PI) / 180, size = this.renderer.getSize(new Vector2());
+    const a = (v.turn * Math.PI) / 180, r = (v.rise * Math.PI) / 180, size = this.box;
     this.camera.position.set(v.x + Math.sin(a) * Math.cos(r) * v.far, v.look + Math.sin(r) * v.far, v.z + Math.cos(a) * Math.cos(r) * v.far);
     this.camera.lookAt(v.x, v.look, v.z);
     this.jolt *= Math.exp(-9 * k); this.camera.position.y += this.jolt * Math.sin(this.clock * 62); this.camera.updateMatrixWorld();
     this.pulled = spring(this.pulled, this.hung ? 0 : 1, 4, k); this.board.visible = this.lit && this.room === 'hall' && this.pulled < 0.9;
     this.board.position.set(-Math.sin(a) * BACK, HANG + this.pulled * 2.5, -Math.cos(a) * BACK); this.board.rotation.y = a;
     this.camera.near = closest(v.far); this.camera.setViewOffset(size.x, size.y, -v.aside * size.x, v.up * size.y, size.x, size.y);
-    const next = this.sharp ? null : this.pace.beat(dt); if (next !== null && Math.abs(next - this.ratio) > 0.01) this.fit(size.x, size.y);
+    const next = this.sharp ? null : this.pace.beat(dt); if (next !== null && Math.abs(next - this.ratio) > 0.01) { this.ratio = next; void this.refit(); }
     this.renderer.render(this.scene, this.camera);
   }
   /** How many pixels each picture has. */

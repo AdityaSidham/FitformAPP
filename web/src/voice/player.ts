@@ -33,7 +33,8 @@ export class Player {
   private stopCurrent: (() => void) | null = null;
   private current = '';
 
-  constructor() { this.out.connect(this.ctx.destination); }
+  /** Silent and asleep until `unlock`. */
+  constructor() { this.out.connect(this.ctx.destination); this.ctx.suspend().catch(() => {}); }
 
   /** Call from a click. Browsers keep sound off until then. If they don't take this for one, the next press turns it on, and nobody waits for it. */
   async unlock() {
@@ -43,15 +44,16 @@ export class Player {
   has(line: string) { return this.clips.has(line); }
   get talking() { return this.busy || this.queue.length > 0; }
 
-  /** Gets every line you'd hear mid-set ready to play. */
-  async load(): Promise<void> {
-    if (this.clips.size) return;
-    const r = await fetch(`${HOME}manifest.json`);
-    if (!r.ok) throw new Error(`voice list: ${r.status}`);
-    this.clips = new Map(Object.entries(((await r.json()) as { clips: Record<string, Clip[]> }).clips));
+  /** Gets every line you'd hear mid-set ready to play, and `soon`, the one you hear first. */
+  async load(soon: string): Promise<void> {
+    if (!this.clips.size) {
+      const r = await fetch(`${HOME}manifest.json`);
+      if (!r.ok) throw new Error(`voice list: ${r.status}`);
+      this.clips = new Map(Object.entries(((await r.json()) as { clips: Record<string, Clip[]> }).clips));
+    }
     // Wait only for what's needed first. The rest arrives while you get into position.
-    const all = [...this.clips].flatMap(([line, list]) => list.map(c => ({ line, c }))), first = all.filter(x => FIRST.test(x.line)), later = all.filter(x => !FIRST.test(x.line) && !LATE.test(x.line));
-    await Promise.all(first.map(x => this.fetch(x.c)));
+    const all = [...this.clips].flatMap(([line, list]) => list.map(c => ({ line, c }))), now = (line: string) => FIRST.test(line) || line === soon || line.startsWith(`${soon}.`), later = all.filter(x => !now(x.line) && !LATE.test(x.line));
+    await Promise.all(all.filter(x => now(x.line)).map(x => this.fetch(x.c)));
     void Promise.all(Array.from({ length: 6 }, async () => { for (let x; (x = later.shift()); ) await this.fetch(x.c); }));
   }
   /** Null when a clip won't load. Its words still show on screen. */

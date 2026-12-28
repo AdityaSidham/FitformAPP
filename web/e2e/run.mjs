@@ -181,6 +181,45 @@ const tests = {
     await t.page.setViewportSize({ width: 1100, height: 700 }); await t.page.waitForTimeout(700); await t.page.setViewportSize({ width: 1280, height: 760 }); await t.page.waitForTimeout(1500);
     const got = await t.page.evaluate(() => blank); check('the picture never goes blank when its size changes', got.changes > first + 3 && !got.seen, `${got.changes - first} changes, ${got.seen} empty pictures`); await clean('changing size', t); await t.browser.close();
   },
+  /** The body tracker reads from the graphics card, and until it has what it wants, everybody who asks the card something has to wait. Pictures come late just then, so that's when the page changes their size. */
+  async busy() {
+    const t = await open({ search: '?still&test' }); await t.ready(); const other = await t.page.context().newPage();
+    await other.evaluate(() => {
+      const gl = Object.assign(document.createElement('canvas'), { width: 512, height: 512 }).getContext('webgl2'), p = gl.createProgram(), add = (kind, text) => { const s = gl.createShader(kind); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); };
+      add(gl.VERTEX_SHADER, `#version 300 es\nvoid main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }`);
+      add(gl.FRAGMENT_SHADER, `#version 300 es\nprecision highp float; uniform float n; out vec4 o; void main() { vec4 a = gl_FragCoord; for (int i = 0; i < 400; i++) a = sin(a.yzwx + n + float(i)); o = a; }`);
+      gl.linkProgram(p); gl.useProgram(p); const n = gl.getUniformLocation(p, 'n');
+      window.read = times => { const from = performance.now(); for (let i = 0; i < times; i++) { gl.uniform1f(n, i); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now() - from; };
+    });
+    await other.evaluate(() => read(2)); const times = Math.ceil(1500 / ((await other.evaluate(() => read(8))) / 8)), now = () => performance.timeOrigin + performance.now();
+    await t.page.evaluate(`window.clock = ${now}`); await other.evaluate(`window.clock = ${now}`);
+    /** Does something in the middle of a long reading. If the page only got round to it at the end, it's done again. */
+    const during = async f => {
+      for (let i = 0; ; i++) {
+        const reading = other.evaluate(n => { const at = clock(); read(n); return { at, end: clock() }; }, times); await t.page.waitForTimeout(200);
+        const got = await t.page.evaluate(f, i), { at, end } = await reading, left = Math.round(end - got.at); if ((got.at > at && left > 600) || i === 9) return { ...got, left, when: `${Math.round(got.took)} ms, while the card was busy for another ${left} ms` }; await t.page.waitForTimeout(400);
+      }
+    };
+    const size = await during(i => { const show = fitform(), w = 1000 - i * 20, at = clock(); show.resize(w, 700); return { at, took: clock() - at, w, aspect: show.stage.camera.aspect }; });
+    check('busy: a new size doesn’t wait for the graphics card', size.left > 600 && size.took < 50 && Math.abs(size.aspect - size.w / 700) < 0.001, size.when);
+    const shape = () => t.page.evaluate(() => { const { width, height } = document.getElementById('stage'); return { width, height }; });
+    await t.until(w => { const c = document.getElementById('stage'); return Math.abs(c.width / c.height - w / 700) < 0.004; }, size.w, 8000).catch(() => {}); const after = await shape();
+    check('busy: the picture gets its new size as soon as the card is free', Math.abs(after.width / after.height - size.w / 700) < 0.004, `${after.width} by ${after.height}`);
+    const slow = await during(() => { // a second of late pictures. The stage is empty for them, because so many at once would be more than the browser can keep for the card
+      const { stage } = fitform(), was = stage.ratio, at = clock(); stage.pace = new stage.pace.constructor(); stage.pace.fit(was, was); stage.scene.visible = false; for (let i = 0; i < 60 && stage.ratio === was; i++) stage.draw(0.05); stage.scene.visible = true; return { at, took: clock() - at, fewer: stage.ratio < was };
+    });
+    await t.until(w => document.getElementById('stage').width < w, after.width, 8000).catch(() => {}); const less = await shape();
+    check('busy: fewer pixels for a slow device don’t hold it up any longer', slow.left > 600 && slow.fewer && slow.took < 50 && less.width < after.width, `${slow.when}, then ${less.width} by ${less.height}`);
+    await clean('busy', t); await t.browser.close();
+  },
+  /** Making the sound output took longer than anything else on the click that starts a workout, because the browser looks up the computer's sound hardware for it. */
+  async voice() {
+    const t = await open({ init: () => { const Real = AudioContext; window.sounds = []; window.AudioContext = class extends Real { constructor(...a) { const from = performance.now(); super(...a); this.took = performance.now() - from; sounds.push(this); } }; } }); await t.ready();
+    const state = () => t.page.evaluate(() => sounds.map(s => s.state).join()), first = await state(); await t.page.click('#to-build'); await t.until(() => sounds.length, null, 8000).catch(() => {}); await t.page.waitForTimeout(500); const before = await state();
+    await t.page.click('[data-id=squat]'); await t.page.click('#next'); await t.page.click('#start'); await t.until(() => sounds.some(s => s.state === 'running'), null, 3000).catch(() => {}); const after = await state();
+    check('voice: the sound is ready before you start, and asleep until then', first === '' && before === 'suspended' && after === 'running', `on the home page: ${first || 'none'}, while choosing: ${before || 'none'}, after the start: ${after || 'none'}`);
+    const took = await t.page.evaluate(() => sounds[0].took); check('voice: making it doesn’t hold up the page', took < 20, `${took.toFixed(1)} ms`); await t.browser.close();
+  },
   async rooms() {
     const t = await open({ search: '?still&test' }); await t.ready();
     const seen = await t.page.evaluate(async () => { const s = fitform().stage, m = s.mirror, keep = m.fromScene, seen = []; await s.prepare('studio'); m.fromScene = function (...a) { seen.push(...Object.keys(s.places).filter(k => s.places[k].group.visible), ...(a[0].environment ? ['light from elsewhere'] : [])); return keep.apply(this, a); }; await s.look(); m.fromScene = keep; return seen; });

@@ -111,7 +111,7 @@ export class Show {
 
   static async make(canvas: HTMLCanvasElement, build: Build, calm: boolean, quality?: Quality, sharp?: boolean, room: Room = 'hall'): Promise<Show> {
     // One thing a frame, so the page can scroll meanwhile.
-    await frame(); const stage = new Stage(canvas, quality, sharp, calm); await frame(); stage.fit(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight); await frame(); const show = new Show(stage); show.still = calm; await frame(); show.weight.set({ how: 'back', kg: 100 }, true); // a bare bar would leave the plates' shaders for the middle of the first drawing
+    await frame(); const stage = new Stage(canvas, quality, sharp, calm); await frame(); stage.resize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight); await frame(); const show = new Show(stage); show.still = calm; await frame(); show.weight.set({ how: 'back', kg: 100 }, true); // a bare bar would leave the plates' shaders for the middle of the first drawing
     await Promise.all([show.cast(build, show.stage.prepare(room)), show.stage.prepare(room)]); show.stage.enter(room, true); await show.stage.warm();
     return show;
   }
