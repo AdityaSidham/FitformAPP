@@ -26,6 +26,11 @@ describe('the right way', () => {
     expect(Math.max(...after.map((p, i) => far(p, bad.frames[i]))), 'visibly different').toBeGreaterThan(0.05);
     for (let i = 1; i < after.length; i++) { expect(after[i].every(v => Number.isFinite(v.x + v.y + v.z))).toBe(true); expect(far(after[i], after[i - 1]), `no jumps at frame ${i}`).toBeLessThan(far(bad.frames[i], bad.frames[i - 1]) * 2.2 + 0.03); }
   });
+  // While the right way is on screen you do your next rep, and that one may go much further than the one it puts right.
+  it.each(WRONG.filter(([, fault]) => ['shallow', 'hinge', 'lockout', 'short', 'pull', 'raise', 'chest', 'reach', 'sit', 'drive'].includes(fault)))('%s, %s: waits at the target when your next rep goes further', (ex, fault, how) => {
+    const e = EXERCISES[ex], yaw = VIEW[e.stand], about = { ex: e, rep: rep(ex, how, yaw).rep!, usual: rep(ex, {}, yaw).rep!.far.lean }, goal = e.full + e.dir * 7, read = (p: Points) => measure(toWorld(p))[e.drive];
+    for (const p of rep(ex, {}, yaw).frames) { const own = read(p), blue = read(right(p, fault, about)), most = e.dir > 0 ? Math.max(own, goal) : Math.min(own, goal); expect((blue - most) * e.dir, `you are at ${own.toFixed(0)}, the target is ${goal}, and it shows ${blue.toFixed(0)}`).toBeLessThan(3); }
+  });
   it('leaves the hands and feet alone when they were right', () => {
     const bad = rep('squat', { peak: 118 }, 40), about = { ex: EXERCISES.squat, rep: bad.rep!, usual: 40 };
     for (const p of bad.frames) { const q = right(p, 'shallow', about); for (const i of [27, 28, 31, 32]) expect(q[i].distanceTo(p[i])).toBeLessThan(1e-6); }
