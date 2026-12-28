@@ -104,7 +104,7 @@ body[data-view='hello'][data-over='dark'] .top { background: var(--rubber); }
 /* The referees' lights, one for each video. */
 .results { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px clamp(40px, 6vw, 110px); align-items: start; }
 .results .text p { margin-top: 20px; max-width: 46ch; } .results .fine { font-size: 16px; color: var(--soft); }
-.scores { border-collapse: collapse; --d: 14px; --g: 6px; } .scores th { font: 750 20px/1.2 var(--read); text-align: left; vertical-align: top; white-space: nowrap; padding: 0 26px 26px 0; } .scores td { vertical-align: top; padding: 5px 0 26px; }
+.board { container-type: inline-size; } .scores { border-collapse: collapse; --g: 6px; --d: clamp(9px, calc((100cqw - 306px) / 18 - var(--g)), 14px); /* 18 in a row, the most videos of one exercise */ } .scores th { font: 750 20px/1.2 var(--read); text-align: left; vertical-align: top; white-space: nowrap; padding: 0 26px 26px 0; } .scores td { vertical-align: top; padding: 5px 0 26px; }
 .lights { display: flex; flex-wrap: wrap; gap: var(--g); max-width: calc(26 * (var(--d) + var(--g)) - var(--g)); }
 .lights i, .key i { width: var(--d); height: var(--d); border-radius: 50%; flex: none; } [data-is='exact'] { background: var(--chalk); } [data-is='near'] { box-shadow: inset 0 0 0 2.5px var(--chalk); } [data-is='wrong'] { background: var(--wrong); }
 .so { white-space: nowrap; padding-left: 26px !important; padding-top: 0 !important; font: 850 24px/1.1 var(--show); font-variant-numeric: tabular-nums; }
