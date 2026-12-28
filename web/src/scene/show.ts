@@ -70,7 +70,7 @@ function blueprint(source: Weight): Group {
   return g;
 }
 
-type Act = { kind: 'perform'; exercise: ExerciseId; depth?: number; load: Load; t: number } | { kind: 'mirror'; mirror: Mirror; exercise: ExerciseId | null; load: Load } | { kind: 'replay'; moments: Moment[]; exercise: ExerciseId; load: Load; at: number; playing: boolean };
+type Act = { kind: 'perform'; exercise: ExerciseId; depth?: number; load: Load; t: number; /** Stopped this far into a rep. */ at?: number } | { kind: 'mirror'; mirror: Mirror; exercise: ExerciseId | null; load: Load } | { kind: 'replay'; moments: Moment[]; exercise: ExerciseId; load: Load; at: number; playing: boolean };
 
 export class Show {
   readonly stage: Stage;
@@ -127,6 +127,8 @@ export class Show {
     this.act = { kind: 'perform', exercise, depth, load, t: same ? (this.act as { t: number }).t : 0 };
     this.weight.set(load, this.calm); this.correct(null);
   }
+  /** Stops the athlete this far into a rep, from 0 to 1. Null lets them go on by themselves. */
+  hold(k: number | null) { if (this.act.kind === 'perform') this.act.at = k ?? undefined; }
   /** Sinks to the bottom and waits there a moment, so you can see how deep that is. */
   linger() { this.dwell = 1.4; }
   copy(mirror: Mirror, exercise: ExerciseId | null, load: Load) { this.steady.reset(); this.grip = { seen: [], wide: null }; this.act = { kind: 'mirror', mirror, exercise, load }; this.weight.set(load, this.calm); }
@@ -218,7 +220,7 @@ export class Show {
     const down = 1.5, up = 1.15, pause = 0.9, all = down + up + pause;
     if (this.wait > 0) { this.wait -= dt; a.t = 0; }
     if (this.dwell > 0) { this.dwell -= dt; a.t += (down - (a.t % all)) * near(9, dt); } else a.t += dt;
-    const t = a.t % all, k = EXERCISES[a.exercise].timed ? 0 : this.calm ? 0.55 : t < down ? smooth(t / down) : t < down + up ? 1 - smooth((t - down) / up) : 0;
+    const t = a.t % all, k = a.at ?? (EXERCISES[a.exercise].timed ? 0 : this.calm ? 0.55 : t < down ? smooth(t / down) : t < down + up ? 1 - smooth((t - down) / up) : 0);
     this.effort = k;
     return this.act_(a.exercise, k, a.depth ?? (a.exercise === 'deadlift' ? this.pull(a.load) : undefined), a.load.how);
   }

@@ -12,6 +12,7 @@ import { parseArgs } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import { chromium } from 'playwright';
 import { build } from 'vite';
+import { film, SCENES } from './film.mjs';
 
 const { values: opt } = parseArgs({ options: { clip: { type: 'string' }, reps: { type: 'string', default: '8' }, shots: { type: 'string', default: 'test-results' }, only: { type: 'string' }, built: { type: 'boolean' }, tracker: { type: 'string' }, keep: { type: 'string' }, hands: { type: 'string' } } });
 const root = new URL('..', import.meta.url).pathname, HOME = '/FitformAPP/';
@@ -62,6 +63,8 @@ async function open({ args = [], context = big, search = '?still', quiet = /$^/,
     text: id => page.textContent(`#${id}`),
   };
 }
+/** A browser whose camera plays this file, or its own test picture. */
+const filmed = file => ({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(file ? [`--use-file-for-fake-video-capture=${file}`] : [])], context: { ...big, permissions: ['camera'] } });
 const clean = (name, { errors, missing }) => check(`${name}: nothing broken on the page`, !errors.length && !missing.length, [...errors, ...missing].join('; ') || 'no errors');
 const delays = (said, k = 'delay') => said.filter(s => !s.waited).map(s => s[k]).sort((a, b) => a - b);
 const inOrder = (keys, order) => { let at = -1; return order.find(k => (at = keys.indexOf(k, at + 1)) < 0); };
@@ -115,7 +118,7 @@ const tests = {
       await pick('plank'); check(`${name}: a plank is timed`, /seconds/.test((await dials())[1]));
       await pick('squat'); const out = await outside();
       check(`${name}: nothing runs off the screen`, !out.length, out.join(', ') || 'all inside');
-      await t.page.waitForTimeout(2500); await t.shot(name.replaceAll(' ', '-')); clean(name, t); // once the room has changed await t.browser.close();
+      await t.page.waitForTimeout(2500); await t.shot(name.replaceAll(' ', '-')); clean(name, t); await t.browser.close(); // the picture waits until the room has changed
     }
   },
 
@@ -179,7 +182,7 @@ const tests = {
     await t.page.reload(); await t.ready(); check('ways: it is still there after a reload', await t.page.isVisible('#repeat') && (await view()) === 'hello');
     await t.page.click('#to-past'); await t.page.click('#wipe'); await t.page.click('#ask-yes'); await t.page.waitForTimeout(200); check('ways: Delete all asks, then empties the list', await t.page.isVisible('#none') && await t.page.evaluate(() => localStorage.getItem('fitform.past') === '[]')); await t.page.click('#home'); await t.until(() => document.body.dataset.view === 'hello'); check('ways: and Home stops offering it', await t.page.isHidden('#repeat'));
     // Rest.
-    await t.page.click('#to-demo'); await t.until(() => document.body.dataset.view === 'rest'); const left = async () => Number(await t.text('number')), was = await left(); await t.page.click('#more'); await t.page.waitForTimeout(200); const more = await left();
+    await t.page.click('#to-demo'); await t.until(() => document.body.dataset.view === 'rest' && Number(document.getElementById('number').textContent) > 10); const left = async () => Number(await t.text('number')), was = await left(); await t.page.click('#more'); await t.page.waitForTimeout(200); const more = await left();
     check('ways: 15 seconds more rest', more - was >= 13 && more - was <= 15, `${was}, then ${more}`);
     await t.page.click('#more-kg'); const kg = await t.text('kg'); await t.page.click('#skip'); await t.until(() => document.body.dataset.view === 'live'); check('ways: more weight for the next set', kg === '102.5 kg' && /102.5 kg/.test(await t.text('what')), kg);
     await t.page.click('#end'); await t.page.click('#ask-yes'); await t.until(() => document.body.dataset.view === 'done'); check('ways: ending shows and saves the results', /Saved/.test(await t.text('kept')), await t.text('done-title'));
@@ -202,9 +205,44 @@ const tests = {
     await Promise.all([one('silent'), one('numbers')]);
   },
 
+  /** The site's own athlete stands in for you: an empty room, then somebody who steps in, squats, walks off and comes back. */
+  async person() {
+    const { empty, comes, leaves, stands, squats } = SCENES, file = await film(chromium, root, `${opt.shots}/person.mjpeg`, [empty(6), comes, stands(3), squats(4), leaves, empty(6), comes, stands(3), squats(4), stands(1), leaves]);
+    const one = async (name, start) => {
+      const t = await open({ ...filmed(file), search: '?still&test' }); await t.ready(); await start(t); await t.until(() => /Sees you|Looking/.test(document.getElementById('readout').textContent), null, 40000);
+      await t.page.waitForTimeout(3500); const early = await t.page.evaluate(() => ({ sure: heard.some(e => e.type === 'person'), reps: Number(document.getElementById('number').textContent), hint: document.getElementById('hint').textContent, see: document.querySelector('#readout p:nth-child(4)').textContent }));
+      check(`${name}: an empty room starts nothing, and it says why`, !early.sure && !early.reps && /can’t see you/.test(early.hint), `${early.hint} ${early.see}`); return t;
+    };
+    const coached = async () => {
+      const t = await one('somebody steps in', async t => { await t.page.click('#to-build'); await t.page.click('[data-to=studio]'); await t.page.click('[data-id=squat]'); await t.page.click('#next'); await t.page.locator('input[aria-label=Reps]').fill('12'); await t.page.click('#start'); });
+      await t.until(() => heard.some(e => e.type === 'person' && e.state === 'sure'), null, 20000); await t.until(() => document.body.dataset.phase === 'ready' || document.body.dataset.phase === 'set', null, 8000); check('somebody steps in: it finds them and gets ready', true, await t.text('readout').then(x => x.match(/Sees you[^S]*/)?.[0]));
+      await t.until(() => heard.some(e => e.type === 'pause' && e.why === 'nobody'), null, 30000); const first = Number(await t.text('number')); check('somebody walks off: it pauses and says so', first === 4 && await t.page.isVisible('#held-why'), `${await t.text('held-why')} after ${first} reps`);
+      await t.page.waitForTimeout(1500); const meanwhile = Number(await t.text('number'));
+      await t.until(() => { const p = heard.findIndex(e => e.type === 'pause' && e.why === 'nobody'); return heard.slice(p).some(e => e.type === 'pause' && !e.why); }, null, 25000); await t.until(() => Number(document.getElementById('number').textContent) >= 8, null, 20000).catch(() => {});
+      const total = Number(await t.text('number')); check('somebody comes back: it goes on from where they were', meanwhile === 4 && total === 8, `${total} of 8 reps`); clean('somebody steps in', t); await t.browser.close();
+    };
+    const free = async () => {
+      const t = await one('free mode', t => t.page.click('#to-free')); await t.until(() => heard.some(e => e.type === 'movement'), null, 45000); await t.until(() => Number(document.getElementById('number').textContent) >= 4, null, 15000).catch(() => {});
+      check('free mode: finds somebody, then counts', Number(await t.text('number')) >= 4, `${await t.text('number')} reps of ${(await t.text('what')).toLowerCase()}`); clean('free mode with somebody', t); await t.browser.close();
+    };
+    await coached(); await free();
+  },
+
+  /** The same person in a dim room, and in one that's as good as black. */
+  async dark() {
+    const { stands, squats, empty } = SCENES;
+    for (const [name, light, scenes] of [['a dim room', 0.05, [empty(3), stands(3), squats(4), stands(2)]], ['a dark room', 0.0015, [stands(4)]]]) {
+      const file = await film(chromium, root, `${opt.shots}/${name.replaceAll(' ', '-')}.mjpeg`, scenes, { light }), t = await open({ ...filmed(file), search: '?still&test' }); await t.ready();
+      await t.page.click('#to-build'); await t.page.click('[data-to=studio]'); await t.page.click('[data-id=squat]'); await t.page.click('#next'); await t.page.locator('input[aria-label=Reps]').fill('12'); await t.page.click('#start');
+      if (light > 0.01) { await t.until(() => heard.filter(e => e.type === 'rep').length > 2, null, 60000).catch(() => {}); check(`${name}: still finds somebody and counts`, (await t.page.evaluate(() => heard.filter(e => e.type === 'rep').length)) > 2, await t.text('readout').then(x => x.match(/(Sees you|Looking).*?(?=Save|$)/)?.[0])); }
+      else { await t.until(() => heard.some(e => e.type === 'said' && e.line === 'frame.dark'), null, 60000).catch(() => {}); check(`${name}: asks for light and starts nothing`, /too dark/.test(await t.text('hint')) && !(await t.page.evaluate(() => heard.some(e => e.type === 'rep'))) && (await t.said()).some(s => s.line === 'frame.dark'), await t.text('hint')); }
+      clean(name, t); await t.browser.close();
+    }
+  },
+
   /** The browser's own test camera has nobody in it, which is enough to see where the tracker runs. */
   async tracker() {
-    const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'], context = { ...big, permissions: ['camera'] };
+    const { args, context } = filmed();
     for (const [name, want, before] of [['tracker', 'in the background'], ['tracker without background workers', 'on the page', p => p.route('**/pose.worker*', r => r.abort())]]) {
       const t = await open({ args, context, search: '?still&test', before, quiet: /pose\.worker/ }); await t.ready();
       await t.page.click('#to-build'); await t.page.click('#next'); await t.page.click('#start');
@@ -286,7 +324,7 @@ async function contrast(t, room, view) {
 
 /** A filmed set, played as the camera, through the real body tracker. */
 async function camera() {
-  const reps = Number(opt.reps), t = await open({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${opt.clip}`], context: { ...big, permissions: ['camera'] }, search: `?still&test${opt.tracker ? `&tracker=${opt.tracker}` : ''}${opt.hands ? `&hands=${opt.hands}` : ''}` });
+  const reps = Number(opt.reps), t = await open({ ...filmed(opt.clip), search: `?still&test${opt.tracker ? `&tracker=${opt.tracker}` : ''}${opt.hands ? `&hands=${opt.hands}` : ''}` });
   await t.ready(); await t.page.waitForTimeout(700); await t.page.evaluate(() => { freeze.on = true; }); await t.page.click('#to-build'); // opening the builder loads the tracker
   await t.page.click('[data-to=studio]');
   await t.page.click('[data-id=squat]'); await t.page.click('#next');
