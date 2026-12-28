@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { Light } from '../src/light';
 import { pack, Recorder, unpack } from '../src/recorder';
 import { Pace } from '../src/scene/stage';
 import { shoot } from '../src/engine/figure';
@@ -29,4 +30,10 @@ test('the movement file gives back what the tracker saw, without any picture', (
   const r = new Recorder(); r.frame(0, f, [960, 720]); expect(r.runs).toHaveLength(0); // nothing is kept before you start
   r.start('workout', false, null); r.frame(0, f, [960, 720]); r.frame(2000, null, [960, 720]); r.event(1500.4, { type: 'rep' });
   expect(r.seconds).toBe(2); expect(r.runs[0].events).toEqual([{ type: 'rep', at: 1500 }]);
+});
+
+test('taking the grain out of a picture leaves plenty of time to look at it', () => {
+  const w = 640, h = 360, light = new Light(), took: number[] = []; let s = 9; const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;
+  for (let n = 0; n < 24; n++) { const data = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < data.length; i++) data[i] = 40 + rnd() * 60; const from = performance.now(); light.clean({ data, width: w, height: h }); if (n > 8) took.push(performance.now() - from); }
+  expect(light.cleaning).toBe(true); took.sort((a, b) => a - b); console.log(`cleaning a dark picture: ${took[took.length >> 1].toFixed(1)} ms`); expect(took[took.length >> 1]).toBeLessThan(20);
 });

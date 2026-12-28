@@ -1,5 +1,6 @@
 // The camera and the body tracker. The video is processed here in the browser and goes nowhere else.
 import type { Frame } from './engine/geometry';
+import { reading, type Reading } from './light';
 import type { Answer, Ask } from './pose.worker';
 import type { Body, Chip } from './tracker';
 
@@ -8,7 +9,7 @@ export interface Tracker {
   /** Where it runs, for the test page. */
   readonly place: 'background' | 'page'; readonly chip: Chip;
   /** Finds the body in what the video shows right now, and hands back the picture it looked at. */
-  look(video: HTMLVideoElement, at: number): Promise<{ body: Body | null; shot: Shot; took: number }>;
+  look(video: HTMLVideoElement, at: number): Promise<{ body: Body | null; shot: Shot; took: number; light: Reading }>;
   /** Call when nobody is mid-set. It's the only time the tracker may try something that holds things up. */
   pause(): void;
 }
@@ -69,7 +70,7 @@ async function onPage(): Promise<Tracker> {
       if (shot.width !== video.videoWidth || shot.height !== video.videoHeight) { shot.width = video.videoWidth; shot.height = video.videoHeight; }
       ctx.drawImage(video, 0, 0);
       const began = performance.now(), body = finder.find(shot, at);
-      return { body, shot, took: performance.now() - began };
+      return { body, shot, took: performance.now() - began, light: reading(finder.light) };
     },
     pause: () => {},
   };
@@ -98,8 +99,8 @@ export function closeCamera(video: HTMLVideoElement) {
 }
 
 /** Calls back with a pose for each new video frame until the returned function is called. `shot` is the picture the pose belongs to, `now` when it was
- *  taken and `took` how long the tracker needed. A frame that arrives while it's busy waits, and only the newest one does. */
-export function watch(video: HTMLVideoElement, tracker: Tracker, each: (f: Frame | null, now: number, shot: Shot, took: number) => void, broken: (e: unknown) => void): () => void {
+ *  taken, `took` how long the tracker needed and `light` what the picture's light is like. A frame that arrives while it's busy waits, and only the newest one does. */
+export function watch(video: HTMLVideoElement, tracker: Tracker, each: (f: Frame | null, now: number, shot: Shot, took: number, light: Reading) => void, broken: (e: unknown) => void): () => void {
   let on = true, busy = false, waiting = false, last = -1;
   const next = () => { if (on) 'requestVideoFrameCallback' in video ? video.requestVideoFrameCallback(fresh) : requestAnimationFrame(fresh); };
   const fresh = () => { waiting = true; void look(); next(); };
@@ -108,8 +109,8 @@ export function watch(video: HTMLVideoElement, tracker: Tracker, each: (f: Frame
     if (!on || busy || !waiting || !video.videoWidth || now <= last) return;
     busy = true; waiting = false; last = now;
     try {
-      const { body, shot, took } = await tracker.look(video, now);
-      if (on) each(body && { t: now / 1000, ...body }, now, shot, took);
+      const { body, shot, took, light } = await tracker.look(video, now);
+      if (on) each(body && { t: now / 1000, ...body }, now, shot, took, light);
       if ('close' in shot) shot.close();
     } catch (e) { if (on) { on = false; broken(e); } return; }
     busy = false; void look();
