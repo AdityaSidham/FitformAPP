@@ -32,7 +32,7 @@ import { home } from './ui/home';
 import { History } from './ui/history';
 import { copyOf, Past, readCopy, type Row, type Workout } from './ui/past';
 import { picture } from './ui/picture';
-import { around, filled, Halo, place } from './ui/spot';
+import { around, contain, filled, Halo, place, points, type Box, type Spot } from './ui/spot';
 import type { Readout } from './ui/readout';
 import { make, softEnd } from './ui/pieces';
 import { keepFree, keepSet, newBests, type Lift } from './ui/progress';
@@ -63,16 +63,23 @@ const load = (b: Pick<Block, 'exercise' | 'weight' | 'kit'>) => ({ how: b.weight
 /** The small picture takes the camera's own shape, so your head and feet are never cut off. */
 function inset() {
   const shape = Math.min(1.8, Math.max(0.55, canvas.width / canvas.height)), area = innerWidth <= 760 ? 14400 : 43800;
-  body.style.setProperty('--ar', (canvas.width / canvas.height).toFixed(4)); body.style.setProperty('--in-w', `${Math.round(Math.sqrt(area * shape))}px`); body.style.setProperty('--in-h', `${Math.round(Math.sqrt(area / shape))}px`);
+  body.toggleAttribute('data-wide', canvas.width > canvas.height); body.style.setProperty('--ar', (canvas.width / canvas.height).toFixed(4)); body.style.setProperty('--in-w', `${Math.round(Math.sqrt(area * shape))}px`); body.style.setProperty('--in-h', `${Math.round(Math.sqrt(area / shape))}px`);
   if (body.dataset.view === 'live') fit();
 }
 
+/** How far the athlete is turned to show you the way to stand, in degrees. */
+const TURNED = { side: 90, angle: 40, front: 0 };
 /** Where the camera stands for each screen. */
 function view(screen: Screen, ex: ExerciseId | null): Partial<View> {
   const small = innerWidth <= 760, flat = !!ex && lying(ex), high = ex === 'press' || ex === 'jack', live = screen === 'live' || screen === 'rest';
   const v: Omit<View, 'x' | 'z'> = flat ? { turn: live ? 0 : 64, rise: live ? 9 : 11, far: 5.3, look: 0.42, aside: 0.17, up: 0.02 } : { turn: live ? 0 : 32, rise: 6, far: high ? 6.6 : 5.7, look: high ? 1.12 : 0.95, aside: 0.18, up: 0 };
   if (small) { v.aside = screen === 'live' && !flat ? -0.1 : 0; v.up = flat ? 0.17 : 0.19; v.far *= flat ? 1.8 : 1.6; v.rise += 2; }
   else v.far *= Math.min(1.5, Math.max(1, 1.45 / (innerWidth / innerHeight)));
+  if (live && ex && body.dataset.phase === 'framing' && !isDemo) v.turn = TURNED[EXERCISES[ex].stand]; // while you get into place he shows you how
+  if (screen === 'live' && body.dataset.big === 'camera') { // the small picture is for him alone
+    const r = stageEl.getBoundingClientRect(), [wide, tall, look] = flat ? [ex === 'situp' || ex === 'bridge' ? 1.8 : 2.3, 0.95, 0.32] : [ex === 'jack' || ex === 'raise' ? 2.1 : 1.45, ...(high ? [2.65, 1.13] : [2.2, 0.9])]; // metres
+    Object.assign(v, { aside: 0, up: 0, rise: flat ? 12 : 6, look, far: Math.max(tall, (wide * r.height) / (r.width || 1)) / 0.48 });
+  }
   if (screen === 'done' || screen === 'past') {
     if (!small) { v.aside = 0.24; v.far *= 1.08; }
     else { const top = 56, low = innerHeight * 0.44 - 64, tall = flat ? 1.1 : high ? 2.35 : 2; v.up = 0.5 - (top + low) / 2 / innerHeight; if (!flat) { v.far = (tall * innerHeight) / (low - top) / 0.48; v.look = tall / 2 - 0.05; } } // from head to feet above the cards
@@ -90,7 +97,7 @@ function aim(quick = false) {
 }
 function go(screen: Screen) { body.dataset.view = screen; aim(); fit(); }
 function fit() {
-  const r = stageEl.getBoundingClientRect(), v = body.dataset.view!, words = v === 'hello' ? null : document.querySelector(`:is(.build, .sheet)[data-in="${v}"]`); if (r.width && r.height) show?.resize(r.width, r.height);
+  spots = null; const r = stageEl.getBoundingClientRect(), v = body.dataset.view!, words = v === 'hello' ? null : document.querySelector(`:is(.build, .sheet)[data-in="${v}"]`); if (r.width && r.height) show?.resize(r.width, r.height);
   if (show && v !== 'hello') show.stage.quiet = words && innerWidth > 760 ? words.getBoundingClientRect().right / innerWidth + 0.06 : 0; // nothing lights up behind the words
 }
 
@@ -304,9 +311,19 @@ function hand(f: Frame | null) {
 
 /* The camera check */
 
-const halo = new Halo(); /** While the ring is closing around you. */ let closing = false; let asks: Need | null | undefined, sights = new Map<Part, Settled<boolean>>(), lit = new Settled<ReturnType<typeof lamp>>(undefined, 0.6);
+const halo = new Halo(), haloEl = document.querySelector<SVGSVGElement>('#halo')!; /** Where the ring is going. */ let goal: { at: Spot; fill: number; empty: boolean } | null = null; /** While it's closing around you. */ let closing = false;
+/** Where the camera picture is in the window, what's on top of it, and where that leaves you to stand. Measured again when something moves. */
+let spots: { pic: Box; stand: Spot } | null = null;
+function stand(floor: boolean) {
+  if (spots) return spots;
+  const on = (q: string) => [...document.querySelectorAll(q)].filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height).map(({ left: l, top: t, right: r, bottom: b }) => ({ l, t, r, b })), words = on('.live > *'), box = $('camera-box').getBoundingClientRect(), [px, py] = getComputedStyle(canvas).objectPosition.split(' ').map(parseFloat);
+  const pic = contain(box.width, box.height, canvas.width / canvas.height, px, py), covers = [...on('.top > *'), ...on('#swap'), ...(words.length ? [{ l: Math.min(...words.map(w => w.l)), t: Math.min(...words.map(w => w.t)), r: Math.max(...words.map(w => w.r)), b: Math.max(...words.map(w => w.b)) }] : [])];
+  return (spots = { pic, stand: place(pic, covers, floor) });
+}
+new ResizeObserver(() => { spots = null; }).observe(document.querySelector('.live')!); // its words change
+let asks: Need | null | undefined, sights = new Map<Part, Settled<boolean>>(), lit = new Settled<ReturnType<typeof lamp>>(undefined, 0.6);
 /** Ticks off what the camera sees, and moves the ring. */
-function checking(f: Frame | null, light: Reading | null, t: number, dt: number) {
+function checking(f: Frame | null, light: Reading | null, t: number) {
   const s = session!, ex = EXERCISES[s.current.exercise], parts = PARTS.filter(p => ex.needs.includes(J[p] as readonly number[])), list = $('parts');
   if (list.dataset.for !== ex.id) {
     list.dataset.for = ex.id; sights = new Map(parts.map(p => [p, new Settled(false, 0.15)])); lit = new Settled<ReturnType<typeof lamp>>(undefined, 0.6);
@@ -318,21 +335,24 @@ function checking(f: Frame | null, light: Reading | null, t: number, dt: number)
   parts.forEach((p, i) => { if (items[i].hasAttribute('data-ok') !== ok[p]) { items[i].toggleAttribute('data-ok', ok[p]); items[i].lastElementChild!.textContent = ok[p] ? ', seen' : ', not seen yet'; } });
   last.hidden = sun === undefined; last.toggleAttribute('data-ok', sun === null); const says = LIGHT[sun ?? 'good']; if (last.textContent !== says) last.textContent = says;
   // It shows where to stand, until everything it needs is in view. Then it closes around you.
-  const found = s.phase !== 'framing' || asks === null || asks === 'still', [w, h] = [canvas.width, canvas.height], full = filled(eyes.person.sure, parts.filter(p => ok[p]).length, parts.length, s.phase !== 'framing');
-  halo.move((found && f && around(f)) || (found && halo.at) || place(w, h, lying(ex.id)), full, dt, calm); const v = String(Math.round(full * 100)); if ($('sure').getAttribute('aria-valuenow') !== v) $('sure').setAttribute('aria-valuenow', v);
+  const found = s.phase !== 'framing' || asks === null || asks === 'still', { pic, stand: here } = stand(lying(ex.id)), full = filled(eyes.person.sure, parts.filter(p => ok[p]).length, parts.length, s.phase !== 'framing');
+  const you = found && f && around(points(f).map(p => ({ x: pic.r - (p.x / canvas.width) * (pic.r - pic.l), y: pic.t + (p.y / canvas.height) * (pic.b - pic.t) })), pic); // the picture is a mirror
+  goal = { at: you || (found && goal?.at) || here, fill: full, empty: !eyes.person.sure }; const v = String(Math.round(full * 100)); if ($('sure').getAttribute('aria-valuenow') !== v) $('sure').setAttribute('aria-valuenow', v);
 }
 
+/** Puts your camera picture or the athlete on the big screen. The view goes along, because the two places have different shapes. */
+function enlarge(who: 'camera' | 'athlete') { body.dataset.big = who; fit(); aim(true); }
 /** Shows the set that's about to start. */
 function live() {
   const s = session!, b = s.current, set = `Set ${s.set} of ${b.sets}`;
-  body.dataset.phase = s.phase; wrong(null); const check = s.phase === 'framing' && !isDemo; $('check').hidden = !check; steps(check ? 'check' : null);
+  body.dataset.phase = s.phase; body.toggleAttribute('data-low', lying(b.exercise)); wrong(null); const check = s.phase === 'framing' && !isDemo; $('check').hidden = !check; steps(check ? 'check' : null);
   // The ring closes around you, and then the athlete takes over.
-  closing = s.phase === 'ready' && !isDemo && !swapped && !calm && body.dataset.big === 'camera'; if (closing) setTimeout(() => { closing = false; if (session === s && s.phase === 'ready' && !swapped) { body.dataset.big = 'athlete'; aim(); fit(); } }, 550);
+  const big = body.dataset.big; closing = s.phase === 'ready' && !isDemo && !swapped && !calm && big === 'camera'; if (closing) setTimeout(() => { closing = false; if (session === s && s.phase === 'ready' && !swapped) enlarge('athlete'); }, 550);
   if (!isDemo && !swapped && !closing) body.dataset.big = check ? 'camera' : 'athlete'; if (check) { raised.reset(); hint('Or hold one hand up for two seconds to start.'); }
   $('what').replaceChildren(EXERCISES[b.exercise].name, Object.assign(document.createElement('small'), { textContent: b.weight ? `${set}, ${b.weight} kg${paired(load(b).how) ? ' in each hand' : ''}` : set }));
-  if (s.phase === 'framing') { asks = undefined; halo.clear(); bid(`${PLACE[EXERCISES[b.exercise].stand]}.`, `Then step back until I can see ${EXERCISES[b.exercise].needs.includes(J.knee) ? 'all of you' : 'your arms and hips'}.`); } else if (s.phase === 'ready') bid('Ready.', 'Start when you like.'); else bid();
+  if (s.phase === 'framing') { asks = undefined; goal = null; halo.clear(haloEl); bid(`${PLACE[EXERCISES[b.exercise].stand]}.`, `Then step back until I can see ${EXERCISES[b.exercise].needs.includes(J.knee) ? 'all of you' : 'your arms and hips'}.`); } else if (s.phase === 'ready') bid('Ready.', 'Start when you like.'); else bid();
   if (check) show?.perform(b.exercise, load(b), b.depth); else if (mirror) show?.copy(mirror, b.exercise, load(b)); // while you get into place, the athlete shows you the movement
-  if (body.dataset.view !== 'live') go('live'); else aim();
+  if (body.dataset.view !== 'live') go('live'); else { fit(); aim(body.dataset.big !== big); }
   if (s.phase !== 'set') moments = []; sign(b);
   lamps(); board();
 }
@@ -342,7 +362,7 @@ function onFrame(raw: Frame | null, now: number, shot?: Shot, took = 0, light: R
   readout?.tracked(raw, now, took, shot ? [shot.width, shot.height] : [CAMERA.width, CAMERA.height], person, light);
   if (shot && (canvas.width !== shot.width || canvas.height !== shot.height)) { canvas.width = shot.width; canvas.height = shot.height; inset(); } // the phone was turned
   if (!session && !free) return;
-  const gone = lastFrame ? (now - lastFrame) / 1000 : 0; if (lastFrame) fps += (1000 / Math.max(1, now - lastFrame) - fps) * 0.05;
+  if (lastFrame) fps += (1000 / Math.max(1, now - lastFrame) - fps) * 0.05;
   lastFrame = now;
   if (raw && shot) raw.size = [shot.width, shot.height];
   // Nothing moves and nothing counts until it's sure of you.
@@ -351,8 +371,8 @@ function onFrame(raw: Frame | null, now: number, shot?: Shot, took = 0, light: R
   if (copy) missed = now; else if (mirror && now - missed > 1500 && mirror.frame) mirror.idle();
   if (copy && mirror) { mirror.update(f!); const m = Show.moment(mirror, t); if (m && (free || session?.phase === 'set')) { moments.push(m); if (moments.length > 5400) moments.shift(); } }
   if (session) handle(session.tick(t, f, why), now); else if (free && !freeHeld) played(free.tick(t, f, why), now);
-  if (shot) hand(f); const check = !!session && !isDemo && (session.phase === 'framing' || closing); if (check) checking(raw, light, now / 1000, Math.min(0.5, gone));
-  if (body.dataset.view === 'live') picture(ctx, f ?? (person.sure > 0.15 ? raw : null), shot, fix?.fault ?? null, clear, check ? { halo, empty: !person.sure } : null);
+  if (shot) hand(f); const check = !!session && !isDemo && (session.phase === 'framing' || closing); if (check) checking(raw, light, now / 1000); else if (goal) { goal = null; halo.clear(haloEl); }
+  if (body.dataset.view === 'live') picture(ctx, f ?? (person.sure > 0.15 ? raw : null), shot, fix?.fault ?? null, clear);
   // How far into the rep you are squashes the number.
   if (session && ex && f && clear && !ex.timed) bent = Math.min(1, Math.max(0, (measure(f.world)[ex.drive] - ex.rest) / (ex.full - ex.rest))); else bent = free ? Math.min(1, Math.max(0, free.progress)) : 0;
   if (fix && session && fix.exercise === session.current.exercise && session.counter?.moving && (session.counter.extreme - fix.rep.extreme) * EXERCISES[fix.exercise].dir > 0) fix.rep.extreme = session.counter.extreme;
@@ -382,7 +402,7 @@ function handle(events: SessionEvent[], since: number) {
       if (e.phase === 'framing' || e.phase === 'rest') eyes.person.trusting = false; // starting anyway is for one set
       if (e.phase === 'rest') { rest(); cheer(0.6); }
       else if (e.phase === 'done') { body.dataset.phase = 'done'; cheer(1); if (counts() && newBests(past.list, numbered()).length) say('finish.best'); setTimeout(() => { if (session === s) finish(); }, 3200); } // let the last line land
-      else if (e.phase === 'set') { body.dataset.phase = 'set'; bid(); $('check').hidden = true; steps(null); if (!isDemo && mirror) show?.copy(mirror, s.current.exercise, load(s.current)); if (!isDemo && !swapped && body.dataset.big === 'camera') { body.dataset.big = 'athlete'; fit(); } }
+      else if (e.phase === 'set') { body.dataset.phase = 'set'; bid(); $('check').hidden = true; steps(null); if (!isDemo && mirror) show?.copy(mirror, s.current.exercise, load(s.current)); if (!isDemo && !swapped && body.dataset.big === 'camera') enlarge('athlete'); }
       else live();
     }
   }
@@ -430,7 +450,8 @@ function call(good: boolean, l: Lights) {
   if (!good && open) list.append(document.createElement('li')); // it didn't count, so there's still one to do
   lights(l); show?.stage.react(good ? 'good' : 'bad');
 }
-function numbers(dt: number) {
+function numbers(dt: number, real: number) {
+  if (goal) { halo.move(goal.at, goal.fill, real, calm); halo.draw(haloEl, goal.empty); }
   for (let i = 0; i < 3; i++) { speed += ((bent - squash) * 300 - speed * 22) * (dt / 3); squash += speed * (dt / 3); }
   $('count').style.setProperty('--squash', squash.toFixed(3));
   if (judged && bent > 0.35 && performance.now() - judged > 1200) { judged = 0; referees(null); } // the next rep is under way, so the referees are watching again
@@ -599,7 +620,7 @@ click('anyway', () => { if (session && stop) { const now = performance.now(); ey
 click('skip', () => { if (session && stop) { const now = performance.now(); player?.hush(); handle(session.skip(clockAt(now)), now); $('what').focus({ preventScroll: true }); } });
 click('more', () => { if (session?.phase === 'rest') { session.moreRest(15); say('rest.more'); } }); click('lighter', () => heavier(-1)); click('more-kg', () => heavier(1));
 click('play', () => playing(!show?.playing));
-click('swap', () => { swapped = true; body.dataset.big = body.dataset.big === 'camera' ? 'athlete' : 'camera'; fit(); });
+click('swap', () => { swapped = true; enlarge(body.dataset.big === 'camera' ? 'athlete' : 'camera'); });
 $<HTMLSelectElement>('coach').onchange = e => coach((e.target as HTMLSelectElement).value as Mode);
 for (const b of all('[data-coach]')) b.onclick = () => coach(b.dataset.coach as Mode);
 for (const b of all('[data-look]')) b.onclick = () => look(b.dataset.look as Angle);
@@ -615,14 +636,14 @@ let from: { x: number; y: number } | null = null;
 stageEl.onpointerdown = e => { from = { x: e.clientX, y: e.clientY }; stageEl.setPointerCapture(e.pointerId); };
 stageEl.onpointermove = e => { if (from) { show?.orbit(e.clientX - from.x, e.clientY - from.y); from = { x: e.clientX, y: e.clientY }; } };
 stageEl.onpointerup = stageEl.onpointercancel = () => { from = null; };
-addEventListener('resize', () => { inset(); fit(); aim(true); });
+inset(); addEventListener('resize', () => { inset(); fit(); aim(true); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && stop) navigator.wakeLock?.request('screen').then(w => { wake = w; }, () => {}); });
 
 coach(mode); been();
 
 /* Setting the stage */
 
-const running60 = (f: (dt: number) => void, most = 0.1) => { let was = performance.now(); eachFrame(now => { if (now - was < 10.5) return; /* fast screens ask for 120 a second, and 60 is plenty */ const dt = Math.min(most, (now - was) / 1000); was = now; f(dt); if ((session || free) && !body.dataset.held) numbers(Math.min(dt, 0.04)); }); };
+const running60 = (f: (dt: number) => void, most = 0.1) => { let was = performance.now(); eachFrame(now => { if (now - was < 10.5) return; /* fast screens ask for 120 a second, and 60 is plenty */ const dt = Math.min(most, (now - was) / 1000); was = now; f(dt); if ((session || free) && !body.dataset.held) numbers(Math.min(dt, 0.04), dt); }); };
 /** Puts the athlete on the platform. Without 3D, everything else still works. */
 async function raise() {
   room('hall', true); builder.enter('hall');

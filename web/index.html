@@ -27,7 +27,7 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
 <picture id="still"><source media="(orientation: portrait)" srcset="/home/arena-tall-man.webp" width="800" height="1067"><img src="/home/arena-man.webp" width="2200" height="1000" alt="" fetchpriority="high"></picture>
 <script>try { const who = localStorage.getItem('athlete') === 'woman' ? 'woman' : 'man', bar = sessionStorage.getItem('opened') || matchMedia('(prefers-reduced-motion: reduce)').matches || /[?&]still/.test(location.search) ? '-bar' : ''; if (who + bar !== 'man') for (const e of document.querySelectorAll('#still *')) for (const a of ['srcset', 'src']) if (e.hasAttribute(a)) e.setAttribute(a, e.getAttribute(a).replace('man.webp', who + bar + '.webp')); } catch { /* private window */ }</script>
 <canvas id="stage" aria-hidden="true"></canvas>
-<div id="camera-box"><canvas id="camera" width="640" height="480" role="img" aria-label="Your camera picture"></canvas></div>
+<div id="camera-box"><canvas id="camera" width="640" height="480" role="img" aria-label="Your camera picture"></canvas><svg id="halo" aria-hidden="true"><path/><path/><path pathLength="1"/><path pathLength="1"/></svg></div>
 <button id="swap" type="button">Swap views</button>
 <video id="video" playsinline muted hidden></video>
 

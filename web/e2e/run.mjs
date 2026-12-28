@@ -77,6 +77,10 @@ const clean = (name, { errors, missing, asked }) => { check(`${name}: nothing br
 const delays = (said, k = 'delay') => said.filter(s => !s.waited).map(s => s[k]).sort((a, b) => a - b);
 /** How clear each beat's words are. */
 const beats = t => t.page.$$eval('.beat', l => l.map(b => Number(getComputedStyle(b).opacity)));
+/** The ring of the camera check, how much of the picture it takes, and what's on top of it. Without `now` it may finish moving first. */
+const ringOf = async (t, now = false) => { let last = ''; for (let i = 0; i < 20 && !now; i++) { const next = await t.page.evaluate(() => document.querySelector('#halo path').getAttribute('d') + document.getElementById('hint').textContent); if (next === last) break; last = next; await t.page.waitForTimeout(500); } return t.page.evaluate(() => { const b = document.querySelector('#halo path').getBBox(), ring = { l: b.x, t: b.y, r: b.x + b.width, b: b.y + b.height }, c = document.getElementById('camera'), k = Math.min(innerWidth / c.width, innerHeight / c.height); const hit = [...document.querySelectorAll('.top > *, .live > *, #swap')].filter(e => e.checkVisibility()).map(e => [e.id || e.className, e.getBoundingClientRect()]).filter(([, r]) => r.width && r.height && r.left < ring.r && r.right > ring.l && r.top < ring.b && r.bottom > ring.t).map(([n, r]) => `${n} ${[r.left, r.top, r.right, r.bottom].map(Math.round).join(' ')}`); return { ...Object.fromEntries(Object.entries(ring).map(([n, v]) => [n, Math.round(v)])), wide: b.width / (c.width * k), high: b.height / (c.height * k), hit, small: Math.round(document.getElementById('swap').getBoundingClientRect().top), words: Math.round(document.getElementById('hint').getBoundingClientRect().top) }; }); };
+/** How much of the window the athlete takes up right now, from 0 to 1. */
+const reach = t => t.page.evaluate(() => { const s = fitform(), at = Object.values(s.now.at).map(v => v.clone().project(s.stage.camera)), x = at.map(q => (q.x + 1) / 2), y = at.map(q => (1 - q.y) / 2); return { left: Math.min(...x), right: Math.max(...x), top: Math.min(...y), bottom: Math.max(...y) }; });
 /** Scrolls to a point of the rep, from 0 to 1, and waits for the page to catch up. */
 const scrollTo = async (t, p) => { await t.page.evaluate(p => { const r = document.getElementById('rep'); scrollTo({ top: r.offsetTop + p * (r.offsetHeight - innerHeight), behavior: 'instant' }); }, p); await t.until(p => Math.abs(home.at - p) < 0.002, p, 20000); };
 const inOrder = (keys, order) => { let at = -1; return order.find(k => (at = keys.indexOf(k, at + 1)) < 0); };
@@ -387,7 +391,7 @@ const tests = {
 
   /** The site's own athlete stands in for you: an empty room, then somebody who steps in, squats, walks off and comes back. */
   async person() {
-    const { empty, comes, leaves, stands, squats } = SCENES, file = await film(chromium, root, `${opt.shots}/person.mjpeg`, [empty(6), comes, stands(3), squats(4), leaves, empty(6), comes, stands(3), squats(4), stands(1), leaves]);
+    const { empty, comes, leaves, stands, squats } = SCENES, file = await film(chromium, root, `${opt.shots}/person.mjpeg`, [empty(11), comes, stands(3), squats(4), leaves, empty(6), comes, stands(3), squats(4), stands(1), leaves]);
     const one = async (name, start) => {
       const t = await open({ ...filmed(file), search: '?still&test' }); await t.ready(); await start(t); await t.until(() => /Sees you|Looking/.test(document.getElementById('readout').textContent), null, 40000);
       await t.page.waitForTimeout(3500); const early = await t.page.evaluate(() => ({ sure: heard.some(e => e.type === 'person'), reps: Number(document.getElementById('number').textContent), hint: document.getElementById('hint').textContent, see: document.querySelector('#readout p:nth-child(4)').textContent }));
@@ -417,15 +421,57 @@ const tests = {
       await t.until(() => /can’t see you/.test(document.getElementById('hint').textContent), null, 40000); await t.page.waitForTimeout(1200); await t.shot(`${name.replaceAll(' ', '-')}-empty`);
       const look = await t.page.evaluate(() => { const r = e => { const b = e.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom) }; }, px = e => parseFloat(getComputedStyle(e).fontSize), hint = document.querySelector('#hint b') ?? document.getElementById('hint'), words = [...document.querySelectorAll('.live :is(#what, #hint, #parts li, #check button, #hand)')].filter(e => e.checkVisibility()).map(r), small = r(document.getElementById('swap')); return { hint: px(hint), part: px(document.querySelector('#parts li')), words: { l: Math.min(...words.map(w => w.l)), t: Math.min(...words.map(w => w.t)), r: Math.max(...words.map(w => w.r)), b: Math.max(...words.map(w => w.b)) }, small, top: r(document.querySelector('.top')).b, w: innerWidth, h: innerHeight, over: words.some(w => w.l < small.r && w.r > small.l && w.t < small.b && w.b > small.t) }; }), wide = base === big;
       check(`${name}: big enough to read from three steps away`, look.hint >= (wide ? 56 : 38) && look.part >= (wide ? 28 : 21), `${look.hint} and ${look.part} px`); check(`${name}: the words fit, and stay off the small picture`, look.words.t >= look.top - 6 && look.words.b <= look.h && look.words.r <= look.w && !look.over, JSON.stringify(look));
+      const here = await ringOf(t); check(`${name}: shows where to stand, clear of the words, the bar and the small picture`, !here.hit.length && here.high > 0.55 && here.high < 0.82, JSON.stringify(here));
       const edge = await t.page.evaluate(() => { document.querySelector('.live').style.visibility = document.querySelector('.top').style.visibility = 'hidden'; const c = document.getElementById('camera'); return c.width / c.height; }); await t.pen(true); await t.page.waitForTimeout(300); const shot = (await t.page.screenshot()).toString('base64'); await t.pen(false); await t.page.evaluate(() => { document.querySelector('.live').style.visibility = document.querySelector('.top').style.visibility = ''; });
       const step = await t.page.evaluate(async ({ shot, wide, edge }) => { const im = new Image(); im.src = `data:image/png;base64,${shot}`; await im.decode(); const c = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height }), g = c.getContext('2d'); g.drawImage(im, 0, 0); const at = wide ? innerWidth - innerHeight * edge : innerWidth / edge, line = k => { const d = wide ? g.getImageData(k, innerHeight * 0.25, 1, innerHeight * 0.6).data : g.getImageData(0, k, innerWidth * 0.55, 1).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += (d[i] + d[i + 1] + d[i + 2]) / 3; return s / (d.length / 4); }; let worst = 0; for (let k = Math.round(at) - 12; k < at + 12; k++) worst = Math.max(worst, Math.abs(line(k + 2) - line(k - 2))); return worst; }, { shot, wide, edge });
       check(`${name}: the camera picture has no hard edge`, step < 8, `${step.toFixed(1)} shades in 4 pixels`);
-      await t.until(() => document.body.dataset.phase === 'ready', null, 30000).catch(() => {}); await t.page.waitForTimeout(150); await t.shot(`${name.replaceAll(' ', '-')}-closed`); await t.page.waitForTimeout(900); const rows = await t.page.evaluate(() => rows), odd = rows.filter(({ phase, hint, ok, of }) => phase === 'framing' && (/can’t see you/.test(hint) ? ok > 0 : /Hold/.test(hint) ? ok < of : /Step|Show/.test(hint) && ok === of));
+      await t.until(() => document.body.dataset.phase === 'ready', null, 30000).catch(() => {}); const round = await ringOf(t, true), joints = await t.page.evaluate(() => fitform().act.kind); await t.page.waitForTimeout(150); await t.shot(`${name.replaceAll(' ', '-')}-closed`); check(`${name}: then it's around you`, joints === 'mirror' && round.high > 0.5 && round.high < 1 && round.wide < 0.62 && round.b - round.t > (round.r - round.l) * 1.6, JSON.stringify(round)); await t.page.waitForTimeout(900); const rows = await t.page.evaluate(() => rows), odd = rows.filter(({ phase, hint, ok, of }) => phase === 'framing' && (/can’t see you/.test(hint) ? ok > 0 : /Hold/.test(hint) ? ok < of : /Step|Show/.test(hint) && ok === of));
       check(`${name}: the list never disagrees with what it asks for`, rows.length > 3 && !odd.length, odd.length ? odd.slice(0, 4).map(o => `"${o.hint}" with ${o.ok} of ${o.of} ticked`).join('; ') : `${new Set(rows.map(r => r.hint)).size} different lines`);
       check(`${name}: the ring is empty in an empty room, fills, and closes when it starts`, rows.some(r => r.sure === 0) && rows.filter(r => r.sure > 0 && r.sure < 100).length > 2 && rows.at(-1).sure === 100 && rows.at(-1).phase === 'ready', rows.map(r => r.sure).filter((v, i, a) => v !== a[i - 1]).join(' '));
       clean(name, t); await t.browser.close();
     };
     await one('camera check on a computer', big, { width: 640, height: 480 }); await one('camera check on a phone', small, { width: 480, height: 640 });
+  },
+
+  /** On the floor you're long and low, so the words and the small athlete make room for that. */
+  async low() {
+    for (const [name, base, size] of [['camera check for the floor on a computer', big, { width: 640, height: 480 }], ['camera check for the floor on a phone', small, { width: 480, height: 640 }]]) {
+      const f = filmed(await film(chromium, root, `${opt.shots}/low-${size.width}.mjpeg`, [SCENES.empty(3)], size)), t = await open({ ...f, context: { ...base, permissions: ['camera'] }, search: '?still&test' }); await t.ready(); await t.page.addStyleTag({ content: '#readout { visibility: hidden; }' });
+      await t.page.click('#to-build'); await t.page.click('[data-to=studio]'); await t.page.click('[data-id=pushup]'); await t.page.click('#next'); await t.page.click('#start');
+      await t.until(() => /can’t see you/.test(document.getElementById('hint').textContent), null, 40000); await t.page.waitForTimeout(1500); await t.shot(name.replaceAll(' ', '-')); const r = await ringOf(t);
+      check(`${name}: shows where to lie, clear of the words, the bar and the small picture`, !r.hit.length && r.wide > 0.5 && r.r - r.l > (r.b - r.t) * 1.6, JSON.stringify(r)); check(`${name}: and that's low in the picture`, base === big ? r.words < r.t && r.small < r.t : r.t > 200, JSON.stringify(r));
+      clean(name, t); await t.browser.close();
+    }
+  },
+
+  /** While you get into place, the small athlete shows you the whole movement, turned the way you should be. */
+  async example() {
+    const f = filmed(await film(chromium, root, `${opt.shots}/example.mjpeg`, [SCENES.empty(2)])), one = async (name, base) => {
+      const t = await open({ ...f, context: { ...base, permissions: ['camera'] }, search: '?still&test' }), said = []; await t.ready(); await t.page.addStyleTag({ content: '#readout { visibility: hidden; }' }); await t.page.click('#to-build');
+      for (const [ex, way] of [['squat', 'angle'], ['press', 'angle'], ['pushup', 'side'], ['jack', 'front'], ['situp', 'side']]) {
+        await t.page.click(`[data-to=${ex === 'squat' || ex === 'press' ? 'hall' : 'studio'}]`); await t.page.click(`[data-id=${ex}]`); await t.page.click('#next'); await t.page.click('#start'); await t.until(() => document.body.dataset.phase === 'framing' && document.getElementById('hint').textContent, null, 40000); await t.page.waitForTimeout(1600);
+        const b = await t.page.evaluate(async () => { const s = fitform(), b = { left: 9, right: -9, top: 9, bottom: -9, side: 0 }, end = performance.now() + 3200; let n = 0; while (performance.now() < end) { await new Promise(r => requestAnimationFrame(r)); const at = s.now.at, cam = s.stage.camera; for (const v of Object.values(at)) { const q = v.clone().project(cam), x = (q.x + 1) / 2, y = (1 - q.y) / 2; b.left = Math.min(b.left, x); b.right = Math.max(b.right, x); b.top = Math.min(b.top, y); b.bottom = Math.max(b.bottom, y); } const l = at['upperArm.L'].clone().sub(at['upperArm.R']).setY(0).normalize(), to = cam.position.clone().sub(at.hips).setY(0).normalize(); b.side += Math.abs(l.dot(to)); n++; } b.side /= n; return b; });
+        const whole = b.left > 0.03 && b.right < 0.97 && b.top > 0.02 && b.bottom < 0.98, big = Math.max(b.right - b.left, b.bottom - b.top) > 0.6, turned = way === 'side' ? b.side > 0.88 : way === 'front' ? b.side < 0.3 : b.side > 0.3 && b.side < 0.85;
+        if (!(whole && big && turned)) said.push(`${ex}:${whole ? '' : ' cut off'}${big ? '' : ' too small'}${turned ? '' : ' turned wrong'} ${Object.values(b).map(v => v.toFixed(2)).join(' ')}`); if (ex === 'pushup') await t.shot(`${name.replaceAll(' ', '-')}-pushup`);
+        await t.page.click('#back'); await t.until(() => document.body.dataset.view === 'build'); await t.page.click('#back'); await t.until(() => document.body.dataset.view === 'pick');
+      }
+      // Starting anyway goes straight to the set, and then he's back on the big stage, all of him.
+      await t.page.click('[data-to=hall]'); await t.page.click('[data-id=squat]'); await t.page.click('#next'); await t.page.click('#start'); await t.until(() => document.body.dataset.phase === 'framing' && document.getElementById('hint').textContent, null, 40000); await t.page.waitForTimeout(900); await t.page.click('#anyway'); await t.until(() => document.body.dataset.big === 'athlete'); await t.page.waitForTimeout(1800); await t.shot(`${name.replaceAll(' ', '-')}-anyway`);
+      const on = await reach(t);
+      check(`${name}: starting anyway puts him back on the big stage`, on.left > 0.05 && on.right < 0.95 && on.top > 0.08 && on.bottom < 0.9 && on.bottom - on.top < (base === small ? 0.5 : 0.75), Object.values(on).map(v => v.toFixed(2)).join(' '));
+      check(`${name}: shows the whole movement, big enough, turned the way you should be`, !said.length, said.join('; ') || 'five exercises'); clean(name, t); await t.browser.close();
+    };
+    await Promise.all([one('small athlete on a computer', big), one('small athlete on a phone', small)]);
+  },
+
+  /** Somebody who starts squatting while the ring is still closing around them. */
+  async rush() {
+    const f = filmed(await film(chromium, root, `${opt.shots}/rush.mjpeg`, [SCENES.empty(1), SCENES.comes, SCENES.squats(6)], { width: 480, height: 640 })), t = await open({ ...f, context: { ...small, permissions: ['camera'] }, search: '?still&test' }); await t.ready(); await t.page.addStyleTag({ content: '#readout { visibility: hidden; }' });
+    await t.page.evaluate(() => { const wait = window.setTimeout; window.setTimeout = (f, ms, ...rest) => wait(f, ms === 550 ? 9000 : ms, ...rest); }); // the ring takes nine seconds to close
+    await t.page.click('#to-build'); await t.page.click('[data-to=studio]'); await t.page.click('[data-id=squat]'); await t.page.click('#next'); await t.page.click('#start'); await t.until(() => document.body.dataset.phase === 'set', null, 60000).catch(() => {}); await t.page.waitForTimeout(1500); await t.shot('rush');
+    const on = await reach(t), now = await t.page.evaluate(() => { const at = p => heard.find(e => e.type === 'phase' && e.phase === p)?.at; return { phase: document.body.dataset.phase, big: document.body.dataset.big, after: at('set') - at('ready') }; });
+    check('rush: a set can start while the ring is still closing, with all of the athlete on the big stage', now.phase === 'set' && now.big === 'athlete' && now.after < 9000 && on.left > 0.05 && on.right < 0.95 && on.top > 0.08 && on.bottom < 0.62, `${now.phase} ${now.big}, ${Math.round(now.after)} ms after ready, ${Object.values(on).map(v => v.toFixed(2)).join(' ')}`);
+    clean('rush', t); await t.browser.close();
   },
 
   /** The same person in a dim room, and in one that's as good as black. */

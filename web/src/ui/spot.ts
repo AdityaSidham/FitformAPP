@@ -1,27 +1,62 @@
-// The ring in the camera picture. First it shows where to stand, then it closes around you and fills up as the coach gets sure of you.
-import type { Frame } from '../engine/geometry';
+// The ring over the camera picture. First it shows where to stand, then it closes around you and fills up as the coach gets sure of you.
 
-/** An ellipse, in the camera's own picture. That one isn't mirrored yet. */
+/** A ring, by its middle and its half sizes, in the window's pixels. Its short sides are half circles. */
 export interface Spot { x: number; y: number; rx: number; ry: number }
-const BODY = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32];
-const EDGE = 0.03; // share of the picture that stays free around it
-const TALL = 0.58, WIDE = 2.2; // the shape for somebody standing, and for somebody on the floor
-const ROOM = 1.12, SLIM = 0.4; // how far outside you it runs, and how narrow it can get
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+export interface Box { l: number; t: number; r: number; b: number }
+const GAP = 14; // pixels it keeps free around it
+const SLIM = 0.36, FULL = 0.5; // how wide it is for its length, at least and at most
+const MOST = 0.8; // share of the picture's height, so there's room left for raised arms
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), meet = (a: Box, b: Box) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
 
-/** Where to stand, or to lie, before anybody is there: a whole body fits in it. The words are on the left of a wide picture, so there it's further right. */
-export function place(w: number, h: number, floor: boolean): Spot {
-  const gap = EDGE * Math.min(w, h), rx = Math.min(w / 2 - gap, floor ? h * 0.6 : (h / 2 - gap) * TALL), ry = floor ? rx / WIDE : h / 2 - gap;
-  return { x: clamp(w > h ? w * 0.42 : w / 2, gap + rx, w - gap - rx), y: floor ? Math.min(h * 0.66, h - gap - ry) : h / 2, rx, ry };
+/** Where the whole of a picture ends up in a box, for `object-fit: contain` and an `object-position` in percent. `shape` is its width for a height of 1. */
+export function contain(wide: number, high: number, shape: number, px: number, py: number): Box {
+  const w = Math.min(wide, high * shape), h = w / shape, l = ((wide - w) * px) / 100, t = ((high - h) * py) / 100;
+  return { l, t, r: l + w, b: t + h };
 }
-/** Around the parts of you that are in view. Null when that's too little to go by. */
-export function around(f: Frame): Spot | null {
-  const [w, h] = f.size!, gap = EDGE * Math.min(w, h), p = BODY.filter(i => f.world[i].visibility > 0.5).map(i => f.image[i]); if (p.length < 4) return null;
-  const xs = p.map(q => q.x), ys = p.map(q => q.y), x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2, a = Math.max(1, ...xs.map(v => v - x)), b = Math.max(1, ...ys.map(v => v - y));
-  const all = Math.max(...p.map(q => Math.hypot((q.x - x) / a, (q.y - y) / b))) * ROOM, rx = Math.max(a * all, b * all * SLIM), ry = Math.max(b * all, a * all * SLIM);
-  const [l, r, t, u] = [clamp(x - rx, gap, w - gap), clamp(x + rx, gap, w - gap), clamp(y - ry, gap, h - gap), clamp(y + ry, gap, h - gap)];
-  return Math.min(r - l, u - t) < h * 0.1 ? null : { x: (l + r) / 2, y: (t + u) / 2, rx: (r - l) / 2, ry: (u - t) / 2 };
+
+/** Where to stand, or to lie, before anybody is there: the biggest place in the picture that nothing covers. It's low, because your feet are. */
+export function place(pic: Box, covers: Box[], floor: boolean): Spot {
+  const room = { l: pic.l + GAP, t: pic.t + GAP, r: pic.r - GAP, b: pic.b - GAP }, cut = covers.map(c => ({ l: c.l - GAP, t: c.t - GAP, r: c.r + GAP, b: c.b + GAP })).filter(c => meet(c, room)), middle = (pic.l + pic.r) / 2, high = pic.b - pic.t;
+  let best: Spot | null = null, most = 0;
+  for (const l of [room.l, ...cut.map(c => c.r)]) for (const r of [room.r, ...cut.map(c => c.l)]) for (const t of [room.t, ...cut.map(c => c.b)]) for (const b of [room.b, ...cut.map(c => c.t)]) {
+    if (l < room.l || r > room.r || t < room.t || b > room.b || r - l < 60 || b - t < 60 || cut.some(c => meet(c, { l, t, r, b }))) continue;
+    const along = floor ? r - l : Math.min(b - t, high * MOST), across = floor ? b - t : r - l, long = Math.min(along, across / SLIM) / 2, short = Math.min(across / 2, long * FULL), rx = floor ? long : short, ry = floor ? short : long;
+    const x = clamp(middle, l + rx, r - rx), worth = long * (1 - (0.4 * Math.abs(x - middle)) / (pic.r - pic.l) - (0.4 * (pic.b - b)) / high);
+    if (worth > most) { most = worth; best = { x, y: b - ry, rx, ry }; }
+  }
+  return best ?? (covers.length ? place(pic, [], floor) : { x: middle, y: (pic.t + pic.b) / 2, rx: high * 0.2, ry: high * 0.4 });
 }
+
+const SEEN = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32], mid = (a: P, b: P) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), past = (a: P, b: P, k: number) => ({ x: b.x + (b.x - a.x) * k, y: b.y + (b.y - a.y) * k });
+type P = { x: number; y: number };
+/** The parts of you that are in view, in the picture's pixels. The tracker has no point for the top of your head, so that comes from your ears, or from your back when your face doesn't show. */
+export function points({ image, world }: { image: P[]; world: { visibility: number }[] }): P[] {
+  const sees = (...at: number[]) => at.every(i => world[i].visibility > 0.5), parts = SEEN.filter(i => sees(i)).map(i => image[i]); if (!sees(11, 12)) return parts;
+  const neck = mid(image[11], image[12]), ears = sees(7) && sees(8) ? mid(image[7], image[8]) : sees(7) ? image[7] : sees(8) ? image[8] : null;
+  if (ears) parts.push(past(neck, ears, 0.55)); else if (sees(23, 24)) parts.push(past(mid(image[23], image[24]), neck, 0.63));
+  return parts;
+}
+
+/** Around you: every part of you that's in view, with some room. Null when that's too little to go by. */
+export function around(parts: { x: number; y: number }[], pic: Box): Spot | null {
+  if (parts.length < 4) return null;
+  const xs = parts.map(p => p.x), ys = parts.map(p => p.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], [x, y] = [(l + r) / 2, (t + b) / 2], more = Math.max(r - l, b - t) * 0.075 + 6;
+  let rx = (r - l) / 2 + more, ry = (b - t) / 2 + more;
+  for (let i = 0; i < 20; i++) { // its ends are round, so somebody with their feet wide needs a bigger one
+    rx = Math.max(rx, ry * SLIM); ry = Math.max(ry, rx * SLIM); const end = Math.min(rx, ry);
+    if (parts.every(p => Math.hypot(Math.max(0, Math.abs(p.x - x) - rx + end), Math.max(0, Math.abs(p.y - y) - ry + end)) < end - more * 0.4)) break;
+    rx *= 1.04; ry *= 1.04;
+  }
+  const [a, c, d, e] = [clamp(x - rx, pic.l + 4, pic.r - 4), clamp(x + rx, pic.l + 4, pic.r - 4), clamp(y - ry, pic.t + 4, pic.b - 4), clamp(y + ry, pic.t + 4, pic.b - 4)];
+  return Math.min(c - a, e - d) < 48 ? null : { x: (a + c) / 2, y: (d + e) / 2, rx: (c - a) / 2, ry: (e - d) / 2 };
+}
+
+/** Its line, from the top and clockwise, so it fills like a clock. */
+export function outline({ x, y, rx, ry }: Spot): string {
+  const r = Math.min(rx, ry), n = (v: number) => String(Math.round(v * 10) / 10), arc = (to: number, at: number) => `A${n(r)} ${n(r)} 0 0 1 ${n(to)} ${n(at)}`, [l, e, t, b] = [x - rx, x + rx, y - ry, y + ry];
+  return rx > ry ? `M${n(x)} ${n(t)}H${n(e - r)}${arc(e - r, b)}H${n(l + r)}${arc(l + r, t)}H${n(x)}Z` : `M${n(x)} ${n(t)}${arc(e, t + r)}V${n(b - r)}${arc(l, b - r)}V${n(t + r)}${arc(x, t)}Z`;
+}
+
 /** How full it is: how sure the coach is of you, with a gap for every part that's missing. It only closes when you can start. */
 export const filled = (sure: number, ticked: number, of: number, started: boolean) => (started ? 1 : 0.9 * sure * (of ? ticked / of : 1));
 
@@ -34,14 +69,10 @@ export class Halo {
     const k = 1 - Math.exp(-GLIDE * dt), { at } = this; for (const key of ['x', 'y', 'rx', 'ry'] as const) at[key] += (to[key] - at[key]) * k;
     this.fill += clamp(fill - this.fill, -EMPTY * dt, FILL * dt);
   }
-  clear() { this.at = null; this.fill = 0; }
-  /** Draws it over a mirrored picture. While there's nobody in it, it's a dashed line. */
-  draw(ctx: CanvasRenderingContext2D, empty: boolean) {
-    const s = this.at; if (!s) return; const { width: w, height: h } = ctx.canvas, line = Math.max(3, Math.min(w, h) * 0.011), top = -Math.PI / 2;
-    const arc = (k: number, width: number, colour: string) => { ctx.lineWidth = width; ctx.strokeStyle = colour; ctx.beginPath(); ctx.ellipse(w - s.x, s.y, s.rx, s.ry, 0, top, top + 2 * Math.PI * k); ctx.stroke(); };
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.lineCap = 'butt'; if (empty) ctx.setLineDash([line * 5, line * 3.2]);
-    arc(1, line * 1.6, 'rgb(20 25 28 / 0.42)'); arc(1, line * 0.7, 'rgb(233 237 236 / 0.75)'); ctx.setLineDash([]);
-    if (this.fill > 0.004) { ctx.lineCap = 'round'; arc(this.fill, line * 2.7, 'rgb(20 25 28 / 0.5)'); arc(this.fill, line * 1.8, '#e9edec'); }
-    ctx.restore();
+  /** While there's nobody in it, it's a dashed line. */
+  draw(svg: SVGSVGElement, empty: boolean) {
+    const d = this.at ? outline(this.at) : ''; for (const p of svg.children) p.setAttribute('d', d);
+    svg.toggleAttribute('data-empty', empty); svg.toggleAttribute('data-none', this.fill < 0.004); svg.toggleAttribute('data-full', this.fill > 0.995); svg.style.setProperty('--fill', this.fill.toFixed(3));
   }
+  clear(svg: SVGSVGElement) { this.at = null; this.fill = 0; this.draw(svg, false); }
 }
