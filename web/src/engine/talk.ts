@@ -1,9 +1,7 @@
 // What the coach says while you rest, as a list of recorded lines. Every number comes straight from the set's summary.
-import { EXERCISES, type FaultId } from './exercises';
+import { EXERCISES, RANGE, type FaultId } from './exercises';
 import type { SetSummary } from './session';
 
-/** Faults that also stop a rep from counting. */
-export const RANGE: FaultId[] = ['shallow', 'lockout', 'short', 'hinge', 'pull', 'raise', 'chest', 'reach', 'sit', 'drive'];
 const MOST = 20, MOST_REPS = 50; // the highest numbers there are recordings for
 
 export function talk(s: SetSummary, previous?: SetSummary): string[] {

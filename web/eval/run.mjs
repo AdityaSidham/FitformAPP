@@ -13,8 +13,8 @@ for (const folder of process.argv.slice(2)) {
   const list = clips(folder), r = score(list), c = scoreCoached(list), name = basename(folder), line = (n, x) => console.log(`  ${n.padEnd(20)} ${String(x.clips).padStart(4)} ${pct(x.exact).padStart(7)} ${pct(x.offByOne).padStart(12)} ${x.error.toFixed(2).padStart(7)}`);
   console.log(`${name}, free mode\n  ${''.padEnd(20)} clips   exact   within one   error`); line('all', r.all);
   for (const [action, x] of Object.entries(r.by)) line(action, x);
-  console.log(`${name}, coached\n  ${''.padEnd(20)} clips   exact   within one   seen within one   error   reps corrected`);
-  for (const [action, x] of Object.entries(c.by)) console.log(`  ${action.padEnd(20)} ${String(x.clips).padStart(4)} ${pct(x.exact).padStart(7)} ${pct(x.offByOne).padStart(12)} ${pct(x.noticed).padStart(17)} ${x.error.toFixed(2).padStart(7)} ${`${x.corrected} of ${x.reps}`.padStart(16)}`);
+  console.log(`${name}, coached\n  ${''.padEnd(20)} clips   exact   within one   seen within one   error   reps corrected   lights that could judge`);
+  for (const [action, x] of Object.entries(c.by)) console.log(`  ${action.padEnd(20)} ${String(x.clips).padStart(4)} ${pct(x.exact).padStart(7)} ${pct(x.offByOne).padStart(12)} ${pct(x.noticed).padStart(17)} ${x.error.toFixed(2).padStart(7)} ${`${x.corrected} of ${x.reps}`.padStart(16)}   ${Object.entries(x.lit).map(([l, v]) => `${l} ${pct(v)}`).join(', ')}`);
   const calm = scoreCalm(list), said = (n, x) => console.log(`  ${n.padEnd(20)} ${x.jumpsPerMinute.toFixed(0).padStart(5)} ${x.spinsPerMinute.toFixed(1).padStart(8)} ${`${x.degreesBehind.toFixed(1)}°`.padStart(9)} ${`${(x.impossible * 100).toFixed(1)}%`.padStart(12)}`);
   console.log(`${name}, how the athlete moves\n  ${''.padEnd(20)} jumps    spins    behind   impossible   (jumps and spins a minute)`); said('all', calm.all);
   for (const [action, x] of Object.entries(calm.by)) said(action, x);

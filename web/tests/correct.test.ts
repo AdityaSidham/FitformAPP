@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { right, SHOW, toWorld } from '../src/engine/correct';
-import { EXERCISES, measure, type ExerciseId, type FaultId } from '../src/engine/exercises';
+import { EXERCISES, measure, mistakes, type ExerciseId, type FaultId } from '../src/engine/exercises';
 import { PEAK, film, perform, still, type ScriptedRep } from '../src/engine/figure';
 import { RepCounter } from '../src/engine/reps';
 import { toPoints, type Points } from '../src/engine/skeleton';
@@ -18,10 +18,10 @@ const far = (a: Points, b: Points) => Math.max(...a.map((p, i) => p.distanceTo(b
 describe('the right way', () => {
   it.each(WRONG)('%s: puts %s right all the way through the rep', (ex, fault, how) => {
     const yaw = fault === 'knees' ? 15 : VIEW[EXERCISES[ex].stand], bad = rep(ex, how, yaw), usual = rep(ex, {}, yaw).rep!.far.lean, about = { ex: EXERCISES[ex], rep: bad.rep!, usual };
-    expect(EXERCISES[ex].faults(bad.rep!, usual)).toContain(fault);
+    expect(mistakes(EXERCISES[ex], bad.rep!, usual)).toContain(fault);
     const fixed = rep(ex, how, yaw, p => right(p, fault, about));
     expect(fixed.rep, 'still a rep').not.toBeNull();
-    expect(EXERCISES[ex].faults(fixed.rep!, usual)).toEqual([]);
+    expect(mistakes(EXERCISES[ex], fixed.rep!, usual)).toEqual([]);
     const after = bad.frames.map(p => right(p, fault, about));
     expect(Math.max(...after.map((p, i) => far(p, bad.frames[i]))), 'visibly different').toBeGreaterThan(0.05);
     for (let i = 1; i < after.length; i++) { expect(after[i].every(v => Number.isFinite(v.x + v.y + v.z))).toBe(true); expect(far(after[i], after[i - 1]), `no jumps at frame ${i}`).toBeLessThan(far(bad.frames[i], bad.frames[i - 1]) * 2.2 + 0.03); }

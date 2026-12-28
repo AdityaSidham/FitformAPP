@@ -1,11 +1,12 @@
 // Runs the workout: set up, count, coach, rest, repeat. Takes poses in, gives out things to say and show.
 import { missing, Notice, type Need } from './advice';
 import { CuePicker } from './cues';
-import { BLUR, EXERCISES, confidence, measure, rushed, withDepth, type ExerciseId, type FaultId, type Kit, type Rep } from './exercises';
+import { BLUR, EXERCISES, confidence, measure, mistakes, rushed, withDepth, type ExerciseId, type FaultId, type Kit, type Rep } from './exercises';
 import { Clean } from './clean';
 import { J, type Frame } from './geometry';
 import { RepCounter } from './reps';
 import { Sight } from './sight';
+import { check, found, isFault, judge, noted, type Checked, type Lights, type Noted, type Reason } from './verdict';
 
 /** `reps` is seconds for a timed exercise. `depth` is the target angle and `weight` is in kilograms, of the whole bar or of each dumbbell. */
 export interface Block { exercise: ExerciseId; sets: number; reps: number; rest: number; depth?: number; weight?: number; kit?: Kit }
@@ -25,6 +26,8 @@ export interface SetSummary {
   slowdown: number;
   faults: Partial<Record<FaultId, number>>;
   mainFault: FaultId | null;
+  /** Every rep, also the ones that didn't count, judged with the whole set in mind. */
+  list: Noted[];
 }
 
 export type Phase = 'framing' | 'ready' | 'set' | 'rest' | 'done';
@@ -32,7 +35,7 @@ export type SessionEvent =
   | { type: 'say'; line: string; urgent?: boolean }
   | { type: 'phase'; phase: Phase }
   /** `faults` is everything this rep may have got wrong. `sure` is what's clear enough to show and talk about. */
-  | { type: 'rep'; rep: Rep; faults: FaultId[]; sure: FaultId[]; reps: number }
+  | { type: 'rep'; rep: Rep; faults: FaultId[]; sure: FaultId[]; /** The three lights, and why any of them is red. */ lights: Lights; why: Reason[]; reps: number }
   /** A good rep that was a little hurried: advice, not a mistake. */
   | { type: 'tip'; tip: 'slower' }
   /** What the camera still needs before you can start. Null once it sees everything. */
@@ -68,7 +71,7 @@ export class Session {
   private hold = { from: 0, lost: 0 }; private sight = new Sight(); private seenAt = 0; private legsAt = 0; private fineSince: number | null = null; private trusting = false;
 
   private cues!: CuePicker;
-  private log: { rep: Rep; faults: FaultId[] }[] = [];
+  private log: { rep: Rep; faults: FaultId[]; checked: Checked }[] = [];
   private notice = new Notice(); private early: number[] = []; private tipped = false; private hurried = 0;
   private lastMove = 0;
   private warned = false;
@@ -136,7 +139,7 @@ export class Session {
   /** Starts without waiting for the camera to be happy. */
   begin(t: number): SessionEvent[] {
     if (this.phase !== 'framing') return [];
-    const out: SessionEvent[] = []; this.look(null, out); this.lastMove = t - this.hold.lost; out.push({ type: 'say', line: 'ready' }); this.to('ready', out); return out;
+    const out: SessionEvent[] = []; this.need(null, out); this.lastMove = t - this.hold.lost; out.push({ type: 'say', line: 'ready' }); this.to('ready', out); return out;
   }
   /** Seconds of rest left. */
   restLeft(t: number) { return Math.max(0, this.restEnds - ((this.paused ? this.hold.from : t) - this.hold.lost)); }
@@ -146,7 +149,7 @@ export class Session {
   /** Stops for good, and keeps what you did in a set that wasn't finished. */
   stop() {
     if (this.phase !== 'set') return;
-    for (const e of this.counter.flush()) if (e.type === 'rep') this.log.push({ rep: e.rep, faults: this.exercise.trust === 'counts' ? [] : this.exercise.faults(e.rep, this.expect(e.rep)) });
+    for (const e of this.counter.flush()) if (e.type === 'rep') this.look(e.rep);
     if (this.did) this.summaries.push(this.summarise()); this.phase = 'done';
   }
 
@@ -169,21 +172,21 @@ export class Session {
     if (needs === null || needs === 'still') for (const e of events) { if (e.type === 'start') this.early = this.early.filter(x => t - x < EARLY); if (e.type === 'count') this.early.push(t); }
     if (this.early.length >= 2) {
       this.reps = this.early.length; this.lastMove = t;
-      this.look(null, out); this.to('ready', out); this.to('set', out);
+      this.need(null, out); this.to('ready', out); this.to('set', out);
       out.push({ type: 'say', line: `count.${this.reps}`, urgent: true });
       return;
     }
     if (needs === null && still) {
-      this.look(null, out);
+      this.need(null, out);
       out.push({ type: 'say', line: 'ready' });
       this.lastMove = t;
       this.to('ready', out);
       return;
     }
-    this.look(needs ?? 'still', out, t); const line = this.notice.line(t); if (line) out.push({ type: 'say', line });
+    this.need(needs ?? 'still', out, t); const line = this.notice.line(t); if (line) out.push({ type: 'say', line });
   }
   /** Tells the screen what's missing. */
-  private look(needs: Need | null, out: SessionEvent[], t?: number) { if (t === undefined) this.notice.clear(); if (this.notice.see(needs, t ?? 0)) out.push({ type: 'view', needs }); }
+  private need(needs: Need | null, out: SessionEvent[], t?: number) { if (t === undefined) this.notice.clear(); if (this.notice.see(needs, t ?? 0)) out.push({ type: 'view', needs }); }
 
   private lifting(t: number, f: Frame | null, out: SessionEvent[]) {
     if (this.exercise.timed) return this.holding(t, f, out);
@@ -207,7 +210,7 @@ export class Session {
     if (on) {
       if (this.phase === 'ready') { this.lastMove = t; this.to('set', out); return; }
       this.brokeAt = null; this.lastMove = t; this.held += dt; this.reps = Math.min(goal, Math.floor(this.held));
-      const fault = this.exercise.faults({ far: m } as Rep, Infinity)[0] ?? null;
+      const fault = mistakes(this.exercise, { far: m } as Rep, Infinity)[0] ?? null;
       if (fault !== (this.wrong?.fault ?? null)) { this.wrong = fault && { fault, since: t, told: -Infinity }; if (!fault) out.push({ type: 'form', faults: [] }); }
       if (this.wrong && t - this.wrong.since > 1 && t - this.wrong.told > 8) {
         this.wrong.told = t; this.slips.push(this.wrong.fault);
@@ -234,11 +237,12 @@ export class Session {
     return Math.max(...clear.map(r => (press ? r.most : r.far).lean)) + (rep && !press ? 0.5 * Math.max(0, mean(clear.map(r => r.extreme)) - rep.extreme) : 0);
   }
 
+  /** Checks a rep and writes it down. */
+  private look(rep: Rep): Checked { const c = check(this.exercise, rep, this.expect(rep)); this.log.push({ rep, faults: found(c).filter(isFault), checked: c }); return c; }
+
   private judge(t: number, rep: Rep, out: SessionEvent[]) {
-    const faults = this.exercise.trust === 'counts' ? [] : this.exercise.faults(rep, this.expect(rep));
-    this.log.push({ rep, faults });
-    const said = this.cues.next(faults, rep.full);
-    out.push({ type: 'rep', rep, faults, sure: said.sure, reps: this.reps });
+    const c = this.look(rep), wrong = found(c), said = this.cues.next(wrong, rep.full), { sure } = said;
+    out.push({ type: 'rep', rep, faults: wrong.filter(isFault), sure: sure.filter(isFault), lights: judge(this.exercise, rep, c, sure), why: sure, reps: this.reps });
     if (this.reps >= this.current.reps) return this.finishSet(t, out, 'set.done');
     const { line: cue } = said;
     if (rep.full && this.reps === this.current.reps - 1) out.push({ type: 'say', line: 'last' });
@@ -267,14 +271,14 @@ export class Session {
     for (const id of Object.keys(faults) as FaultId[]) if (faults[id] === 1 && !this.log.some(l => !l.rep.full && l.faults.includes(id))) delete faults[id];
     if (ex.timed) for (const id of this.slips) faults[id] = (faults[id] ?? 0) + 1;
     const slipped = this.slips.length > 0; this.slips = [];
-    const worst = (Object.entries(faults) as [FaultId, number][]).sort((a, b) => b[1] - a[1])[0];
+    const worst = (Object.entries(faults) as [FaultId, number][]).sort((a, b) => b[1] - a[1])[0], drops = this.log.filter(l => l.checked.drop).length, holds = (w: Reason) => (isFault(w) ? !!faults[w] : drops > 1);
     return {
       exercise: ex.id, name: ex.name, set: this.set, sets: this.current.sets,
       target: this.current.reps, reps: this.reps, notCounted: all.length - full.length,
       range: round(mean(all.map(r => r.extreme))), fullRange: ex.full,
       lowerSeconds: round(mean(lowers), 1), liftSeconds: round(mean(lifts), 1),
       slowdown: lifts.length >= 3 ? Math.max(0, round((lifts[lifts.length - 1] / Math.min(...lifts) - 1) * 100)) : 0,
-      faults, mainFault: worst && (worst[1] >= 2 || slipped) ? worst[0] : null, ...(ex.timed && { timed: true }),
+      faults, mainFault: worst && (worst[1] >= 2 || slipped) ? worst[0] : null, list: this.log.map(l => noted(ex, l.rep, l.checked, found(l.checked).filter(holds))), ...(ex.timed && { timed: true }),
     };
   }
 

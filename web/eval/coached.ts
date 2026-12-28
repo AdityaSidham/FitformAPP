@@ -3,6 +3,7 @@ import type { Clip } from './count';
 import { CuePicker } from '../src/engine/cues';
 import type { Frame } from '../src/engine/geometry';
 import { EXERCISES, type ExerciseId, type FaultId, type Rep } from '../src/engine/exercises';
+import { LIGHTS, check, found, isFault, judge, lightsFor, type Lights } from '../src/engine/verdict';
 import { Eyes } from '../src/engine/person';
 import { RepCounter } from '../src/engine/reps';
 
@@ -27,9 +28,9 @@ export function watched(frames: Frame[], eyes: Looks): Frame[] {
 }
 
 export function coach(clip: Clip, id: ExerciseId = COACHED[clip.action], make = (x: ExerciseId) => new RepCounter(EXERCISES[x]), eyes: Looks = known(clip)) {
-  const c = make(id), cues = new CuePicker(), reps: { rep: Rep; faults: FaultId[]; sure: FaultId[] }[] = []; let counted = 0;
+  const c = make(id), cues = new CuePicker(), reps: { rep: Rep; faults: FaultId[]; sure: FaultId[]; /** The control light would be red. */ dropped: boolean; lights: Lights }[] = []; let counted = 0;
   const take = (events: ReturnType<RepCounter['update']>) => {
-    for (const e of events) if (e.type === 'count') counted++; else if (e.type === 'rep') { const faults = EXERCISES[id].trust === 'counts' ? [] : EXERCISES[id].faults(e.rep, Infinity); reps.push({ rep: e.rep, faults, sure: cues.next(faults, e.rep.full).sure }); }
+    for (const e of events) if (e.type === 'count') counted++; else if (e.type === 'rep') { const c = check(EXERCISES[id], e.rep, Infinity), wrong = found(c), sure = cues.next(wrong, e.rep.full).sure; reps.push({ rep: e.rep, faults: wrong.filter(isFault), sure: sure.filter(isFault), dropped: sure.includes('drop'), lights: judge(EXERCISES[id], e.rep, c, sure) }); }
   };
   for (const f of watched(clip.frames, eyes)) take(c.update(f));
   take(c.flush());
@@ -41,7 +42,9 @@ export function scoreCoached(list: Clip[], make?: (x: ExerciseId) => RepCounter)
     const reps = r.flatMap(x => x.reps), faults: Partial<Record<FaultId, number>> = {}; for (const x of reps) for (const k of x.sure) faults[k] = (faults[k] ?? 0) + 1;
     return { clips: r.length, exact: r.filter(x => x.counted === x.want).length / r.length, offByOne: r.filter(x => Math.abs(x.counted - x.want) <= 1).length / r.length,
       /** The recordings' own counts include reps that stop short. This compares them with every rep the coach saw, deep enough or not. */
-      noticed: r.filter(x => Math.abs(x.reps.length - x.want) <= 1).length / r.length, error: r.reduce((s, x) => s + Math.min(1, Math.abs(x.counted - x.want) / x.want), 0) / r.length, reps: reps.length, corrected: reps.filter(x => x.sure.length).length, faults };
+      noticed: r.filter(x => Math.abs(x.reps.length - x.want) <= 1).length / r.length, error: r.reduce((s, x) => s + Math.min(1, Math.abs(x.counted - x.want) / x.want), 0) / r.length, reps: reps.length, corrected: reps.filter(x => x.sure.length).length, dropped: reps.filter(x => x.dropped).length, faults,
+      /** The share of reps each light could judge. In the others it stays dark. */
+      lit: Object.fromEntries(LIGHTS.filter(l => lightsFor(EXERCISES[COACHED[r[0].action]]).includes(l)).map(l => [l, reps.filter(x => x.lights[l] !== null).length / reps.length])) };
   };
   return { by: Object.fromEntries([...new Set(rows.map(r => r.action))].sort().map(a => [a, of(rows.filter(r => r.action === a))])), rows };
 }

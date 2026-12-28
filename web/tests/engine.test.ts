@@ -69,7 +69,7 @@ describe('every exercise', () => {
     expect([...said, ...talk(session.summaries[0])].filter(l => /cue|saw|next\.|later|clean|mostly/.test(l))).toEqual([]);
   });
   it('has a scripted mistake for every fault it can report', () => {
-    const tried = new Set(WRONG.map(([e, f]) => `${e} ${f}`)), code = (Object.keys(EXERCISES) as ExerciseId[]).flatMap(e => [...String(EXERCISES[e].faults).matchAll(/["'](\w+)["']/g)].map(m => `${e} ${m[1]}`));
+    const tried = new Set(WRONG.map(([e, f]) => `${e} ${f}`)), code = (Object.keys(EXERCISES) as ExerciseId[]).flatMap(e => [...String(EXERCISES[e].checks).matchAll(/[{,\n]\s*(\w+):/g)].map(m => `${e} ${m[1]}`)); expect(code.length).toBeGreaterThan(20);
     expect(code.filter(c => !tried.has(c) && !c.startsWith('plank'))).toEqual([]);
   });
   it('uses your own depth as the target', () => {

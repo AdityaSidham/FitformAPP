@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EXERCISES, type ExerciseId, type FaultId } from '../src/engine/exercises';
+import { EXERCISES, RANGE, type ExerciseId, type FaultId } from '../src/engine/exercises';
 import type { SetSummary } from '../src/engine/session';
-import { RANGE, talk } from '../src/engine/talk';
+import { talk } from '../src/engine/talk';
 import { WRONG } from './wrong';
 
 const HOME = new URL('../public/voice/', import.meta.url);
@@ -13,7 +13,7 @@ const FAULTS = Object.fromEntries(IDS.map(e => [e, EXERCISES[e].timed ? ['sag', 
 const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '), TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty'];
 const NUMBERS = new Map(Array.from({ length: 51 }, (_, n) => [n < 20 ? ONES[n] : TENS[Math.floor(n / 10)] + (n % 10 ? `-${ONES[n % 10]}` : ''), n]));
 const set = (o: Partial<SetSummary> = {}): SetSummary => ({
-  exercise: 'squat', name: 'Squat', set: 1, sets: 3, target: 8, reps: 8, notCounted: 0, range: 88, fullRange: 100, lowerSeconds: 1.4, liftSeconds: 1.1, slowdown: 12, faults: {}, mainFault: null, ...o,
+  exercise: 'squat', name: 'Squat', set: 1, sets: 3, target: 8, reps: 8, notCounted: 0, range: 88, fullRange: 100, lowerSeconds: 1.4, liftSeconds: 1.1, slowdown: 12, faults: {}, mainFault: null, list: [], ...o,
 });
 const say = (s: SetSummary, previous?: SetSummary) => talk(s, previous).map(l => clips[l]?.[0].text ?? `MISSING ${l}`).join(' ');
 
@@ -52,7 +52,7 @@ describe('the talk between sets', () => {
       for (const line of talk(set({ exercise, timed: true, target: 30, reps, set: again, faults: id ? { [id]: count } : {}, mainFault: id }))) expect(clips[line], line).toBeDefined();
   });
   it('knows a way to get every fault wrong', () => {
-    const source = readFileSync(new URL('../src/engine/exercises.ts', import.meta.url), 'utf8'), named = [...source.matchAll(/&& '(\w+)'/g)].map(m => m[1]);
+    const source = readFileSync(new URL('../src/engine/exercises.ts', import.meta.url), 'utf8'), named = [...source.matchAll(/checks: .*?\(\{(.*?)\}\)/gs)].flatMap(m => [...m[1].matchAll(/(\w+): /g)].map(x => x[1]));
     expect(named.length).toBeGreaterThan(20);
     expect(named.filter(f => !Object.values(FAULTS).flat().includes(f as FaultId))).toEqual([]);
   });

@@ -21,15 +21,17 @@ export interface Measures {
   hang: number;
 }
 
-/** Everything measured over one rep. Times in seconds. */
 /** A rep that may have gone this many degrees further than any frame shows wasn't seen well enough to time, or to compare others with. */
 export const BLUR = 12;
 
+/** Everything measured over one rep. Times in seconds. */
 export interface Rep {
   full: boolean;
   start: number; peak: number; end: number;
   /** The longest gap between frames on the way in and at the turn. Timings can't be trusted to better than this. */
   gap: number;
+  /** The same for the way back. */
+  gapBack: number;
   /** The driving joint's angle at its furthest point. */
   extreme: number;
   /** How many degrees further it could have gone between two frames. Close to 0 when the camera keeps up. */
@@ -46,7 +48,12 @@ export interface Rep {
   feet: number;
   /** Knee gap at the deepest point divided by the gap when standing. Undefined unless you face the camera. */
   kneeRatio?: number;
+  /** It counted, but how far the joint went couldn't be seen. */
+  blind?: boolean;
 }
+
+/** What the camera says about a mistake: it was made, it wasn't, or null when that doesn't show from where it stands. */
+export type Check = boolean | null;
 
 /** What the app can promise, from sets by real people that somebody else had counted (eval/README.md).
  *  `checked`: it counts well enough to correct you too. `counts`: it doesn't yet, so it counts and says nothing about form.
@@ -96,18 +103,19 @@ export interface Exercise {
   countAt: 'peak' | 'return';
   /** True when the way in is the lowering half, as in a squat. */
   lowersFirst: boolean;
+  /** Meant to be quick, so nothing about it is too fast. */
+  brisk?: boolean;
   /** Timed instead of counted. The position is right while `drive` stays past `full`. */
   timed?: boolean;
   /** False when the body isn't in a position this exercise uses, such as arms hanging during a press. */
   valid(m: Measures, w: Landmark[]): boolean;
-  /** Worst first. `usual` is how far you leaned in the first reps of the set, or Infinity when there's nothing to compare with. */
-  faults(rep: Rep, usual: number): FaultId[];
+  /** Every mistake it has, worst first. `usual` is how far you leaned in the first reps of the set, or Infinity when there's nothing to compare with. */
+  checks(rep: Rep, usual: number): Partial<Record<FaultId, Check>>;
 }
 
 /** Average height of a pair of joints, up being positive. */
 const height = (w: Landmark[], pair: readonly number[]) => -(w[pair[0]].y + w[pair[1]].y) / 2;
 const DOWN = { x: 0, y: 1, z: 0 }, ZERO = { x: 0, y: 0, z: 0 };
-const pick = (...list: (FaultId | false)[]) => list.filter(Boolean) as FaultId[];
 
 export function measure(w: Landmark[]): Measures {
   const shoulders = mid(w[J.shoulder[0]], w[J.shoulder[1]]), hips = mid(w[J.hip[0]], w[J.hip[1]]), ankles = mid(w[J.ankle[0]], w[J.ankle[1]]);
@@ -139,77 +147,77 @@ export const EXERCISES: Record<ExerciseId, Exercise> = {
     id: 'squat', name: 'Squat', trust: 'checked', weight: { bar: bar('back', 60, 200), pair: pair('each', 10, 50) }, free: true, stand: 'angle', needs: LEGS,
     drive: 'knee', dir: -1, rest: 155, begin: 145, attempt: 132, full: 100, grace: 8, net: 'squat', depth: [115, 75], countAt: 'return', lowersFirst: true,
     valid: m => m.lean < 85,
-    faults: (r, usual) => pick(
-      !r.full && 'shallow',
-      r.kneeRatio !== undefined && r.kneeRatio < 0.75 && 'knees',
-      side(r) && r.far.lean < 78 && (r.far.lean > 64 || r.far.lean > usual + 18) && 'lean', // past 78 it's the tracker that fell over
-    ),
+    checks: (r, usual) => ({
+      shallow: !r.full,
+      knees: r.kneeRatio === undefined ? null : r.kneeRatio < 0.75,
+      lean: side(r) && r.far.lean < 78 ? r.far.lean > 64 || r.far.lean > usual + 18 : null, // past 78 it's the tracker that fell over
+    }),
   },
   deadlift: {
     id: 'deadlift', name: 'Deadlift', trust: 'new', weight: { bar: bar('over', 80, 240), pair: pair('eachOver', 15, 60) }, free: false, stand: 'side', needs: [...LEGS, J.wrist],
     drive: 'hip', dir: -1, rest: 155, begin: 145, attempt: 130, full: 112, grace: 5, countAt: 'return', lowersFirst: true,
     valid: (m, w) => height(w, J.wrist) < height(w, J.shoulder) - 0.2 && m.lean < 100,
-    faults: r => pick(!r.full && 'hinge', side(r) && r.far.hang > 26 && r.far.lean > 25 && 'away', r.back.hip < 163 && r.back.hip < r.home - 4 && 'stand'),
+    checks: r => ({ hinge: !r.full, away: side(r) ? r.far.hang > 26 && r.far.lean > 25 : null, stand: r.back.hip < 163 && r.back.hip < r.home - 4 }),
   },
   press: {
     id: 'press', name: 'Shoulder press', trust: 'new', weight: { bar: bar('over', 30, 120), pair: pair('eachOver', 8, 50) }, free: false, stand: 'angle', needs: ARMS,
     drive: 'elbow', dir: 1, rest: 105, begin: 115, attempt: 128, full: 158, grace: 8, together: ELBOW, countAt: 'peak', lowersFirst: false,
     valid: (_, w) => height(w, J.wrist) > height(w, J.shoulder) - 0.05,
-    faults: (r, usual) => pick(!r.full && 'lockout', side(r) && (r.most.lean > 24 || r.most.lean > Math.max(14, usual + 10)) && 'arch'),
+    checks: (r, usual) => ({ lockout: !r.full, arch: side(r) ? r.most.lean > 24 || r.most.lean > Math.max(14, usual + 10) : null }),
   },
   curl: {
     id: 'curl', name: 'Curl', trust: 'new', weight: { bar: bar('under', 25, 80), pair: pair('eachUnder', 6, 40) }, free: false, stand: 'angle', needs: ARMS,
     drive: 'elbow', dir: -1, rest: 148, begin: 135, attempt: 100, full: 55, grace: 10, together: ELBOW, real: r => r.far.arm < 62 && r.far.lean - r.first.lean < 32, countAt: 'return', lowersFirst: false,
     valid: (m, w) => height(w, J.wrist) < height(w, J.shoulder) + 0.12 && m.lean < 45,
-    faults: r => pick(!r.full && 'short', r.most.lean - r.first.lean > (side(r) ? 16 : 21) && 'swing', r.far.arm > 44 && 'elbows'),
+    checks: r => ({ short: !r.full, swing: r.most.lean - r.first.lean > (side(r) ? 16 : 21), elbows: r.far.arm > 44 }),
   },
   row: {
     id: 'row', name: 'Bent-over row', trust: 'new', weight: { bar: bar('over', 40, 140), pair: pair('each', 10, 60) }, free: false, stand: 'side', needs: ARMS,
     drive: 'elbow', dir: -1, rest: 145, begin: 134, attempt: 115, full: 95, grace: 6, together: ELBOW, countAt: 'return', lowersFirst: false,
     valid: m => m.lean > 22,
-    faults: r => pick(!r.full && 'pull', side(r) && r.first.lean - r.least.lean > 16 && 'rise'),
+    checks: r => ({ pull: !r.full, rise: side(r) ? r.first.lean - r.least.lean > 16 : null }),
   },
   lunge: {
     id: 'lunge', name: 'Lunge', trust: 'new', weight: { pair: pair('each', 10, 50) }, free: true, stand: 'side', needs: LEGS,
     drive: 'lead', dir: -1, rest: 141, begin: 134, attempt: 124, full: 108, grace: 4, drop: 0.1, real: r => r.far.lean < 48, depth: [120, 88], countAt: 'return', lowersFirst: true,
     valid: m => m.lean < 70,
-    faults: r => pick(!r.full && 'shallow', side(r) && r.far.lean > 34 && 'lean'),
+    checks: r => ({ shallow: !r.full, lean: side(r) ? r.far.lean > 34 : null }),
   },
   raise: {
     id: 'raise', name: 'Lateral raise', trust: 'new', weight: { pair: pair('each', 6, 25) }, free: false, stand: 'front', needs: ARMS,
     drive: 'arm', dir: 1, rest: 32, begin: 40, attempt: 54, full: 74, grace: 3, together: ARM, countAt: 'return', lowersFirst: false,
     valid: m => m.elbow > 110 && m.lean < 40,
-    faults: r => pick(!r.full && 'raise'), // you face the camera, and from there it can't see swinging
+    checks: r => ({ raise: !r.full }), // you face the camera, and from there it can't see swinging
   },
   pushup: {
     id: 'pushup', name: 'Push-up', trust: 'counts', free: true, stand: 'side', needs: [J.shoulder, J.elbow, J.wrist, J.hip],
     drive: 'elbow', dir: -1, rest: 146, begin: 137, attempt: 120, full: 100, grace: 8, net: 'pushup', lying: true, judge: r => r.turned > 40, depth: [115, 75], countAt: 'return', lowersFirst: true,
     valid: (m, w) => m.lean > 48 && height(w, J.wrist) < height(w, J.shoulder),
-    faults: r => pick(!r.full && 'chest', r.far.sag > SAG && 'sag', r.far.sag < PIKE && 'pike'),
+    checks: r => ({ chest: !r.full, sag: r.far.sag > SAG, pike: r.far.sag < PIKE }),
   },
   jack: {
     id: 'jack', name: 'Jumping jack', trust: 'checked', free: true, stand: 'front', needs: ARMS,
-    drive: 'arm', dir: 1, rest: 45, begin: 60, attempt: 85, full: 128, grace: 12, net: 'jack', countAt: 'return', lowersFirst: false,
+    drive: 'arm', dir: 1, rest: 45, begin: 60, attempt: 85, full: 128, grace: 12, net: 'jack', brisk: true, countAt: 'return', lowersFirst: false,
     valid: m => m.lean < 40,
-    faults: r => pick(!r.full && 'reach', r.full && r.turned < 45 && r.feet > 0.6 && r.gap < 0.16 && r.most.feet - r.least.feet < 0.24 && 'wide'),
+    checks: r => ({ reach: !r.full, wide: r.full && r.turned < 45 && r.feet > 0.6 && r.gap < 0.16 ? r.most.feet - r.least.feet < 0.24 : null }),
   },
   situp: {
     id: 'situp', name: 'Sit-up', trust: 'counts', free: true, stand: 'side', needs: [J.shoulder, J.hip, J.knee],
     drive: 'lean', dir: -1, rest: 66, begin: 58, attempt: 50, full: 36, grace: 6, net: 'situp', lying: true, judge: r => r.turned > 50 && r.first.lean > 62 && r.extreme < 56, countAt: 'return', lowersFirst: false,
     valid: m => m.knee < 150,
-    faults: r => pick(!r.full && 'sit'),
+    checks: r => ({ sit: !r.full }),
   },
   bridge: {
     id: 'bridge', name: 'Glute bridge', trust: 'new', free: true, stand: 'side', needs: [J.shoulder, J.hip, J.knee],
     drive: 'hip', dir: 1, rest: 138, begin: 144, attempt: 150, full: 160, grace: 4, lying: true, countAt: 'return', lowersFirst: false,
     valid: m => m.lean > 48 && m.knee < 140,
-    faults: r => pick(!r.full && 'drive'),
+    checks: r => ({ drive: !r.full }),
   },
   plank: {
     id: 'plank', name: 'Plank', trust: 'new', free: true, stand: 'side', needs: [J.shoulder, J.hip, J.knee, J.ankle], timed: true,
     drive: 'hip', dir: 1, rest: 120, begin: 130, attempt: 140, full: 150, grace: 0, countAt: 'return', lowersFirst: false,
     valid: (m, w) => m.lean > 55 && m.knee > 140 && height(w, J.shoulder) > height(w, J.wrist),
-    faults: r => pick(r.far.sag > SAG && 'sag', r.far.sag < PIKE && 'pike'),
+    checks: r => ({ sag: r.far.sag > SAG, pike: r.far.sag < PIKE }),
   },
 };
 export const ALL = Object.values(EXERCISES);
@@ -221,8 +229,19 @@ export function withDepth(ex: Exercise, depth?: number): Exercise {
   return { ...ex, full, attempt: Math.max(ex.attempt, full + 8) };
 }
 
-/** Went down faster than anyone in control does. Worth a tip, but it's still a good rep. */
-export const rushed = (ex: Exercise, r: Rep) => ex.lowersFirst && r.full && r.missed < BLUR && r.peak - r.start < 0.5 - r.gap / 2;
+/** The mistakes in a rep, worst first. */
+export const mistakes = (ex: Exercise, r: Rep, usual: number) => (Object.entries(ex.checks(r, usual)) as [FaultId, Check][]).filter(([, made]) => made).map(([id]) => id);
+/** Mistakes that stop a rep from counting. */
+export const RANGE: FaultId[] = ['shallow', 'lockout', 'short', 'hinge', 'pull', 'raise', 'chest', 'reach', 'sit', 'drive'];
+
+const QUICK = 0.5, FALL = 0.35; // seconds
+/** Quick on the way down. A third of the squats in real workout videos are, so it's worth a tip and no more. */
+export const rushed = (ex: Exercise, r: Rep) => ex.lowersFirst && r.full && r.missed < BLUR && r.peak - r.start < QUICK - r.gap / 2;
+/** Went down about as fast as falling would take, or let the weight do that. */
+export function dropped(ex: Exercise, r: Rep): Check {
+  if (ex.brisk || r.blind || r.missed >= BLUR) return null;
+  return (ex.lowersFirst ? r.peak - r.start + r.gap / 2 : r.end - r.peak + r.gapBack / 2) < FALL ? (r.full ? true : null) : false; // a short way down takes less time anyway
+}
 
 /** How well the camera sees the joints that matter, on its better side. 0 to 1. */
 export function confidence(ex: Exercise, w: Landmark[]): number {

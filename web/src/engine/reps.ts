@@ -173,7 +173,7 @@ export class RepCounter {
     const missed = unseen(seen.map(s => ({ t: s.t, angle: s.m[ex.drive] }))), before = seen.filter(s => s.t <= at.t), stood = this.standing.filter(s => s.t <= from + 0.05).slice(-6), first = stood.length > 2 ? Object.fromEntries(keys.map(k => [k, median(stood.map(s => s.m[k]))])) as unknown as Measures : seen[0].m;
     const r: Rep = {
       full: false, start: from, peak: at.t, end: now, extreme, missed, turned: median(seen.map(s => s.turned)),
-      gap: Math.max(0, ...seen.slice(1, before.length + 1).map((s, i) => s.t - seen[i].t), past[i0 - 1] ? seen[0].t - past[i0 - 1].t : 0),
+      gap: Math.max(0, ...seen.slice(1, before.length + 1).map((s, i) => s.t - seen[i].t), past[i0 - 1] ? seen[0].t - past[i0 - 1].t : 0), gapBack: Math.max(0, ...seen.slice(before.length).map((s, i) => s.t - (seen[before.length + i - 1] ?? s).t)),
       first, far: at.m, most: over(1), least: over(-1), back: past[past.length - 1].m, home: this.tallest,
       feet: median(seen.map(s => Math.max(...J.ankle.map(k => s.w[k].visibility)))),
     };
@@ -188,6 +188,7 @@ export class RepCounter {
     }
     // The network knows a rep from sides where the joint's angle can't be read. Then it counts, without a word about depth.
     const judged = !this.net || (ex.judge?.(r) !== false && median(seen.map(s => s.sure)) > 0.6);
+    if (!judged && !this.counted) r.blind = true;
     r.full = this.counted || !judged || ex.trust === 'counts' || this.beyond(r.extreme + ex.dir * (missed + ex.grace), ex.full);
     if (!r.full && !this.beyond(r.extreme + ex.dir * missed, ex.attempt)) return; // a dip on the spot, not a try
     if (r.full && !this.counted) this.count(events);
@@ -212,7 +213,7 @@ export class RepCounter {
     d.rep.back = each(d.rep.back, m, Math.max);
     const off = Math.abs(m[ex.drive] - this.home), near = off < 0.14 * Math.abs(ex.full - this.home);
     if (ex.id !== 'deadlift' && off < d.off - 1.5) { d.off = off; d.until = Math.max(d.until, t + 0.4); } // still on the way up
-    if (!d.back) { d.rep.end = t; d.back = near; }
+    if (!d.back) { d.rep.gapBack = Math.max(d.rep.gapBack, t - d.rep.end); d.rep.end = t; d.back = near; }
     if (near && ex.id !== 'deadlift') d.until = t; // a deadlift waits, to see whether you stand all the way up
   }
 
