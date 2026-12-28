@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { film, partway, PEAK } from '../src/engine/figure';
 import { EXERCISES, type ExerciseId } from '../src/engine/exercises';
-import { around, contain, filled, fitting, Halo, outline, place, points, type Box, type Spot, type Stand } from '../src/ui/spot';
+import { around, contain, covered, filled, fitting, Halo, outline, place, points, type Box, type Spot, type Stand } from '../src/ui/spot';
 
 const SEEN = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32];
 const box = (l: number, t: number, r: number, b: number): Box => ({ l, t, r, b }), all = (s: Spot) => box(s.x - s.rx, s.y - s.ry, s.x + s.rx, s.y + s.ry);
@@ -35,6 +35,14 @@ describe('where to stand', () => {
     const [p2, c2] = STANDING.phone, t = place(p2, c2, false); expect(t.x).toBeGreaterThan(140); const [p3, c3] = FLOOR.computer, f = place(p3, c3, true); expect(p3.b - (f.y + f.ry)).toBeLessThan(30);
   });
   it('still shows a place when the words cover nearly everything', () => { const pic = contain(390, 400, 3 / 4, 50, 0), s = place(pic, [box(0, 0, 390, 395)], false); expect(inside(s, pic)).toBe(true); expect(s.ry).toBeGreaterThan(100); });
+});
+
+/** On an upright phone you fill the picture, and the small one is on top of it. */
+describe('the small picture', () => {
+  const small = box(268, 110, 372, 249), ring = (x: number): Spot => ({ x, y: 300, rx: 75, ry: 200 });
+  it('makes way when it would cover you or your ring', () => { expect(covered(small, ring(300), false)).toBe(true); expect(covered(small, ring(200), false)).toBe(true); });
+  it('stays when you stand clear of it, whichever side you\'re on', () => { expect(covered(small, ring(150), false)).toBe(false); expect(covered(small, { x: 320, y: 420, rx: 60, ry: 150 }, false)).toBe(false); });
+  it('stays away until there\'s real room again, so it doesn\'t flicker while you shift about', () => { let away = false, turns = 0; for (let i = 0; i < 60; i++) { const now = covered(small, ring(180 + 12 * Math.sin(i)), away); if (now !== away) turns++; away = now; } expect(turns).toBe(1); expect(covered(small, ring(120), true)).toBe(false); });
 });
 
 describe('around you', () => {

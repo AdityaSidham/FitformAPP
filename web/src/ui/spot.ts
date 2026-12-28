@@ -43,6 +43,11 @@ export function fitting(win: Box, covers: Box[], parts: Box[], at: Stand): Stand
   return null;
 }
 
+/** Whether the small picture covers you or your ring. Once it has made way, it stays away until there's real room again, so it doesn't flicker while you shift about. */
+export function covered(small: Box, { x, y, rx, ry }: Spot, away: boolean): boolean {
+  const gap = away ? 3 * GAP : GAP / 2; return meet(small, { l: x - rx - gap, t: y - ry - gap, r: x + rx + gap, b: y + ry + gap });
+}
+
 const SEEN = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32], mid = (a: P, b: P) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), past = (a: P, b: P, k: number) => ({ x: b.x + (b.x - a.x) * k, y: b.y + (b.y - a.y) * k });
 type P = { x: number; y: number };
 /** The parts of you that are in view, in the picture's pixels. The tracker has no point for the top of your head, so that comes from your ears, or from your back when your face doesn't show. */

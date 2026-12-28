@@ -9,7 +9,7 @@ export const SCENES = {
   empty: seconds => ({ seconds, at: () => ({ bend: 0, away: 1 }) }),
   comes: { seconds: 0.8, at: t => ({ bend: 0, away: 1 - t / 0.8 }) },
   leaves: { seconds: 0.8, at: t => ({ bend: 0, away: t / 0.8 }) },
-  stands: seconds => ({ seconds, at: () => ({ bend: 0, away: 0 }) }),
+  stands: (seconds, away = 0) => ({ seconds, at: () => ({ bend: 0, away }) }),
   squats: reps => ({ seconds: reps * 2.8, at: t => { const s = t % 2.8; return { bend: s < 1.1 ? ease(s / 1.1) : s < 2 ? 1 - ease((s - 1.1) / 0.9) : 0, away: 0 }; } }),
 };
 const ease = x => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, x)))) / 2;

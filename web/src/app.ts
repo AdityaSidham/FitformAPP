@@ -32,7 +32,7 @@ import { home } from './ui/home';
 import { History } from './ui/history';
 import { copyOf, Past, readCopy, type Row, type Workout } from './ui/past';
 import { picture } from './ui/picture';
-import { around, contain, filled, fitting, Halo, place, points, type Box, type Spot } from './ui/spot';
+import { around, contain, covered, filled, fitting, Halo, place, points, type Box, type Spot } from './ui/spot';
 import type { Readout } from './ui/readout';
 import { make, softEnd } from './ui/pieces';
 import { keepFree, keepSet, newBests, type Lift } from './ui/progress';
@@ -342,12 +342,12 @@ function hand(f: Frame | null) {
 
 const halo = new Halo(), haloEl = document.querySelector<SVGSVGElement>('#halo')!; /** Where the ring is going. */ let goal: { at: Spot; fill: number; empty: boolean } | null = null; /** While it's closing around you. */ let closing = false;
 /** Where the camera picture is in the window, what's on top of it, and where that leaves you to stand. Measured again when something moves. */
-let spots: { pic: Box; stand: Spot } | null = null;
+let spots: { pic: Box; small?: Box; stand: Spot } | null = null;
 function stand(floor: boolean) {
   if (spots) return spots;
-  const on = (q: string) => [...document.querySelectorAll(q)].filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height).map(({ left: l, top: t, right: r, bottom: b }) => ({ l, t, r, b })), words = on('.live > *'), box = $('camera-box').getBoundingClientRect(), [px, py] = getComputedStyle(canvas).objectPosition.split(' ').map(parseFloat);
-  const pic = contain(box.width, box.height, canvas.width / canvas.height, px, py), covers = [...on('.top > *'), ...on('#swap'), ...(words.length ? [{ l: Math.min(...words.map(w => w.l)), t: Math.min(...words.map(w => w.t)), r: Math.max(...words.map(w => w.r)), b: Math.max(...words.map(w => w.b)) }] : [])];
-  return (spots = { pic, stand: place(pic, covers, floor) });
+  const on = (q: string) => [...document.querySelectorAll(q)].filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height).map(({ left: l, top: t, right: r, bottom: b }) => ({ l, t, r, b })), words = on('.live > *'), small = on('#swap'), box = $('camera-box').getBoundingClientRect(), [px, py] = getComputedStyle(canvas).objectPosition.split(' ').map(parseFloat);
+  const pic = contain(box.width, box.height, canvas.width / canvas.height, px, py), covers = [...on('.top > *'), ...small, ...(words.length ? [{ l: Math.min(...words.map(w => w.l)), t: Math.min(...words.map(w => w.t)), r: Math.max(...words.map(w => w.r)), b: Math.max(...words.map(w => w.b)) }] : [])];
+  return (spots = { pic, small: small[0], stand: place(pic, covers, floor) });
 }
 new ResizeObserver(() => { spots = null; }).observe(document.querySelector('.live')!); // its words change
 let asks: Need | null | undefined, sights = new Map<Part, Settled<boolean>>(), lit = new Settled<ReturnType<typeof lamp>>(undefined, 0.6);
@@ -364,9 +364,9 @@ function checking(f: Frame | null, light: Reading | null, t: number) {
   parts.forEach((p, i) => { if (items[i].hasAttribute('data-ok') !== ok[p]) { items[i].toggleAttribute('data-ok', ok[p]); items[i].lastElementChild!.textContent = ok[p] ? ', seen' : ', not seen yet'; } });
   last.hidden = sun === undefined; last.toggleAttribute('data-ok', sun === null); const says = LIGHT[sun ?? 'good']; if (last.textContent !== says) last.textContent = says;
   // It shows where to stand, until everything it needs is in view. Then it closes around you.
-  const found = s.phase !== 'framing' || asks === null || asks === 'still', { pic, stand: here } = stand(lying(ex.id)), full = filled(eyes.person.sure, parts.filter(p => ok[p]).length, parts.length, s.phase !== 'framing');
+  const found = s.phase !== 'framing' || asks === null || asks === 'still', { pic, small, stand: here } = stand(lying(ex.id)), full = filled(eyes.person.sure, parts.filter(p => ok[p]).length, parts.length, s.phase !== 'framing');
   const you = found && f && around(points(f).map(p => ({ x: pic.r - (p.x / canvas.width) * (pic.r - pic.l), y: pic.t + (p.y / canvas.height) * (pic.b - pic.t) })), pic); // the picture is a mirror
-  goal = { at: you || (found && goal?.at) || here, fill: full, empty: !eyes.person.sure }; const v = String(Math.round(full * 100)); if ($('sure').getAttribute('aria-valuenow') !== v) $('sure').setAttribute('aria-valuenow', v);
+  goal = { at: you || (found && goal?.at) || here, fill: full, empty: !eyes.person.sure }; body.toggleAttribute('data-clear', found && !!small && covered(small, goal.at, body.hasAttribute('data-clear'))); const v = String(Math.round(full * 100)); if ($('sure').getAttribute('aria-valuenow') !== v) $('sure').setAttribute('aria-valuenow', v);
 }
 
 /** Puts your camera picture or the athlete on the big screen. The view goes along, because the two places have different shapes. */
