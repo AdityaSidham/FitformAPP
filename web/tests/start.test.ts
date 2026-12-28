@@ -1,5 +1,6 @@
 // Real people walk into place, stand too close, lose a joint for a moment and don't all bend the same way.
 import { describe, expect, it } from 'vitest';
+import type { Need } from '../src/engine/advice';
 import { EXERCISES, type ExerciseId } from '../src/engine/exercises';
 import { PEAK, film, perform, pose, shoot, still, type P, type ScriptedRep } from '../src/engine/figure';
 import type { Frame } from '../src/engine/geometry';
@@ -10,9 +11,9 @@ import { stray } from '../eval/stray';
 const FPS = 25, noise = (() => { let s = 7; return () => { s = (s * 48271) % 2147483647; return (s / 2147483647 - 0.5) * 0.02; }; })();
 const cam = (yaw = 40) => ({ yaw, width: 640, height: 720, noise });
 const reps = (ex: ExerciseId, n: number, how: Partial<ScriptedRep> = {}): ScriptedRep[] => Array.from({ length: n }, () => ({ peak: PEAK[ex], down: 1.1, up: 0.9, ...how }));
-function watch(ex: ExerciseId, at: (t: number) => Frame | null, seconds: number) {
+function watch(ex: ExerciseId, at: (t: number) => Frame | null, seconds: number, why: (t: number) => Need | null = () => null) {
   const s = new Session([{ exercise: ex, sets: 1, reps: 30, rest: 5 }]), log: SessionEvent[] = [];
-  for (let t = 0; t < seconds; t += 1 / FPS) log.push(...s.tick(t, at(t)));
+  for (let t = 0; t < seconds; t += 1 / FPS) log.push(...s.tick(t, at(t), why(t)));
   return { s, log, said: log.flatMap(e => (e.type === 'say' ? [e.line] : [])), views: log.flatMap(e => (e.type === 'view' ? [e.needs] : [])) };
 }
 /** Everyone's body moved by `by` metres. */
@@ -38,6 +39,13 @@ describe('starting', () => {
     const off = (dir: number) => (t: number) => { const f = hide(27, 28, dir < 0 ? 12 : 11)(t); return { ...f, size: [640, 720] as [number, number], image: f.image.map(p => ({ ...p, x: p.x + dir * 290 })) }; };
     // The picture isn't mirrored, so its left side is on your right.
     expect(watch('squat', off(-1), 3).views.at(-1)).toBe('left'); expect(watch('squat', off(1), 3).views.at(-1)).toBe('right');
+  });
+  it('says what keeps it from being sure of you, on screen and out loud', () => {
+    const { views, said, s } = watch('squat', () => null, 12, () => 'dark'); expect(views).toEqual(['dark']); expect(said).toContain('frame.dark'); expect(said).not.toContain('frame.nobody'); expect(s.phase).toBe('framing');
+  });
+  it('says out loud what is wrong most of the time, not what one picture looked like', () => {
+    // One picture in eight says something else, and so does the very one that comes when it's time to speak.
+    const { views, said } = watch('squat', () => null, 30, t => ((Math.round(t * FPS) + 4) % 8 ? 'nobody' : 'unsure')); expect(views).toEqual(['nobody']); expect(new Set(said.filter(l => l.startsWith('frame.')))).toEqual(new Set(['frame.nobody']));
   });
   it('only asks for the joints the exercise uses', () => {
     const armsOnly = (t: number) => { const f = film(t, still('jack'), cam(0)); for (const j of [25, 26, 27, 28]) f.world[j].visibility = 0.05; return f; };

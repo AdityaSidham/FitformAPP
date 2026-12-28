@@ -1,7 +1,8 @@
 // Every word the screens say about an exercise or a mistake.
 import type { ExerciseId, FaultId } from '../engine/exercises';
 import type { J } from '../engine/geometry';
-import type { Need, Why } from '../engine/session';
+import type { Need } from '../engine/advice';
+import type { Why } from '../engine/session';
 import type { Mode } from '../voice/player';
 
 /** What's wrong, and what to do about it. */
@@ -16,6 +17,8 @@ export const FAULTS: Record<FaultId, [wrong: string, fix: string]> = {
 export const NEEDS: Record<Need, string> = {
   nobody: 'I can’t see you yet. Step in front of the camera.', feet: 'I can’t see your feet. Step back a little.', knees: 'I can’t see your knees. Step back a little.', hips: 'I can’t see your hips. Step back a little.',
   arms: 'I can’t see your arms. Step back, or turn so they’re in view.', back: 'You’re too close. Take a big step back.', left: 'Step to your left.', right: 'Step to your right.', still: 'I can see you. Hold your start position for a moment.',
+  unsure: 'I can’t see you clearly. Step back until your whole body is in the picture.', dark: 'It’s too dark for me to see you. Turn on a light in front of you.', behind: 'There’s a bright light behind you. Close the curtain, or turn the camera.',
+  covered: 'I can’t see anything. Is something covering the camera?', stand: 'I can’t find you down there. Stand up for a moment, then get back down.',
 };
 export const PLACE = { side: 'Turn side-on to the camera', front: 'Face the camera', angle: 'Turn a little to one side' } as const;
 /** What to expect from the coach, said before you start. */

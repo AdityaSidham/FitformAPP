@@ -23,6 +23,11 @@ describe('pausing', () => {
     const { pauses, s } = train('squat', t => (t > 7 && t < 14 ? 'nobody' : 'all'), 30);
     expect(pauses.map(p => p.why)).toEqual(['nobody', null]); expect(pauses[0].t).toBeCloseTo(10, 0); expect(pauses[1].t).toBeLessThan(15.5); expect(s.summaries[0].reps).toBe(5);
   });
+  it('pauses at once when it is no longer sure of you, unless you told it to carry on', () => {
+    const s = new Session([{ exercise: 'squat', sets: 1, reps: 5, rest: 20 }]), look = (from: number, to: number, why: 'nobody' | null) => { const out: SessionEvent[] = []; for (let t = from; t < to; t += 1 / FPS) out.push(...s.tick(t, why ? null : film(t, still('squat'), CAMERA), why)); return out; };
+    look(0, 4, null); expect(s.phase).toBe('ready'); expect(look(4, 4.1, 'nobody').filter(e => e.type === 'pause')).toEqual([{ type: 'pause', why: 'nobody' }]);
+    s.resume(5, true); look(5, 5.5, 'nobody'); expect(s.paused).toBeNull();
+  });
   it('pauses a squat when your legs are out of view, but not a shoulder press', () => {
     const away = (t: number) => (t > 7 && t < 12 ? 'upper' : 'all') as 'upper' | 'all';
     expect(train('squat', away, 30).pauses.map(p => p.why)).toEqual(['legs', null]);

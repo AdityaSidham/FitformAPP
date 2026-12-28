@@ -1,7 +1,8 @@
 // Free mode: counts whatever you do, names it when it can, and compares every rep with your best one.
+import { Notice, type Need } from './advice';
 import { EXERCISES, type ExerciseId } from './exercises';
 import { N } from './features';
-import { FreeCounter, type FreeRep, type Learned } from './free';
+import { FreeCounter, type FreeRep, type KnownId, type Learned } from './free';
 import type { Frame } from './geometry';
 import { recognise } from './recognise';
 import { Sight } from './sight';
@@ -18,14 +19,21 @@ export type PlayEvent =
   | { type: 'say'; line: string; urgent?: boolean }
   /** Two alike: probably a rep, but not certain until the third. */
   | { type: 'maybe' }
+  /** A new movement, or one that just got its name. */
   | { type: 'movement'; set: FreeSet }
   | { type: 'rep'; reps: number; compared: Compared }
+  /** What keeps the camera from being sure of you. Null once it is. */
+  | { type: 'view'; needs: Need | null }
   /** Your legs went out of view, or came back. */
   | { type: 'legs'; seen: boolean }
   | { type: 'rest'; set: FreeSet };
 
-/** Exercises the network knows that the coach has no rules for. They get a name and a count. */
-const ALSO = { raise: 'Front raise', pullup: 'Pull-up', bench: 'Bench press' };
+/** Exercises the network knows that the coach has no rules for. They get a name and a count. Here with the line that says the name. */
+const ALSO: Partial<Record<string, [string, string]>> = { raise: ['Front raise', 'front'], pullup: ['Pull-up', 'pullup'], bench: ['Bench press', 'bench'] };
+const UNKNOWN = 'Your movement';
+interface Called { exercise: ExerciseId | null; name: string; line: string }
+const byRules = (id: ExerciseId | null): Called | null => id && { exercise: id, name: EXERCISES[id].name, line: id };
+const byNetwork = (id: KnownId | null): Called | null => { const also = id && ALSO[id]; return also ? { exercise: null, name: also[0], line: also[1] } : byRules(id as ExerciseId | null); };
 const MOST = 50; // the highest number there's a recording for
 const SHORT = 0.8, UNEVEN = 0.78;
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1];
@@ -50,15 +58,18 @@ export class FreePlay {
   readonly sets: FreeSet[] = [];
   /** The movement being counted now. */
   set: FreeSet | null = null;
-  private far: number[] = []; private started = false; private told = -9; private said = 0; private twoSided = true; private sight = new Sight(); private spoke = -Infinity;
+  private far: number[] = []; private started = false; private told = -9; private said = 0; private twoSided = true; private sight = new Sight(); private spoke = -Infinity; private notice = new Notice();
 
   get reps() { return this.set?.reps.length ?? 0; }
   /** 0 at the start of a rep, 1 at the far end. */
   get progress() { return this.counter.progress; }
 
-  tick(f: Frame | null): PlayEvent[] {
+  /** Feed one camera frame. `why` is what keeps the camera from being sure of you, before it has found you and after it has lost you. */
+  tick(t: number, f: Frame | null, why: Need | null = null): PlayEvent[] {
     const out: PlayEvent[] = [];
-    if (!this.started) { this.started = true; out.push({ type: 'say', line: 'free.intro' }); }
+    if (!this.started) { this.started = true; this.notice.quiet(t + 3); out.push({ type: 'say', line: 'free.intro' }); }
+    if (f || why) { const had = this.notice.now, needs = f ? null : why; if (this.notice.see(needs, t)) { out.push({ type: 'view', needs }); if (had === null) this.notice.quiet(t); } }
+    const line = this.notice.line(t); if (line) out.push({ type: 'say', line });
     if (!f) return out;
     const legs = this.sight.legs;
     if (this.sight.update(f) !== legs) {
@@ -76,10 +87,9 @@ export class FreePlay {
   }
 
   private learn(reps: FreeRep[], same: boolean, out: PlayEvent[]) {
-    const L = this.counter.learned!, fresh = !this.set || !same;
+    const L = this.counter.learned!, fresh = !this.set || !same, called = fresh ? byNetwork(this.counter.known) ?? byRules(recognise(L)) : null;
     if (fresh) {
-      const known = this.counter.known, also = known && known in ALSO ? known as keyof typeof ALSO : null, id = also ? null : known ? known as ExerciseId : recognise(L);
-      this.set = { exercise: id, name: also ? ALSO[also] : id ? EXERCISES[id].name : 'Your movement', reps: [] };
+      this.set = { exercise: called?.exercise ?? null, name: called?.name ?? UNKNOWN, reps: [] };
       this.sets.push(this.set); this.far = []; this.told = -9;
       const start = sides(reps[0], L);
       this.twoSided = !!start && Math.min(start.left, start.right) > 0.6; // a one-armed curl isn't uneven, it's one-armed
@@ -89,11 +99,15 @@ export class FreePlay {
     const n = this.reps;
     out.push({ type: 'rep', reps: n, compared: this.set!.reps[n - 1] });
     // Fast reps leave little time to talk, so a new movement gets one short introduction: its name, or that it's new.
-    const called = this.set!.exercise ?? (this.counter.known && this.counter.known in ALSO ? { raise: 'front', pullup: 'pullup', bench: 'bench' }[this.counter.known as keyof typeof ALSO] : null);
     if (fresh && this.sets.length > 1 && !called) out.push({ type: 'say', line: 'free.new' });
     else if (fresh && reps.length <= 4) out.push({ type: 'say', line: `free.got.${reps.length}` });
     else if (n <= MOST) out.push({ type: 'say', line: `count.${n}`, urgent: true });
-    if (fresh && called) out.push({ type: 'say', line: `free.name.${called}` });
+    if (called) out.push({ type: 'say', line: `free.name.${called.line}` }); else this.rename(out);
+  }
+  /** The first reps don't always give it away. Once the network knows a movement, it gets its name. */
+  private rename(out: PlayEvent[]) {
+    const called = this.set!.name === UNKNOWN ? byNetwork(this.counter.known) : null; if (!called) return;
+    this.set!.exercise = called.exercise; this.set!.name = called.name; out.push({ type: 'movement', set: this.set! }, { type: 'say', line: `free.name.${called.line}` });
   }
 
   private log(r: FreeRep, L: Learned): Compared {
@@ -110,6 +124,7 @@ export class FreePlay {
     const c = this.log(r, this.counter.learned!), n = this.reps;
     out.push({ type: 'rep', reps: n, compared: c });
     if (n <= MOST) out.push({ type: 'say', line: `count.${n}`, urgent: true });
+    this.rename(out);
     if (n - this.told < 4) return;
     const last = this.set.reps.slice(-2), weak = (side: 'left' | 'right') => last.length === 2 && last.every(x => x.sides && x.sides[side] < UNEVEN), line = c.range !== null && c.range < SHORT ? 'free.short' : weak('left') ? 'free.left' : weak('right') ? 'free.right' : null;
     if (line) { this.told = n; this.said++; out.push({ type: 'say', line }); }

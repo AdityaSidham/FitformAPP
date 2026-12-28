@@ -151,6 +151,36 @@
     "text": "Where did you go? Step in front of the camera."
    }
   ],
+  "frame.unsure": [
+   {
+    "file": "frame.unsure-96e99a28.mp3",
+    "text": "I can't see you clearly. Step back until your whole body is in the picture."
+   }
+  ],
+  "frame.dark": [
+   {
+    "file": "frame.dark-97a630e4.mp3",
+    "text": "It's too dark for me to see you. Turn on a light in front of you."
+   }
+  ],
+  "frame.behind": [
+   {
+    "file": "frame.behind-a5cf6eb1.mp3",
+    "text": "There's a bright light behind you. Close the curtain, or turn the camera."
+   }
+  ],
+  "frame.covered": [
+   {
+    "file": "frame.covered-9e97861d.mp3",
+    "text": "I can't see anything. Is something covering the camera?"
+   }
+  ],
+  "frame.stand": [
+   {
+    "file": "frame.stand-85da8d85.mp3",
+    "text": "I can't find you down there. Stand up for a moment, then get back down."
+   }
+  ],
   "ready": [
    {
     "file": "ready-3834e1e0.mp3",

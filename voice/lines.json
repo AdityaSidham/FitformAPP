@@ -68,6 +68,21 @@
       "I can't see you. Step into the picture.",
       "Where did you go? Step in front of the camera."
     ],
+    "frame.unsure": [
+      "I can't see you clearly. Step back until your whole body is in the picture."
+    ],
+    "frame.dark": [
+      "It's too dark for me to see you. Turn on a light in front of you."
+    ],
+    "frame.behind": [
+      "There's a bright light behind you. Close the curtain, or turn the camera."
+    ],
+    "frame.covered": [
+      "I can't see anything. Is something covering the camera?"
+    ],
+    "frame.stand": [
+      "I can't find you down there. Stand up for a moment, then get back down."
+    ],
     "ready": [
       "Good. Whenever you're ready.",
       "I've got you. Start when you like.",

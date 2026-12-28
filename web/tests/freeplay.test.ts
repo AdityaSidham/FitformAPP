@@ -8,7 +8,7 @@ import type { Frame } from '../src/engine/geometry';
 const CAM = { yaw: 25, width: 640, height: 720 };
 function play(at: (t: number) => Frame, seconds: number, p = new FreePlay(), from = 0) {
   const clean = new Clean(), out: PlayEvent[] = [];
-  for (let t = from; t < from + seconds; t += 0.04) out.push(...p.tick(clean.apply(at(t - from + 0))).map(e => e));
+  for (let t = from; t < from + seconds; t += 0.04) out.push(...p.tick(t, clean.apply(at(t - from))));
   return { p, out, said: out.flatMap(e => (e.type === 'say' ? [e.line] : [])) };
 }
 const set = (id: ExerciseId, reps: Partial<ScriptedRep>[]) => (t: number) => { const s = reps.map(r => ({ peak: PEAK[id], down: 1.1, up: 1, ...r })); return film(t, perform(id, s, t) ?? still(id), CAM); };
@@ -32,7 +32,7 @@ describe('free mode', () => {
     let seed = 5, judged = 0, wrong = 0; const lost = () => (seed = (seed * 48271) % 2147483647) / 2147483647 < 0.2;
     for (let k = 0; k < 12; k++) {
       const at = set('jack', Array(12).fill({ down: 0.45, up: 0.45, pause: 0.12 })), p = new FreePlay(), clean = new Clean(), said: string[] = [];
-      for (let t = k / 72; t < 16; t += 1 / 6) if (!lost()) for (const e of p.tick(clean.apply(at(t)))) if (e.type === 'say') said.push(e.line);
+      for (let t = k / 72; t < 16; t += 1 / 6) if (!lost()) for (const e of p.tick(t, clean.apply(at(t)))) if (e.type === 'say') said.push(e.line);
       judged += p.reps; wrong += said.filter(l => l === 'free.short').length;
     }
     expect(wrong).toBeLessThanOrEqual(1);
@@ -72,6 +72,24 @@ describe('free mode', () => {
     const at = said.indexOf('free.new');
     expect(at).toBeGreaterThan(0);
     expect(said[at + 1]).toMatch(/^count\./);
+  });
+  it('says so when it is not sure it sees you, and stops saying so when it is', () => {
+    const p = new FreePlay(), at = set('squat', Array(14).fill({})), log: PlayEvent[] = []; for (let t = 0; t < 40; t += 0.04) { const there = t > 12 && t < 28; log.push(...p.tick(t, there ? at(t) : null, there ? null : t < 12 ? 'dark' : 'nobody')); }
+    expect(log.flatMap(e => (e.type === 'view' ? [e.needs] : []))).toEqual(['dark', null, 'nobody']); const said = log.flatMap(e => (e.type === 'say' ? [e.line] : [])); expect(said).toContain('frame.dark'); expect(said).toContain('frame.nobody'); expect(p.reps).toBeGreaterThan(1);
+  });
+  it('does not fuss over a picture or two without you', () => {
+    const p = new FreePlay(), at = set('squat', Array(9).fill({})), log: PlayEvent[] = []; for (let i = 0; i < 300; i++) log.push(...p.tick(i / 25, i % 20 < 3 ? null : at(i / 25))); expect(log.flatMap(e => (e.type === 'view' ? [e.needs] : []))).toEqual([null]);
+  });
+  it('gives a movement its name later, once it knows it', () => {
+    // Four squats facing the camera with the arms out in front, which it isn't sure about. Then the hands come in.
+    const cam = { yaw: 0, width: 640, height: 720 }, reps: ScriptedRep[] = Array(12).fill({ peak: PEAK.squat, down: 1.1, up: 0.9 }), at = (t: number) => {
+      const m = perform('squat', reps, t) ?? still('squat'), p = pose(m), a = 0.16 + 1.36 * Math.min(1, Math.max(0, (175 - m.angle) / 85) * 1.6);
+      if (t < 9.9) for (const s of [0, 1]) for (const [j, long] of [[13, 0.28], [15, 0.53], [17, 0.61], [19, 0.61], [21, 0.61]]) { const h = p[11 + s]; p[j + s] = [h[0] + (s ? -0.1 : 0.1) * long, h[1] - Math.cos(a) * long, h[2] + Math.sin(a) * long]; }
+      return shoot(t, p, cam);
+    };
+    const { p, out, said } = play(at, 24), told = out.filter(e => e.type === 'movement');
+    expect(p.sets.map(s => s.name)).toEqual(['Squat']); expect(told).toHaveLength(2); // once as a movement it doesn't know, and once with its name
+    expect(said.filter(l => l.startsWith('free.name'))).toEqual(['free.name.squat']); expect(said.indexOf('free.name.squat')).toBeGreaterThan(said.indexOf('count.5'));
   });
   it('admits it when nothing repeated', () => {
     const { p } = play(t => film(t, still('raise'), CAM), 6);

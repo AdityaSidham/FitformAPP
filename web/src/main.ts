@@ -2,13 +2,14 @@
 import '@fontsource-variable/anybody/standard.css';
 import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 import './ui/ui.css';
-import { Clean } from './engine/clean';
+import { help } from './engine/advice';
 import { SHOW } from './engine/correct';
 import { DEMO, DrawnLifter, wander } from './engine/demo';
 import { EXERCISES, confidence, gear, measure, withDepth, type ExerciseId, type FaultId, type Rep } from './engine/exercises';
 import type { Camera } from './engine/figure';
 import { FreePlay, type Compared, type PlayEvent } from './engine/freeplay';
 import { J, type Frame } from './engine/geometry';
+import { Eyes } from './engine/person';
 import { RaisedHand } from './engine/raise';
 import { MIN_CONFIDENCE } from './engine/reps';
 import { Session, type Block, type SessionEvent, type SetSummary, type Why } from './engine/session';
@@ -17,6 +18,7 @@ import type { Build } from './engine/skeleton';
 import { talk } from './engine/talk';
 import { Mirror } from './engine/track';
 import { Hands } from './hands';
+import type { Reading } from './light';
 import { CameraError, closeCamera, loadPose, openCamera, watch, type Shot, type Tracker } from './pose';
 import { opening } from './scene/opening';
 import { paired } from './scene/hold';
@@ -80,7 +82,7 @@ builder.onChange = what => { pose(); if (what === 'depth') show?.linger(); if (w
 
 /* The workout */
 
-let player: Player | null = null, session: Session | null = null, free: FreePlay | null = null, mirror: Mirror | null = null, clean = new Clean();
+let player: Player | null = null, session: Session | null = null, free: FreePlay | null = null, mirror: Mirror | null = null, eyes = new Eyes();
 const hands = new Hands();
 let tracking: Tracker | null = null; // once it has loaded
 let stop: (() => void) | null = null, isDemo = false, kind: Kind = 'workout', lastFrame = 0, fps = 0, wake: WakeLockSentinel | null = null, attempt = 0;
@@ -139,10 +141,10 @@ async function begin(what: Kind, demo: boolean) {
     }
     await Promise.all([ready, player.load(), show?.prepare()]);
     if (mine !== attempt) return;
-    clean = new Clean(); mirror = show ? new Mirror(cast) : null; moments = []; log = []; $('hint').textContent = ''; $('words').textContent = '';
+    eyes = new Eyes(); mirror = show ? new Mirror(cast) : null; moments = []; log = []; $('hint').textContent = ''; $('words').textContent = '';
     const start = performance.now() / 1000;
     if (what === 'workout') { session = new Session(plan, null); live(); }
-    else { free = new FreePlay(); body.dataset.phase = 'ready'; $('hint').textContent = 'Do any exercise. It learns your movement, then counts.'; if (mirror) show?.copy(mirror, null, { how: 'none', kg: 0 }); aim(); lamps(); }
+    else { free = new FreePlay(); body.dataset.phase = 'ready'; if (mirror) show?.copy(mirror, null, { how: 'none', kg: 0 }); aim(); lamps(); }
     if (tracker) stop = watch(video, tracker, onFrame, e => { console.error(e); stash(); back(); note('The body tracker stopped. Reload the page and start again.'); });
     else {
       canvas.width = CAMERA.width; canvas.height = CAMERA.height; inset();
@@ -229,7 +231,7 @@ function held(why: Why | null) {
 }
 const hint = (text: string) => { $('hand').textContent = text; };
 function pause(on: boolean) {
-  const now = performance.now();
+  const now = performance.now(); if (!on && session && session.paused !== 'you') eyes.person.believe(now / 1000, true);
   if (session) handle(on ? session.pause(clockAt(now)) : session.resume(clockAt(now), session.paused !== 'you'), now);
   else if (free) { freeHeld = on; held(on ? 'you' : null); player?.hush(); say(on ? 'pause.you' : 'pause.off'); }
   $(on ? 'resume' : 'pause').focus({ preventScroll: true });
@@ -249,7 +251,8 @@ function hand(f: Frame | null) {
 function checking(f: Frame | null) {
   const s = session!, needs = EXERCISES[s.current.exercise].needs, list = $('parts');
   if (list.dataset.for !== s.current.exercise) { list.dataset.for = s.current.exercise; list.replaceChildren(...PARTS.filter(([j]) => needs.includes(J[j] as readonly number[])).map(([j, name]) => { const li = document.createElement('li'); li.dataset.part = j; li.append(name, Object.assign(document.createElement('span'), { className: 'unseen', textContent: ', not seen yet' })); return li; })); }
-  for (const li of list.children as HTMLCollectionOf<HTMLElement>) { const ok = !!f && J[li.dataset.part as 'hip'].some(i => seen(f, i) >= 0.5); if (li.hasAttribute('data-ok') !== ok) { li.toggleAttribute('data-ok', ok); li.lastElementChild!.textContent = ok ? ', seen' : ', not seen yet'; } }
+  // A part has to be in view for a moment, so an odd picture doesn't make the list flicker.
+  for (const li of list.children as HTMLCollectionOf<HTMLElement>) { const was = Number(li.dataset.view ?? 0), view = was + (Number(!!f && J[li.dataset.part as 'hip'].some(i => seen(f, i) >= 0.5)) - was) * 0.25, ok = view > (li.hasAttribute('data-ok') ? 0.4 : 0.6); li.dataset.view = view.toFixed(3); if (li.hasAttribute('data-ok') !== ok) { li.toggleAttribute('data-ok', ok); li.lastElementChild!.textContent = ok ? ', seen' : ', not seen yet'; } }
 }
 
 /** Shows the set that's about to start. */
@@ -265,20 +268,22 @@ function live() {
   lamps(); lights([null, null, null]);
 }
 
-function onFrame(raw: Frame | null, now: number, shot?: Shot, took = 0) {
-  if (raw && shot) raw = hands.apply(raw, shot, took);
-  readout?.tracked(raw, now, took, shot ? [shot.width, shot.height] : [CAMERA.width, CAMERA.height]);
+function onFrame(raw: Frame | null, now: number, shot?: Shot, took = 0, light: Reading | null = null) {
+  const { person } = eyes; if (raw && shot && person.state === 'sure') raw = hands.apply(raw, shot, took);
+  readout?.tracked(raw, now, took, shot ? [shot.width, shot.height] : [CAMERA.width, CAMERA.height], person, light);
   if (shot && (canvas.width !== shot.width || canvas.height !== shot.height)) { canvas.width = shot.width; canvas.height = shot.height; inset(); } // the phone was turned
   if (!session && !free) return;
   if (lastFrame) fps += (1000 / Math.max(1, now - lastFrame) - fps) * 0.05;
   lastFrame = now;
   if (raw && shot) raw.size = [shot.width, shot.height];
-  const f = raw && clean.apply(raw), t = clockAt(now), ex = session ? withDepth(EXERCISES[session.current.exercise], session.current.depth) : null, clear = !!f && (!ex || confidence(ex, f.world) >= MIN_CONFIDENCE);
-  if (f) missed = now; else if (mirror && now - missed > 1500 && mirror.frame) mirror.idle();
-  if (f && mirror) { mirror.update(f); const m = Show.moment(mirror, t); if (m && session?.phase === 'set') { moments.push(m); if (moments.length > 5400) moments.shift(); } }
-  if (session) handle(session.tick(t, f), now); else if (free && !freeHeld) played(free.tick(f), now);
-  if (shot) hand(f); if (session?.phase === 'framing' && !isDemo) checking(f);
-  if (body.dataset.view === 'live') picture(ctx, f, shot, fix?.fault ?? null, clear);
+  // Nothing moves and nothing counts until it's sure of you.
+  const was = person.state, f = eyes.look(now / 1000, raw), t = clockAt(now), ex = session ? withDepth(EXERCISES[session.current.exercise], session.current.depth) : null, why = help(person, raw, light, !!ex && lying(ex.id)), copy = !!f && eyes.clear, clear = copy && (!ex || confidence(ex, f!.world) >= MIN_CONFIDENCE);
+  if (person.state !== was) tell({ type: 'person', state: person.state });
+  if (copy) missed = now; else if (mirror && now - missed > 1500 && mirror.frame) mirror.idle();
+  if (copy && mirror) { mirror.update(f!); const m = Show.moment(mirror, t); if (m && session?.phase === 'set') { moments.push(m); if (moments.length > 5400) moments.shift(); } }
+  if (session) handle(session.tick(t, f, why), now); else if (free && !freeHeld) played(free.tick(t, f, why), now);
+  if (shot) hand(f); if (session?.phase === 'framing' && !isDemo) checking(raw);
+  if (body.dataset.view === 'live') picture(ctx, f ?? (person.sure > 0.15 ? raw : null), shot, fix?.fault ?? null, clear);
   // How far into the rep you are squashes the number.
   if (session && ex && f && clear && !ex.timed) bent = Math.min(1, Math.max(0, (measure(f.world)[ex.drive] - ex.rest) / (ex.full - ex.rest))); else bent = free ? Math.min(1, Math.max(0, free.progress)) : 0;
   if (fix && session && fix.exercise === session.current.exercise && session.counter?.moving && (session.counter.extreme - fix.rep.extreme) * EXERCISES[fix.exercise].dir > 0) fix.rep.extreme = session.counter.extreme;
@@ -305,6 +310,7 @@ function handle(events: SessionEvent[], since: number) {
     if (e.type === 'form') amiss(e.faults[0] ? { fault: e.faults[0], exercise: s.current.exercise, rep: {} as Rep, usual: Infinity } : null);
     if (e.type === 'summary' && s.phase === 'rest') { for (const line of talk(e.summary, e.previous)) say(line); if (replayed) say('replay'); }
     if (e.type === 'phase') {
+      if (e.phase === 'framing' || e.phase === 'rest') eyes.person.trusting = false; // starting anyway is for one set
       if (e.phase === 'rest') rest();
       else if (e.phase === 'done') { body.dataset.phase = 'done'; setTimeout(() => { if (session === s) finish(); }, 3200); } // let the last line land
       else if (e.phase === 'set') { body.dataset.phase = 'set'; $('hint').textContent = ''; $('check').hidden = true; steps(null); if (!isDemo && mirror) show?.copy(mirror, s.current.exercise, load(s.current)); if (!isDemo && !swapped && body.dataset.big === 'camera') { body.dataset.big = 'athlete'; fit(); } }
@@ -351,10 +357,12 @@ function numbers(dt: number) {
 
 /* Free mode */
 
+const START = 'Do any exercise. It learns your movement, then counts.';
 function played(events: PlayEvent[], since: number) {
   for (const e of events) {
     tell(e);
     if (e.type === 'say') say(e.line, e.urgent, since);
+    if (e.type === 'view') $('hint').textContent = !e.needs ? (free!.set ? '' : START) : e.needs === 'still' ? 'I see you. Hold still for a moment.' : NEEDS[e.needs];
     if (e.type === 'legs') $('sight').hidden = e.seen;
     if (e.type === 'maybe') $('hint').textContent = 'That looks like two. One more and I have it.';
     if (e.type === 'movement') { body.dataset.phase = 'set'; $('what').textContent = e.set.name; if (mirror) show?.copy(mirror, e.set.exercise, { how: 'none', kg: 0 }); aim(); }
@@ -471,7 +479,7 @@ click('again', () => begin(kind, isDemo)); click('change', () => visit(kind === 
 click('home', () => leave('hello')); click('back', () => leave(PARENT[at.s] ?? 'hello'));
 click('end', async () => { if (session || free) { if (kind === 'free' || !begun() || (await sure())) finish(); } else { attempt++; stopAll(); visit(at.from === 'hello' ? 'hello' : 'build'); } });
 click('pause', () => pause(true)); click('resume', () => pause(false));
-click('anyway', () => { if (session && stop) { const now = performance.now(); handle(session.begin(clockAt(now)), now); } }); click('sound', () => player?.test());
+click('anyway', () => { if (session && stop) { const now = performance.now(); eyes.person.believe(now / 1000, true); handle(session.begin(clockAt(now)), now); } }); click('sound', () => player?.test());
 click('skip', () => { if (session && stop) { const now = performance.now(); player?.hush(); handle(session.skip(clockAt(now)), now); $('what').focus({ preventScroll: true }); } });
 click('more', () => { if (session?.phase === 'rest') { session.moreRest(15); say('rest.more'); } }); click('lighter', () => heavier(-1)); click('more-kg', () => heavier(1));
 click('play', () => playing(!show?.playing));
