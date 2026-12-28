@@ -122,6 +122,14 @@ const tests = {
     }
   },
 
+  async rooms() {
+    const t = await open({ search: '?still&test' }); await t.ready(); await t.page.click('#to-build'); const bad = [];
+    const settle = to => t.until(to => fitform().stage.room === to && !fitform().stage.changing, to, 60000), lamp = async (to, how) => { await settle(to); const is = await t.page.evaluate(() => fitform().stage.lamp); if (is !== to) bad.push(`${how}: ${is}'s light in the ${to}`); };
+    for (const to of ['studio', 'hall', 'studio', 'hall']) { await t.page.click(`[data-to=${to}]`); await lamp(to, `into the ${to}`); }
+    await t.page.click('[data-to=studio]'); await t.page.waitForTimeout(500); await t.page.click('[data-to=hall]'); await lamp('hall', 'changing your mind halfway');
+    check('rooms: each has its own light', !bad.length, bad.join(', ') || 'four changes, and one taken back halfway');
+    clean('rooms', t); await t.browser.close();
+  },
   async demo() { await workout('demo on a computer', {}); },
   async phone() { await workout('demo on a phone', { context: small }); },
   async calm() { await workout('demo with reduced motion', { context: { ...big, reducedMotion: 'reduce' }, search: '' }, true); },

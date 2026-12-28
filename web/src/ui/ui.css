@@ -61,6 +61,7 @@ body:is([data-view='live'], [data-view='rest']) .brand { display: none; }
 
 /* A quiet patch behind the words, in the colour of the room. */
 main::before { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(62% 56% at 8% 100%, rgb(var(--veil) / 0.95) 52%, rgb(var(--veil) / 0) 100%), linear-gradient(84deg, rgb(var(--veil) / 0.92) 4%, rgb(var(--veil) / 0.62) 27%, rgb(var(--veil) / 0) 47%); transition: opacity 0.4s; }
+body[data-view='build'] main::before { background: radial-gradient(62% 56% at 8% 100%, rgb(var(--veil) / 0.95) 52%, rgb(var(--veil) / 0) 100%), linear-gradient(88deg, rgb(var(--veil) / 0.92) 4%, rgb(var(--veil) / 0.76) 38%, rgb(var(--veil) / 0) 56%); }
 body[data-opening] main::before, body[data-view='live'][data-big='camera'] main::before { opacity: 0; }
 /* One screen at a time, over the same stage. */
 [data-in] { visibility: hidden; opacity: 0; transition: opacity 0.16s, visibility 0s 0.16s; z-index: 2; }
@@ -112,7 +113,7 @@ body[data-opening] .hello > :not(h1) { opacity: 0; }
 .plan button { min-width: 44px; min-height: 44px; color: var(--soft); text-decoration: underline; font-size: 15px; }
 .stand { margin-top: 10px; color: var(--soft); font-size: 16px; }
 @media (min-width: 1000px) { .stand { width: max-content; max-width: 52vw; } }
-.cast { position: fixed; right: var(--pad); bottom: var(--pad); display: flex; background: rgb(var(--veil) / 0.78); border-radius: 4px 4px 0 0; }
+.cast { position: fixed; right: var(--pad); bottom: var(--pad); display: flex; background: rgb(var(--veil) / 0.92); border-radius: 4px 4px 0 0; }
 .cast button { min-height: 44px; padding: 0 14px; color: var(--soft); border-bottom: 2px solid var(--line); }
 .cast [aria-pressed='true'] { color: var(--ink); font-weight: 650; border-color: var(--ink); }
 

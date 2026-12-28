@@ -38,7 +38,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const params = new URLSearchParams(location.search);
 const tell = (detail: object) => document.dispatchEvent(new CustomEvent('coach', { detail })); // lets tests follow along
 let readout: Readout | null = null; // ?test shows how fast everything runs
-if (params.has('test')) void import('./ui/readout').then(m => { readout = new m.Readout(() => show?.stage ?? null); });
+if (params.has('test')) { Object.assign(window, { fitform: () => show }); void import('./ui/readout').then(m => { readout = new m.Readout(() => show?.stage ?? null); }); }
 type Screen = 'hello' | 'pick' | 'build' | 'live' | 'rest' | 'done' | 'past';
 type Kind = 'workout' | 'free';
 
@@ -47,6 +47,8 @@ type Kind = 'workout' | 'free';
 let show: Show | null = null, cast: Build = 'man';
 try { if (localStorage.getItem('athlete') === 'woman') cast = 'woman'; } catch { /* private window */ }
 const builder = new Builder(), store = (() => { try { return localStorage; } catch { return null; } })(), past = new Past(store);
+/** Phones and small computers get fewer people in the stands and a coarser shadow. */
+const quality = innerWidth <= 760 || matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4 ? 'low' : 'high';
 const load = (b: Pick<Block, 'exercise' | 'weight' | 'kit'>) => ({ how: b.weight === undefined ? 'none' as const : gear(b.exercise, b.kit)?.hold ?? 'none' as const, kg: b.weight ?? 0 });
 
 /** The small picture takes the camera's own shape, so your head and feet are never cut off. */
@@ -77,7 +79,9 @@ function room(to: Room, quick = calm) {
   for (const b of all('[data-to]')) b.setAttribute('aria-pressed', String(b.dataset.to === to));
 }
 /** The athlete does whatever the builder is set to. */
-function pose() { const b = builder.block; show?.perform(b.exercise, load(b), b.depth); }
+function pose() { const b = builder.block; show?.perform(b.exercise, load(b), b.depth); sign(b); }
+/** What the sign round the arena says. */
+function sign(b: Pick<Block, 'exercise' | 'weight' | 'kit'> | null) { show?.stage.sign(b?.weight !== undefined ? `${EXERCISES[b.exercise].name}   ${b.weight} kg${b.kit === 'pair' ? ' each' : ''}` : 'FitForm'); }
 builder.onChange = what => { pose(); if (what === 'depth') show?.linger(); if (what === 'move' || what === 'room') aim(); };
 
 /* The workout */
@@ -264,7 +268,7 @@ function live() {
   $('hint').textContent = s.phase === 'framing' ? `${PLACE[EXERCISES[b.exercise].stand]} and step back until I can see ${EXERCISES[b.exercise].needs.includes(J.knee) ? 'all of you' : 'your arms and hips'}.` : s.phase === 'ready' ? 'Ready. Start when you like.' : '';
   if (check) show?.perform(b.exercise, load(b), b.depth); else if (mirror) show?.copy(mirror, b.exercise, load(b)); // while you get into place, the athlete shows you the movement
   if (body.dataset.view !== 'live') go('live'); else aim();
-  if (s.phase !== 'set') { moments = []; log = []; }
+  if (s.phase !== 'set') { moments = []; log = []; } sign(b);
   lamps(); lights([null, null, null]);
 }
 
@@ -311,14 +315,16 @@ function handle(events: SessionEvent[], since: number) {
     if (e.type === 'summary' && s.phase === 'rest') { for (const line of talk(e.summary, e.previous)) say(line); if (replayed) say('replay'); }
     if (e.type === 'phase') {
       if (e.phase === 'framing' || e.phase === 'rest') eyes.person.trusting = false; // starting anyway is for one set
-      if (e.phase === 'rest') rest();
-      else if (e.phase === 'done') { body.dataset.phase = 'done'; setTimeout(() => { if (session === s) finish(); }, 3200); } // let the last line land
+      if (e.phase === 'rest') { rest(); cheer(0.6); }
+      else if (e.phase === 'done') { body.dataset.phase = 'done'; cheer(1); setTimeout(() => { if (session === s) finish(); }, 3200); } // let the last line land
       else if (e.phase === 'set') { body.dataset.phase = 'set'; $('hint').textContent = ''; $('check').hidden = true; steps(null); if (!isDemo && mirror) show?.copy(mirror, s.current.exercise, load(s.current)); if (!isDemo && !swapped && body.dataset.big === 'camera') { body.dataset.big = 'athlete'; fit(); } }
       else live();
     }
   }
 }
 
+/** The arena's people get up when you've done every rep of a set. */
+function cheer(how: number) { const set = shownSet; if (set && set.reps >= set.target) show?.stage.react('good', how); }
 /** Shows a mistake on the athlete, or clears it once you've put it right. */
 function amiss(next: Fix | null) {
   if (next?.fault === fix?.fault && next) { fix = next; show?.correct(next, false); return; }
@@ -343,7 +349,7 @@ function call(good: boolean) {
   // Reps counted before it was sure of you have no light of their own yet.
   for (const l of [...list.children] as HTMLElement[]) if (session && !l.dataset.call && [...list.children].filter(x => (x as HTMLElement).dataset.call === 'good').length < session.reps) l.dataset.call = 'good';
   if (!good && open) list.append(document.createElement('li')); // it didn't count, so there's still one to do
-  lights([good, good, good]);
+  lights([good, good, good]); show?.stage.react(good ? 'good' : 'bad');
   judged = performance.now();
 }
 function numbers(dt: number) {
@@ -512,7 +518,7 @@ async function raise() {
   if (first) { room('studio', true); body.dataset.opening = ''; }
   try {
     await Promise.race([Promise.all([document.fonts.load('900 40px "Anybody Variable"'), document.fonts.load('400 17px "Atkinson Hyperlegible Next Variable"')]), new Promise(r => setTimeout(r, 2500))]);
-    show = await Show.make(stageEl, cast, calm, undefined, params.has('sharp'));
+    show = await Show.make(stageEl, cast, calm, quality, params.has('sharp'), body.dataset.room as Room);
   } catch (e) { console.warn('stage:', e); body.dataset.flat = ''; body.dataset.big = 'camera'; delete body.dataset.opening; room('hall', true); let was = performance.now(); eachFrame(now => { const dt = (now - was) / 1000; was = now; if ((session || free) && !body.dataset.held) numbers(Math.min(dt, 0.04)); }); return; }
   show.onReplay = k => { scrub.value = String(Math.round(k * 1000)); track(k); };
   show.room(body.dataset.room as Room, true); fit(); aim(true);
@@ -526,4 +532,6 @@ async function raise() {
   skip.hidden = false; skip.onclick = o.skip; endOpening = o.skip; addEventListener('keydown', key);
   await o.done; skip.hidden = true; endOpening = null; removeEventListener('keydown', key); show.wait = 0; tell({ type: 'open' });
 }
-void raise().then(() => { const demo = params.get('demo'); if (demo) void begin(demo === 'free' ? 'free' : 'workout', true); });
+const idle = (f: () => void) => { if ('requestIdleCallback' in window) requestIdleCallback(f, { timeout: 5000 }); else setTimeout(f, 1500); };
+void raise().then(() => { idle(() => { for (const r of ['hall', 'studio'] as Room[]) void show?.stage.prepare(r); }); // the other room, so changing never waits
+  const demo = params.get('demo'); if (demo) void begin(demo === 'free' ? 'free' : 'workout', true); });

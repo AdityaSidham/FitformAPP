@@ -9,12 +9,15 @@ import { Athlete, type Mark } from './athlete';
 import type { Surface } from '../engine/contact';
 import { Barbell, makeDumbbell, rimOf, sizeOf } from './bar';
 import { Steady, carries, hold, paired, spread, type Around, type Held, type Hold } from './hold';
+import { Marks } from './points';
 import { Stage, type Quality, type Room, type View } from './stage';
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), smooth = (k: number) => { const x = clamp(k, 0, 1); return x * x * (3 - 2 * x); };
 const near = (rate: number, dt: number) => 1 - Math.exp(-rate * dt), LYING = new Set<ExerciseId>(['pushup', 'situp', 'bridge', 'plank']);
 export const lying = (ex: ExerciseId) => LYING.has(ex);
 
+/** A rep that's directed from outside, like the home page does as you scroll. `k` is how far down the athlete is; the rest goes from 0, hidden, to 1. */
+export interface Scene { k: number; /** Points on the joints. */ found: number; /** Hips marked as wrong. */ red: number; /** The blue body, at the bottom of the rep. */ blue: number }
 /** One moment of a rep that has been kept for the replay. */
 export interface Moment { t: number; p: Posture }
 export interface Fix { fault: FaultId; exercise: ExerciseId; rep: Rep; usual: number }
@@ -75,7 +78,8 @@ type Act = { kind: 'perform'; exercise: ExerciseId; depth?: number; load: Load; 
 export class Show {
   readonly stage: Stage;
   private hero!: Athlete; private ghost: Athlete | null = null; private sk!: Skeleton; private ghostSk!: Skeleton;
-  readonly weight = new Weight(); private blue = new Group();
+  readonly weight = new Weight(); private blue = new Group(); private dots = new Marks();
+  private scene: Scene | null = null; private guided: { key: string; at: Posture; held: Held[] } | null = null;
   private act: Act = { kind: 'perform', exercise: 'squat', load: { how: 'none', kg: 0 }, t: 0 };
   private now: Posture | null = null;
   /** The athlete's skin, which the weight stays outside of. */
@@ -98,13 +102,13 @@ export class Show {
   effort = 0;
   private gone = false;
 
-  static async make(canvas: HTMLCanvasElement, build: Build, calm: boolean, quality?: Quality, sharp?: boolean): Promise<Show> {
-    const show = new Show(new Stage(canvas, quality, sharp), calm);
-    await show.cast(build); await show.stage.warm();
+  static async make(canvas: HTMLCanvasElement, build: Build, calm: boolean, quality?: Quality, sharp?: boolean, room: Room = 'hall'): Promise<Show> {
+    const show = new Show(new Stage(canvas, quality, sharp, calm), calm);
+    await Promise.all([show.cast(build), show.stage.prepare(room)]); show.stage.enter(room, true); await show.stage.warm();
     return show;
   }
   private constructor(stage: Stage, readonly calm: boolean) {
-    this.stage = stage; stage.floor.add(this.weight.group, this.blue);
+    this.stage = stage; stage.floor.add(this.weight.group, this.blue, this.dots.group);
     this.weight.landed = (at, wide) => stage.puff(at, wide);
   }
 
@@ -124,11 +128,23 @@ export class Show {
   /** The athlete does this exercise over and over. */
   perform(exercise: ExerciseId, load: Load, depth?: number) {
     const same = this.act.kind === 'perform' && this.act.exercise === exercise; this.grip = { seen: [], wide: null };
-    this.act = { kind: 'perform', exercise, depth, load, t: same ? (this.act as { t: number }).t : 0 };
+    this.scene = null; this.act = { kind: 'perform', exercise, depth, load, t: same ? (this.act as { t: number }).t : 0 };
     this.weight.set(load, this.calm); this.correct(null);
   }
   /** Stops the athlete this far into a rep, from 0 to 1. Null lets them go on by themselves. */
   hold(k: number | null) { if (this.act.kind === 'perform') this.act.at = k ?? undefined; }
+  /** Hands the rep to someone else, moment by moment. Null takes it back. */
+  direct(to: Scene | null) {
+    if (this.act.kind !== 'perform') return;
+    if (!to && this.scene) { this.blue.visible = false; this.blue.clear(); this.guided = null; if (this.ghost) this.ghost.show = 0; }
+    this.scene = to; this.act.at = to?.k; if (to) this.marks = SHOW.shallow.marks;
+  }
+  /** How far down the page the hip and the knee are, from 0 at the top to 1. A squat is deep enough once the hip is under the knee. */
+  get levels(): { hip: number; knee: number } | null {
+    const p = this.now, cam = this.stage.camera; if (!p) return null;
+    const down = (a: BoneName, b: BoneName) => (1 - p.at[a].clone().add(p.at[b]).multiplyScalar(0.5).project(cam).y) / 2;
+    return { hip: down('thigh.L', 'thigh.R'), knee: down('shin.L', 'shin.R') };
+  }
   /** Sinks to the bottom and waits there a moment, so you can see how deep that is. */
   linger() { this.dwell = 1.4; }
   copy(mirror: Mirror, exercise: ExerciseId | null, load: Load) { this.steady.reset(); this.grip = { seen: [], wide: null }; this.act = { kind: 'mirror', mirror, exercise, load }; this.weight.set(load, this.calm); }
@@ -279,9 +295,10 @@ export class Show {
     this.hero.legs = a.kind === 'mirror' ? a.mirror.legs : 1; if (this.ghost) this.ghost.legs = a.kind === 'mirror' ? a.mirror.legs : 1;
     this.closer(a.kind === 'mirror' && a.mirror.legs < 0.5 ? { at: p.at.chest.y, flat: Math.abs(new Vector3(0, 1, 0).applyQuaternion(p.turn.chest).y) < 0.6 } : null);
 
-    this.red += ((this.fix ? 1 : 0) - this.red) * near(7, dt);
+    const scene = a.kind === 'perform' ? this.scene : null; this.dots.update(p, scene?.found ?? 0);
+    this.red += ((scene ? scene.red : this.fix ? 1 : 0) - this.red) * near(7, dt);
     this.hero.marks = this.red > 0.02 ? this.marks.flatMap((b): Mark[] => { const spot = MARK[b.split('.')[0]] ?? { bone: b, size: 0.15 }, bone = (b.includes('.') ? `${spot.bone}.${b.split('.')[1]}` : spot.bone) as BoneName; return sk.rest[bone] ? [{ at: spot.off ? this.hero_(bone).clone().add(spot.off) : this.hero_(bone), size: spot.size * this.red }] : []; }) : [];
-    this.shadow(dt, p, held);
+    if (scene) this.guide(scene.blue); else this.shadow(dt, p, held);
 
     const spots: [Vector3, number][] = (['foot.L', 'foot.R', 'toes.L', 'toes.R', 'hips', 'chest', 'hand.L', 'hand.R'] as BoneName[]).filter(b => p.at[b].y < (b === 'hips' || b === 'chest' ? 0.6 : 0.3)).sort((x, y) => p.at[x].y - p.at[y].y).slice(0, 5).map(b => [p.at[b].clone().setY(0.03), b === 'hips' || b === 'chest' ? 0.2 : b.startsWith('toes') ? 0.07 : 0.09]);
     this.stage.ground(spots);
@@ -295,6 +312,15 @@ export class Show {
   }
   private hero_(b: BoneName) { return this.sk.rest[b]; }
 
+  /** The blue body waits at the bottom of the rep, in the athlete's own place, for them to sink into it. */
+  private guide(show: number) {
+    const g = this.ghost, a = this.act; if (!g || a.kind !== 'perform') return;
+    g.show = show; this.blue.visible = show > 0.02 && a.load.how !== 'none'; if (show < 0.02) return;
+    const key = `${this.hero.build} ${a.exercise} ${a.load.how} ${a.load.kg}`;
+    if (this.guided?.key !== key) { const at = this.act_(a.exercise, 1, a.depth, a.load.how), held = hold(this.sk, at, a.load.how, this.around(0, at, this.sk)); this.guided = { key, at, held }; this.blue.clear(); this.blue.add(blueprint(this.weight)); }
+    g.group.position.set(0, 0, 0); this.blue.position.set(0, 0, 0); g.pose(this.guided.at);
+    const kids = this.blue.children[0]?.children ?? []; this.guided.held.forEach((h, i) => { kids[i]?.position.copy(h.at); kids[i]?.quaternion.copy(h.turn); });
+  }
   /** The blue body: your own posture with only the mistake fixed. It steps out of yours and moves with you. */
   private shadow(dt: number, p: Posture, held: Held[]) {
     const g = this.ghost, sk = this.ghostSk, a = this.act;

@@ -5,6 +5,8 @@ import { Surface } from '../engine/contact';
 import { outline, refine } from './refine';
 import { along, BONES, REST, type BoneName, type Build, type Posture } from '../engine/skeleton';
 
+/** How the main light's shadows measure depth: near times far, over far minus near. The stage sets it for each room. */
+export const DEPTH = { value: 2.33 };
 export const CHALK = new Color('#e9edec'), RUBBER = new Color('#242b2f'), RED = new Color('#d6202e'), BLUE = new Color('#1d5fd1');
 const MARKS = 6, NONE = -1;
 
@@ -40,11 +42,12 @@ vec3 soften(vec3 n, vec3 l) {
 }
 ${ShaderChunk.lights_physical_pars_fragment.replace(/reflectedLight\.directDiffuse \+= irradiance \*(?= diffuseBRDF)/, 'reflectedLight.directDiffuse += soften( geometryNormal, directLight.direction ) * directLight.color *')}`;
 /** Shadows that fall on the body itself: twice the samples, and never quite black on skin, because light has gone through it.
-    On skin they also start 3 cm further in, so a cheek turns away from the light smoothly instead of being cut by its own shadow. The 2.33 comes from how near and far the main light sees (stage.ts). */
+    On skin they also start 3 cm further in, so a cheek turns away from the light smoothly instead of being cut by its own shadow. */
 const SHADE = 'calm = nonPerturbedNormal;\n' + ShaderChunk.lights_fragment_begin.replace(/getShadow\( spotShadowMap[^;]*?\) (?=: 1\.0)/, 'shade( spotShadowMap[ i ], spotLightShadow, vSpotLightCoord[ i ] ) ');
 const SHADE_WITH = /* glsl */`
 #if NUM_SPOT_LIGHT_SHADOWS > 0
-float shade(sampler2DShadow map, SpotLightShadow l, vec4 at) { float k = l.shadowIntensity * (1. - .36 * ofSkin); at.z -= ofSkin * .03 * 2.33 / at.w; return .5 * (getShadow(map, l.shadowMapSize, k, l.shadowBias, l.shadowRadius * .7, at) + getShadow(map, l.shadowMapSize, k, l.shadowBias, l.shadowRadius * 2.2, at)); }
+uniform float uDepth;
+float shade(sampler2DShadow map, SpotLightShadow l, vec4 at) { float k = l.shadowIntensity * (1. - .36 * ofSkin); at.z -= ofSkin * .03 * uDepth / at.w; return .5 * (getShadow(map, l.shadowMapSize, k, l.shadowBias, l.shadowRadius * .7, at) + getShadow(map, l.shadowMapSize, k, l.shadowBias, l.shadowRadius * 2.2, at)); }
 #endif`;
 /** Threads up close: a fine weave that fades before it could shimmer. */
 const WEAVE = /* glsl */`
@@ -94,7 +97,7 @@ export class Athlete {
     const size = source.skeleton.boneInverses[0].elements[0];
     this.u = {
       uScale: { value: size }, uMarks: { value: Array.from({ length: MARKS }, () => new Vector4(0, 0, 0, 0)) }, uRed: { value: RED },
-      uArm: { value: Float32Array.from(bones, b => (/^(upperArm|foreArm|hand|finger|thumb)/i.test(b.name) ? 1 : 0)) }, uCut: { value: NONE }, uShow: { value: 1 }, uGhost: { value: ghost ? 1 : 0 },
+      uArm: { value: Float32Array.from(bones, b => (/^(upperArm|foreArm|hand|finger|thumb)/i.test(b.name) ? 1 : 0)) }, uCut: { value: NONE }, uShow: { value: 1 }, uGhost: { value: ghost ? 1 : 0 }, uDepth: DEPTH,
     };
     mesh.material = this.surface(paint);
     const cut = (m: Material) => { m.onBeforeCompile = shader => {
