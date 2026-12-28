@@ -123,7 +123,7 @@ body[data-view='pick'] [data-in~='pick'], body[data-view='past'] [data-in~='past
 .live { position: fixed; left: var(--pad); bottom: var(--pad); width: min(470px, 100% - 2 * var(--pad)); }
 .what { font: 750 clamp(24px, 2.6vw, 36px) / 1.1 var(--show); font-stretch: 108%; letter-spacing: -0.015em; }
 .what small { display: block; font: 400 18px/1.4 var(--read); color: var(--soft); letter-spacing: 0; }
-.count { font: 900 clamp(150px, min(27vw, 46vh), 400px) / 0.78 var(--show); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; margin: 0.09em 0 0.06em -0.05em; }
+.count { font: 900 clamp(130px, min(27vw, 46vh, 100svh - 390px), 400px) / 0.78 var(--show); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; margin: 0.09em 0 0.06em -0.05em; }
 .count span { display: inline-block; font-stretch: calc(108% + var(--squash, 0) * 42%); transform: scaleY(calc(1 - var(--squash, 0) * 0.42)); transform-origin: 0 100%; }
 .count.unsure { opacity: 0.45; }
 .hint { font: 750 clamp(30px, 3.7vw, 54px) / 1.02 var(--show); font-stretch: 105%; letter-spacing: -0.025em; margin: 14px 0 16px; text-wrap: balance; }
@@ -276,7 +276,8 @@ dialog h2 { font: 850 32px/1.05 var(--show); letter-spacing: -0.02em; } dialog p
   body[data-view='live'][data-big='camera'] #camera { object-position: 50% 0; --x: calc((100cqw - var(--w)) / 2); mask-image: linear-gradient(90deg, #0000 var(--x), #000 calc(var(--x) * 2), #000 calc(100% - var(--x) * 2), #0000 calc(100% - var(--x))), linear-gradient(#000 calc(var(--h) - 150px), #0000 calc(var(--h) - 4px)); }
   body[data-wide][data-view='live'][data-big='camera'] #camera { --y: calc((100cqh - var(--h)) * 0.24); object-position: 50% 24%; mask-image: linear-gradient(#0000 var(--y), #000 calc(var(--y) + 60px), #000 calc(var(--y) + var(--h) - 60px), #0000 calc(var(--y) + var(--h))); } /* a camera lying down on an upright screen */ body[data-view='live'][data-big='camera'] #camera-box::after { background: linear-gradient(rgb(20 25 28 / 0.88) 40px, rgb(20 25 28 / 0) 150px); }
   .coach { font-size: 0; gap: 0; } .coach select { font-size: 16px; max-width: 152px; padding: 0 4px; }
-  #end { font-size: 15px; min-width: 44px; }
+  #end { font-size: 15px; min-width: 44px; } #end span { display: none; }
+  @media (max-width: 389px) { body:is([data-view='live'], [data-view='rest']) #home { font-size: 0; gap: 0; min-width: 44px; justify-content: center; } } /* so the top bar stays in one row */
   @media (max-width: 380px) { .steps { gap: 9px; font-size: 13px; } .steps li { gap: 4px; } }
   .rooms { margin-bottom: 6px; }
   .sheet { --top: 44vh; left: 0; top: var(--top); right: 0; bottom: 0; width: auto; padding: 0 var(--pad) calc(12px + env(safe-area-inset-bottom)); background: rgb(var(--veil) / 0.95); } .sheet h2 { font-size: 42px; padding-top: 12px; } .sheet .go-row { margin-top: 10px; }
@@ -301,7 +302,9 @@ dialog h2 { font: 850 32px/1.05 var(--show); letter-spacing: -0.02em; } dialog p
   body[data-view='live'] { --in-w: 104px; --in-h: 138px; }
   body[data-view='live'][data-big='athlete'] #camera-box, body[data-view='live'][data-big='camera'] #stage, #swap { inset: 70px var(--pad) auto auto; }
   body[data-steps][data-view='live'][data-big='camera'] #stage, body[data-steps][data-view='live'][data-big='athlete'] #camera-box, body[data-steps] #swap { top: 110px; }
-  .count { font-size: clamp(110px, 40vw, 190px); }
+  .count { font-size: clamp(96px, min(40vw, 100svh - 560px), 190px); }
+  /* While the blue body is out, the small picture makes way for it. */
+  body[data-view='live'][data-big='athlete']:not([data-held], :has(#sight:not([hidden]))):has(.wrong[data-blue]:not([hidden])) :is(#camera-box, #swap) { visibility: hidden; opacity: 0; } @media (prefers-reduced-motion: no-preference) { body[data-big='athlete'] :is(#camera-box, #swap) { transition: opacity 0.3s, visibility 0.3s; } }
   body[data-view='rest'] .count { font-size: 92px; }
   .after .go-row { margin-top: 6px; }
   .hint { font-size: 30px; }

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { film, partway, PEAK } from '../src/engine/figure';
 import { EXERCISES, type ExerciseId } from '../src/engine/exercises';
-import { around, contain, filled, Halo, outline, place, points, type Box, type Spot } from '../src/ui/spot';
+import { around, contain, filled, fitting, Halo, outline, place, points, type Box, type Spot, type Stand } from '../src/ui/spot';
 
 const SEEN = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32];
 const box = (l: number, t: number, r: number, b: number): Box => ({ l, t, r, b }), all = (s: Spot) => box(s.x - s.rx, s.y - s.ry, s.x + s.rx, s.y + s.ry);
@@ -76,4 +76,33 @@ describe('how it moves', () => {
   });
   it('goes there at once when you asked for less movement', () => { const h = new Halo(); h.move(a, 0, 1 / 30); h.move(b, 0.5, 1 / 30, true); expect(h.at).toEqual(b); expect(h.fill).toBe(0.5); });
   it('takes the same time on a slow computer', () => { const quick = new Halo(), slow = new Halo(); quick.move(a, 0, 0.1); slow.move(a, 0, 0.1); for (let i = 0; i < 12; i++) quick.move(b, 1, 1 / 30); for (let i = 0; i < 2; i++) slow.move(b, 1, 0.2); expect(slow.at!.x).toBeCloseTo(quick.at!.x, 0); expect(slow.fill).toBeCloseTo(quick.fill, 1); });
+});
+
+/** What's on the screen, as it is in the app: its size, and the words, the top bar and the small picture on it. */
+const SCREENS: Record<string, [Box, Box[]]> = {
+  computer: [box(0, 0, 1280, 800), [box(41, 20, 575, 81), box(41, 190, 420, 759), box(997, 578, 1239, 759)]], 'low window': [box(0, 0, 1024, 576), [box(33, 20, 560, 64), box(33, 110, 400, 543), box(808, 406, 991, 543)]], 'square window': [box(0, 0, 1024, 768), [box(33, 20, 560, 64), box(33, 238, 400, 735), box(749, 554, 991, 735)]],
+  tablet: [box(0, 0, 820, 1180), [box(26, 18, 546, 62), box(26, 711, 400, 1154), box(552, 973, 794, 1154)]], phone: [box(0, 0, 390, 844), [box(18, 10, 372, 54), box(18, 484, 360, 828)]], 'small phone': [box(0, 0, 375, 667), [box(18, 10, 357, 54), box(18, 353, 350, 651)]], 'phone on its side': [box(0, 0, 844, 390), [box(27, 6, 560, 50), box(27, 125, 440, 380), box(666, 250, 817, 363)]],
+};
+/** Two bodies next to each other, in metres from between the first one's feet: legs, and arms with a bar. */
+const PAIR = [{ l: -0.45, r: 1.43, t: 1.15, b: -0.06 }, { l: -0.62, r: 1.6, t: 1.92, b: 1.15 }], parts = (s: Stand, of = PAIR) => of.map(p => box(s.x + p.l * s.size, s.y - p.t * s.size, s.x + p.r * s.size, s.y - p.b * s.size));
+const free = (s: Stand, win: Box, covers: Box[]) => parts(s).every(p => p.l >= win.l - 0.01 && p.r <= win.r + 0.01 && p.t >= win.t - 0.01 && p.b <= win.b + 0.01 && !covers.some(c => meet({ l: c.l + 0.01, r: c.r - 0.01, t: c.t + 0.01, b: c.b - 0.01 }, p)));
+
+describe('where two bodies go', () => {
+  /** Where he stands by himself, to the right of the words. */
+  const alone = ({ r, b }: Box): Stand => ({ x: r * 0.68, y: b * 0.85, size: b / 2.74 });
+  it('is clear of everything on the screen, and inside it', () => { for (const [name, [win, covers]] of Object.entries(SCREENS)) { const s = fitting(win, covers, PAIR, alone(win)); expect(s && free(s, win, covers), name).toBe(true); } });
+  it('is where he already is when there’s room', () => { const win = box(0, 0, 2400, 900), at = alone(win); expect(fitting(win, [box(40, 300, 500, 860)], PAIR, at)).toEqual(at); });
+  it('is as big as it can be, but never bigger than he was', () => {
+    for (const [name, [win, covers]] of Object.entries(SCREENS)) {
+      const at = alone(win), s = fitting(win, covers, PAIR, at)!; expect(s.size, name).toBeLessThanOrEqual(at.size); const size = s.size * 1.07; if (size > at.size) continue;
+      let room = false; for (let x = 0; x < win.r && !room; x += 4) for (let y = 0; y < win.b && !room; y += 4) room = free({ x, y, size }, win, covers); expect(room, name).toBe(false);
+    }
+  });
+  it('moves him no further than it has to', () => {
+    for (const [name, [win, covers]] of Object.entries(SCREENS)) {
+      const at = alone(win), s = fitting(win, covers, PAIR, at)!, far = (p: { x: number; y: number }) => Math.hypot(p.x - at.x, p.y - at.y); let least = Infinity;
+      for (let x = 0; x < win.r; x += 4) for (let y = 0; y < win.b; y += 4) if (free({ x, y, size: s.size }, win, covers)) least = Math.min(least, far({ x, y })); expect(far(s), name).toBeLessThanOrEqual(least + 0.01);
+    }
+  });
+  it('is nowhere when the words fill the window', () => { expect(fitting(box(0, 0, 400, 400), [box(10, 10, 390, 390)], PAIR, alone(box(0, 0, 400, 400)))).toBeNull(); });
 });

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { AISLES, seats } from '../src/scene/seats';
-import { closest } from '../src/scene/stage';
+import { closest, lightsAt } from '../src/scene/stage';
 import { beam, panes } from '../src/scene/sun';
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -47,4 +47,13 @@ test('the camera leaves out what stands between it and the athlete', () => {
   expect(closest(5.6)).toBeCloseTo(0.1); // inside the room
   expect(closest(11)).toBeGreaterThan(3.5); // a phone stands so far back that it looks through a wall
   for (const far of [5, 8, 11, 14]) expect(far - closest(far)).toBeGreaterThan(2.5); // never the athlete or the bar
+});
+
+test('the page knows where the three lights show, so nothing has to cover them', () => {
+  for (const [far, rise, look] of [[5.7, 6, 0.95], [6.6, 6, 1.12], [9.1, 8, 0.95], [5.3, 9, 0.42], [12, 3, 0.95]]) {
+    // They hang 4.7 metres behind the middle of the platform, 2.5 metres up. Seen through a real camera:
+    const eye = new PerspectiveCamera(27, 1, 0.1, 100), r = (rise * Math.PI) / 180, metre = 2 * far * Math.tan((27 * Math.PI) / 360); eye.position.set(0, look + Math.sin(r) * far, Math.cos(r) * far); eye.lookAt(0, look, 0); eye.updateMatrixWorld();
+    const seen = (x: number, y: number) => { const q = new Vector3(x, y, -4.7).project(eye); return [(q.x / 2) * metre, look + (q.y / 2) * metre]; }, [l, t] = seen(-0.75, 2.7), [right, b] = seen(0.75, 2.3), at = lightsAt({ far, rise, look });
+    for (const [got, want] of [[at.l, l], [at.t, t], [at.r, right], [at.b, b]]) expect(Math.abs(got - want), `${far} ${rise}: ${got} instead of ${want}`).toBeLessThan(0.03);
+  }
 });

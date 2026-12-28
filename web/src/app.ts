@@ -24,7 +24,7 @@ import { Follow } from './scene/follow';
 import { paired } from './scene/hold';
 import { opening } from './scene/opening';
 import { lying, Show, type Angle, type Fix, type Moment } from './scene/show';
-import type { Room, View } from './scene/stage';
+import { lightsAt, type Room, type View } from './scene/stage';
 import type { FreeSet } from './engine/freeplay';
 import { ask, asking } from './ui/ask';
 import { Builder } from './ui/builder';
@@ -32,7 +32,7 @@ import { home } from './ui/home';
 import { History } from './ui/history';
 import { copyOf, Past, readCopy, type Row, type Workout } from './ui/past';
 import { picture } from './ui/picture';
-import { around, contain, filled, Halo, place, points, type Box, type Spot } from './ui/spot';
+import { around, contain, filled, fitting, Halo, place, points, type Box, type Spot } from './ui/spot';
 import type { Readout } from './ui/readout';
 import { make, softEnd } from './ui/pieces';
 import { keepFree, keepSet, newBests, type Lift } from './ui/progress';
@@ -62,9 +62,9 @@ const load = (b: Pick<Block, 'exercise' | 'weight' | 'kit'>) => ({ how: b.weight
 
 /** An upright phone, and one on its side, like in ui.css. */
 const media = (q: string) => { const m = matchMedia(q); return () => m.matches; }, slim = media('(max-width: 760px) and (max-aspect-ratio: 4/3)'), onSide = media('(max-height: 520px) and (min-aspect-ratio: 1334/1000)');
-/** The small picture takes the camera's own shape, so your head and feet are never cut off. */
+/** The small picture takes the camera's own shape, so your head and feet are never cut off. In a low window it's smaller. */
 function inset() {
-  const shape = Math.min(1.8, Math.max(0.55, canvas.width / canvas.height)), area = slim() ? 14400 : onSide() ? 17000 : 43800;
+  const shape = Math.min(1.8, Math.max(0.55, canvas.width / canvas.height)), area = slim() ? 14400 : onSide() ? 17000 : 43800 * Math.min(1, (innerHeight / 760) ** 2);
   body.toggleAttribute('data-wide', canvas.width > canvas.height); body.style.setProperty('--ar', (canvas.width / canvas.height).toFixed(4)); body.style.setProperty('--in-w', `${Math.round(Math.sqrt(area * shape))}px`); body.style.setProperty('--in-h', `${Math.round(Math.sqrt(area / shape))}px`);
   if (body.dataset.view === 'live') fit();
 }
@@ -72,7 +72,7 @@ function inset() {
 /** How far the athlete is turned to show you the way to stand, in degrees. */
 const TURNED = { side: 90, angle: 40, front: 0 };
 /** Where the camera stands for each screen. */
-function view(screen: Screen, ex: ExerciseId | null): Partial<View> {
+function view(screen: Screen, ex: ExerciseId | null): Omit<View, 'x' | 'z'> {
   const small = slim(), flat = !!ex && lying(ex), high = ex === 'press' || ex === 'jack', live = screen === 'live' || screen === 'rest';
   const v: Omit<View, 'x' | 'z'> = flat ? { turn: live ? 0 : 64, rise: live ? 9 : 11, far: 5.3, look: 0.42, aside: 0.17, up: 0.02 } : { turn: live ? 0 : 32, rise: 6, far: high ? 6.6 : 5.7, look: high ? 1.12 : 0.95, aside: 0.18, up: 0 };
   if (small) { v.aside = screen === 'live' && !flat ? -0.1 : 0; v.up = flat ? 0.17 : 0.19; v.far *= flat ? 1.8 : 1.6; v.rise += 2; }
@@ -92,13 +92,37 @@ function view(screen: Screen, ex: ExerciseId | null): Partial<View> {
   return v;
 }
 /** Where you see the home page's athlete from. Its words are on the left, or below on a narrow screen. */
-function seat(b = beat(home.at)): Partial<View> {
+function seat(b = beat(home.at)): Omit<View, 'x' | 'z'> {
   const shape = innerWidth / innerHeight, last = home.scene === 'last', v = last ? { turn: 24, rise: 8, far: 5.2, look: 0.5 } : b.view;
   return shape < 1 ? { ...v, rise: v.rise + 2, far: v.far * 1.45, aside: 0, up: 0.2 } : { ...v, far: v.far * Math.min(1.5, Math.max(1, 1.45 / shape)), aside: last ? 0.2 : 0.225, up: 0 };
 }
+/** The words you can read right now, all in one box, with some room around them. */
+function ink(root: Element, gap: number): Box | null {
+  const g = document.createRange(), walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let all: Box | null = null;
+  for (let n; (n = walk.nextNode()); ) { if (!n.nodeValue!.trim() || !n.parentElement!.checkVisibility()) continue; g.selectNode(n); const r = g.getBoundingClientRect(), b = { l: r.left - gap, t: r.top - gap, r: r.right + gap, b: r.bottom + gap }; if (r.width) all = all ? { l: Math.min(all.l, b.l), t: Math.min(all.t, b.t), r: Math.max(all.r, b.r), b: Math.max(all.b, b.b) } : b; }
+  return all;
+}
+/** What's on top of the stage during a set. While the blue body is out, the small picture makes way on an upright phone. */
+function covers(): Box[] {
+  const swap = $('swap').getBoundingClientRect(); return [ink(document.querySelector('.live')!, 14), ...[...document.querySelectorAll('.top > *')].map(e => ink(e, 14)), swap.width && !(fix && slim()) ? { l: swap.left - 12, t: swap.top - 12, r: swap.right, b: swap.bottom } : null].filter(b => b !== null);
+}
+type Seen = Omit<View, 'x' | 'z'>;
+/** Where the athlete's feet are for a view, and how big a metre is there. */
+const stands = ({ far, look, aside, up }: Seen) => { const size = innerHeight / (far * 0.48); return { x: innerWidth * (0.5 + aside), y: innerHeight * (0.5 - up) + look * size, size }; };
+/** When the blue body steps out, the two of them get the biggest place where nothing covers either. The three lights come along unless that would make them much smaller. */
+function both(v: Seen, ex: ExerciseId, on: Box[]): Show['pair'] | null {
+  const at = stands(v), win = { l: 0, t: 0, r: innerWidth, b: innerHeight }, apart = slim() ? 0.72 : 0.98, wide = ex === 'jack' ? 0.62 : 0.45;
+  const parts = lying(ex) ? [{ l: -1.08, r: 1.08, t: 0.95, b: -0.12 }] : [{ l: -wide, r: apart + wide, t: 1.15, b: -0.08 }, { l: -0.62, r: apart + 0.62, t: ex === 'press' || ex === 'jack' ? 2.5 : 1.94, b: 1.15 }]; // legs, and arms with a bar
+  const alone = fitting(win, on, parts, at); if (!alone) return null;
+  const [lit, higher] = [1, 1.4].map(k => lightsAt({ ...v, far: ((v.far * at.size) / alone.size) * k })), under = body.dataset.room === 'hall' ? fitting(win, on, [...parts, { ...lit, t: higher.t }], at) : null, to = under && under.size > alone.size * 0.8 ? under : alone;
+  return { apart, far: at.size / to.size, aside: to.x / innerWidth - 0.5 - v.aside, up: 0.5 - (to.y - v.look * to.size) / innerHeight - v.up };
+}
+/** Whether all three lights would show. */
+function litUp(v: Seen, on: Box[]) { const { x, y, size } = stands(v), at = lightsAt(v), [l, t, r, b] = [x + at.l * size, y - at.t * size, x + at.r * size, y - at.b * size]; return l > 0 && t > 4 && r < innerWidth && !on.some(c => l < c.r && r > c.l && t < c.b && b > c.t); }
 function aim(quick = false) {
-  if (show) show.pair = slim() ? { apart: 0.72, aside: -0.05, far: 1.22 } : { apart: 0.98, aside: -0.1, far: 1.16 };
-  const s = body.dataset.view as Screen; show?.view(s === 'hello' ? seat() : view(s, s === 'build' || s === 'pick' ? builder.chosen : s === 'live' || s === 'rest' ? exercise() : s === 'past' ? watched?.ex ?? null : s === 'done' && finished && picked ? ('sets' in finished ? finished.sets : finished.frees)[picked.set]?.exercise ?? null : null), quick);
+  if (!show) return; const s = body.dataset.view as Screen, ex = s === 'build' || s === 'pick' ? builder.chosen : s === 'live' || s === 'rest' ? exercise() : s === 'past' ? watched?.ex ?? null : s === 'done' && finished && picked ? ('sets' in finished ? finished.sets : finished.frees)[picked.set]?.exercise ?? null : null, v = s === 'hello' ? seat() : view(s, ex);
+  const on = s === 'live' && body.dataset.big === 'athlete' ? covers() : null, two = on && fix && ex ? both(v, ex, on) : null; show.pair = two ?? (slim() ? { apart: 0.72, aside: -0.05, far: 1.22, up: 0 } : { apart: 0.98, aside: -0.1, far: 1.16, up: 0 });
+  show.stage.hang(!on || litUp(two ? { ...v, far: v.far * two.far, aside: v.aside + two.aside, up: v.up + two.up } : v, on), quick); show.view(v, quick);
 }
 function go(screen: Screen) { body.dataset.view = screen; aim(); fit(); }
 function fit() {
@@ -184,7 +208,7 @@ async function begin(what: Kind, demo: boolean) {
   const ready = player.unlock(), plan = demo ? DEMO.plan.map(b => ({ ...b })) : builder.workout, cut = body.dataset.view === 'hello' && home.scene !== 'rep', late = !show;
   offHome(); room(demo ? (what === 'workout' ? 'hall' : 'studio') : builder.room, cut || calm);
   body.dataset.kind = what; body.dataset.phase = 'loading'; body.dataset.big = 'athlete';
-  $('end').textContent = what === 'free' ? 'Finish' : slim() ? 'End' : 'End workout'; $('end').setAttribute('aria-label', what === 'free' ? 'Finish' : 'End workout'); body.toggleAttribute('data-cam', !demo); held(null); $('check').hidden = true; if (what === 'workout') steps('check');
+  $('end').innerHTML = what === 'free' ? 'Finish' : 'End<span> workout</span>'; $('end').setAttribute('aria-label', what === 'free' ? 'Finish' : 'End workout'); body.toggleAttribute('data-cam', !demo); held(null); $('check').hidden = true; if (what === 'workout') steps('check');
   $('what').textContent = what === 'free' ? 'Free mode' : EXERCISES[plan[0].exercise].name;
   bid(...(demo ? ['Getting the athlete ready'] : ['Starting the camera.', 'Allow it if your browser asks.']));
   $('words').textContent = ''; $('sight').hidden = true; $('best').hidden = true; $('number').textContent = '0'; wrong(null);
@@ -418,8 +442,8 @@ function cheer(how: number) { const set = shownSet; if (set && set.reps >= set.t
 /** Shows a mistake on the athlete, or clears it once you've put it right. */
 function amiss(next: Fix | null) {
   if (next?.fault === fix?.fault && next) { fix = next; show?.correct(next, false); return; }
-  if (next || fix) show?.correct(next);
-  fix = next; wrong(next?.fault ?? null);
+  const was = fix; fix = next; wrong(next?.fault ?? null); if (next) aim(); // now that you can see the words, there's room for two in what's left
+  if (next || was) show?.correct(next);
 }
 function wrong(why: Reason | null) { $('wrong').hidden = !why; $('wrong').toggleAttribute('data-blue', !!fix && !!show); if (why) [$('wrong-what').textContent, $('wrong-fix').textContent] = REASONS[why]; }
 

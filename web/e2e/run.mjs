@@ -12,6 +12,7 @@ import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import { chromium } from 'playwright';
 import { build } from 'vite';
+import { app, launch } from '../tools/clock.mjs';
 import { film, SCENES } from './film.mjs';
 
 const { values: opt } = parseArgs({ options: { clip: { type: 'string' }, reps: { type: 'string', default: '8' }, shots: { type: 'string', default: 'test-results' }, only: { type: 'string' }, built: { type: 'boolean' }, tracker: { type: 'string' }, keep: { type: 'string' }, hands: { type: 'string' } } });
@@ -35,6 +36,8 @@ const failures = [];
 const check = (name, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${got === undefined ? '' : `: ${got}`}`); if (!ok) failures.push(name); };
 const GL = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const big = { viewport: { width: 1280, height: 760 } }, small = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+
+const COMPUTERS = [[1280, 680], [1366, 625], [1024, 576], [1440, 900], [1920, 1080], [1024, 768], [820, 1180]], PHONES = [[390, 844], [375, 667], [360, 740], [932, 430], [667, 375], [740, 360], [844, 390]];
 
 /** The rest of the internet, as far as the browser knows. It answers nobody and remembers who asked. */
 async function outside() {
@@ -90,6 +93,7 @@ const clash = t => t.page.evaluate(() => {
   for (const { e, at } of words) if (at.l < -1 || at.t < -1 || at.r > innerWidth + 1 || at.b > innerHeight + 1) said.push(`${name(e)} runs out of the window`);
   words.forEach(({ e, at }, i) => { for (const o of words.slice(i + 1)) { const c = clip(at, o.at); if (c.r - c.l > 3 && c.b - c.t > 3 && !e.contains(o.e) && !o.e.contains(e)) said.push(`${name(e)} runs into ${name(o.e)}`); } });
   for (const e of all('button, a, select, input')) { if (!seen(e)) continue; const whole = box(e), at = clip(shown(e, whole), { l: 0, t: 0, r: innerWidth, b: innerHeight }), high = whole.b - whole.t; if (at.b - at.t < high * 0.5) { if (!rolls(e).some(p => /auto|scroll/.test(getComputedStyle(p).overflowY))) said.push(`${name(e)} is out of reach`); continue; } const on = document.elementFromPoint((at.l + at.r) / 2, (at.t + at.b) / 2); if (!on || (!e.contains(on) && !on.contains(e) && !e.closest('label')?.contains(on))) said.push(`${name(e)} is under ${on ? name(on) || on.className : 'nothing'}`); }
+  const [nav, tools] = ['.top nav', '.tools'].map(q => document.querySelector(q)); if (seen(nav) && seen(tools) && Math.abs(box(nav).t - box(tools).t) > 12) said.push('the top bar breaks into two rows');
   return [...new Set(said)];
 });
 /** How much of the window the athlete takes up right now, from 0 to 1. */
@@ -462,9 +466,30 @@ const tests = {
     }
   },
 
+  /** When the blue body steps out, you see all of both, in every window. Time stands still while the window changes, so it's the same moment in each. */
+  async both() {
+    const browser = await launch();
+    const covered = page => page.evaluate(() => {
+      const s = fitform(), eye = s.stage.camera, W = innerWidth, H = innerHeight, on = e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }), box = (e, what) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, what }; }, words = [];
+      for (const e of document.querySelectorAll('.live *')) if (on(e)) for (const n of e.childNodes) if (n.nodeType === 3 && n.data.trim()) { const g = document.createRange(); g.selectNode(n); words.push(box(g, `“${n.data.trim().slice(0, 14)}”`)); }
+      const covers = [...words, ...[...document.querySelectorAll('.top button, .top select')].filter(on).map(e => box(e, `“${e.textContent.trim().slice(0, 12)}”`)), ...(on(document.getElementById('swap')) ? [box(document.getElementById('swap'), 'the small picture')] : [])]; eye.updateMatrixWorld();
+      const look = (who, { at }, by) => { const seen = Object.entries({ ...at, crown: at.head.clone().setY(at.head.y + 0.2) }).map(([part, v]) => { const q = v.clone().add(by).project(eye); return { part, x: ((q.x + 1) / 2) * W, y: ((1 - q.y) / 2) * H }; }), ys = seen.map(q => q.y), hid = new Map(); for (const q of seen) { const what = q.x < 0 || q.x > W || q.y < 0 || q.y > H ? 'the edge' : covers.find(c => q.x > c.l && q.x < c.r && q.y > c.t && q.y < c.b)?.what; if (what) hid.set(what, [...(hid.get(what) ?? []), q.part]); } return { tall: (Math.max(...ys) - Math.min(...ys)) / H, hid: [...hid].map(([what, parts]) => `${who}: ${what} hides ${parts.length > 3 ? `${parts.length} joints` : parts.join(' and ')}`) }; };
+      const he = look('he', s.now, s.blue.position.clone().set(0, 0, 0)), blue = look('the blue one', s.ghostAt, s.blue.position), hid = [...he.hid, ...blue.hid], { board } = s.stage;
+      // The three lights hang over the platform. They're there whole, or not at all.
+      if (board.visible) { board.updateMatrixWorld(); const at = [[-0.75, 0.2], [0.75, -0.2]].map(([x, y]) => board.localToWorld(board.position.clone().set(x, y, 0)).project(eye)).map(q => [((q.x + 1) / 2) * W, ((1 - q.y) / 2) * H]), l = { l: at[0][0], t: at[0][1], r: at[1][0], b: at[1][1] }, over = l.l < 0 || l.t < 0 || l.r > W || l.b > H ? 'the edge' : covers.find(c => l.l < c.r && l.r > c.l && l.t < c.b && l.b > c.t)?.what; if (over) hid.push(`${over} hides some of the lights`); }
+      return { tall: Math.min(he.tall, blue.tall), hid, lights: board.visible };
+    });
+    await Promise.all([['a computer', big, COMPUTERS], ['a phone', { ...small, deviceScaleFactor: 1 }, PHONES]].map(async ([name, context, sizes]) => {
+      const a = await app(browser, url.slice(0, -1), { context, high: false }); await a.page.click('#to-demo'); await a.freeze();
+      const until = async (what, more = 0) => { for (let i = 0, left = null; i < 900; i++) { await a.step(66); if (left === null && await a.page.evaluate(what)) left = more; if (left !== null && left-- <= 0) return; } throw new Error(`${name}: it never came to that`); };
+      const look = async (when, least) => { const said = [], share = []; let lit = 0; for (const [width, height] of sizes) { await a.page.setViewportSize({ width, height }); await a.page.waitForTimeout(120); await a.step(20); await a.page.evaluate(() => { for (const x of document.getAnimations()) if (x.timeline === document.timeline) x.finish(); }); const { tall, hid, lights } = await covered(a.page); share.push(tall); lit += lights; if (hid.length || tall < least) said.push(`${width}x${height}: ${[...hid, ...(tall < least ? [`only ${Math.round(tall * 100)}% of the height`] : [])].join(', ')}`); } check(`both bodies, ${when}, on ${name}: nothing hides them`, !said.length, said.join('; ') || `${sizes.length} sizes, from ${Math.round(Math.min(...share) * 100)} to ${Math.round(Math.max(...share) * 100)}% of the height, with the lights in ${lit}`); };
+      await until(() => document.getElementById('wrong-what').textContent === 'Too shallow', 20); await look('standing', 0.36); await until(() => fitform().ghostAt?.at.hips.y < 0.72); await look('at the bottom', 0.24); await a.page.close();
+    })); await browser.close();
+  },
+
   /** Every screen fits in every window, a phone on its side included, and nothing lies on top of anything else. */
   async fits() {
-    const { empty, comes, stands, squats } = SCENES, sizes = [[1280, 680], [1440, 900], [1920, 1080], [1024, 768], [390, 844], [375, 667], [360, 740], [932, 430], [667, 375], [740, 360], [844, 390]], past = JSON.stringify([1, 3, 8].map(d => ({ at: Date.now() - d * 864e5, kind: 'workout', room: 'hall', reps: 15, rows: [{ name: 'Squat', count: '3 sets', more: '' }], sets: [50, 55, 60].map(kg => ({ ex: 'squat', reps: 5, kg, kit: 'bar' })) })));
+    const { empty, comes, stands, squats } = SCENES, sizes = [...COMPUTERS, ...PHONES], past = JSON.stringify([1, 3, 8].map(d => ({ at: Date.now() - d * 864e5, kind: 'workout', room: 'hall', reps: 15, rows: [{ name: 'Squat', count: '3 sets', more: '' }], sets: [50, 55, 60].map(kg => ({ ex: 'squat', reps: 5, kg, kit: 'bar' })) })));
     const start = async (name, scenes) => {
       const f = filmed(await film(chromium, root, `${opt.shots}/fits-${name}.mjpeg`, scenes)), t = await open({ ...f, context: { viewport: { width: 1280, height: 680 }, permissions: ['camera'] }, search: '?still&test' }); await t.page.addInitScript(past => { localStorage.setItem('fitform.past', past); }, past); await t.page.reload(); await t.ready(); await t.page.addStyleTag({ content: '#readout { visibility: hidden; }' });
       const tap = id => t.page.evaluate(id => document.querySelector(id).click(), id), set = many => t.page.evaluate(many => { for (const [name, v] of Object.entries(many)) { const e = document.querySelector(`input[aria-label=${name}]`); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } }, many);

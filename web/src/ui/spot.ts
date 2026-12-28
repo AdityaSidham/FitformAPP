@@ -27,6 +27,22 @@ export function place(pic: Box, covers: Box[], floor: boolean): Spot {
   return best ?? (covers.length ? place(pic, [], floor) : { x: middle, y: (pic.t + pic.b) / 2, rx: high * 0.2, ry: high * 0.4 });
 }
 
+/** Where somebody stands: the spot between their feet in the window's pixels, and how many pixels a metre is there. */
+export interface Stand { x: number; y: number; size: number }
+/** The biggest somebody can stand in the window with nothing covering them, up to the size they have, and as near to where they are as that goes. Their parts are in metres from between their feet, to the right and up. */
+export function fitting(win: Box, covers: Box[], parts: Box[], at: Stand): Stand | null {
+  const cut = covers.map(c => ({ l: c.l + 0.01, t: c.t + 0.01, r: c.r - 0.01, b: c.b - 0.01 })), all = { l: win.l - 0.01, t: win.t - 0.01, r: win.r + 0.01, b: win.b + 0.01 };
+  for (let size = at.size; size > at.size * 0.3; size *= 0.97) {
+    const body = parts.map(p => ({ l: p.l * size, t: -p.t * size, r: p.r * size, b: -p.b * size }));
+    const clear = (x: number, y: number) => body.every(p => { const b = { l: x + p.l, t: y + p.t, r: x + p.r, b: y + p.b }; return b.l >= all.l && b.r <= all.r && b.t >= all.t && b.b <= all.b && !cut.some(c => meet(c, b)); });
+    // The nearest place always has them where they are, or right up against something.
+    const xs = [at.x, ...body.flatMap(p => [win.l - p.l, win.r - p.r, ...covers.flatMap(c => [c.l - p.r, c.r - p.l])])], ys = [at.y, ...body.flatMap(p => [win.t - p.t, win.b - p.b, ...covers.flatMap(c => [c.t - p.b, c.b - p.t])])];
+    let best: Stand | null = null, least = Infinity; for (const x of xs) for (const y of ys) { const far = Math.hypot(x - at.x, y - at.y); if (far < least && clear(x, y)) { least = far; best = { x, y, size }; } }
+    if (best) return best;
+  }
+  return null;
+}
+
 const SEEN = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32], mid = (a: P, b: P) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), past = (a: P, b: P, k: number) => ({ x: b.x + (b.x - a.x) * k, y: b.y + (b.y - a.y) * k });
 type P = { x: number; y: number };
 /** The parts of you that are in view, in the picture's pixels. The tracker has no point for the top of your head, so that comes from your ears, or from your back when your face doesn't show. */

@@ -179,7 +179,7 @@ export class Show {
     if (swing) this.look(fix ? SHOW[fix.fault].view : 'mirror');
   }
   /** How the two bodies share the picture: metres apart, and how the view makes room for both. */
-  pair = { apart: 0.98, aside: -0.1, far: 1.16 };
+  pair = { apart: 0.98, aside: -0.1, far: 1.16, up: 0 };
   private loading: Promise<void> | null = null;
   private summon(): Promise<void> {
     const { build } = this.hero;
@@ -217,7 +217,7 @@ export class Show {
       // Of the two sides, take the one closer to where the camera already is.
       v.turn = options.sort((a, b) => Math.abs(wrap(a - v.turn)) - Math.abs(wrap(b - v.turn)))[0]; if (this.angle === 'top') { v.rise = 62; v.far *= 1.08; }
     }
-    if (this.fix) { v.far *= this.pair.far; v.aside += this.pair.aside; }
+    if (this.fix) { v.far *= this.pair.far; v.aside += this.pair.aside; v.up += this.pair.up; }
     this.stage.see({ ...v, turn: v.turn - this.spin, rise: clamp(v.rise + this.tiltBy, 1, 80) }, quick);
   }
   /** Which way the body is turned, in degrees. In a replay that's the body in the film: the one on stage may still be getting there. */

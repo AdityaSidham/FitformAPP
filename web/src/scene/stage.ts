@@ -158,6 +158,9 @@ export class Stage {
     for (const x of [-0.6, 0.6]) { const rope = new Mesh(new CylinderGeometry(0.006, 0.006, 5, 6), box.material); rope.position.set(x, 2.6, 0); this.board.add(rope); }
     this.scene.add(this.board);
   }
+  /** Pulls the lamps up out of the way, or lets them down again. */
+  hang(on: boolean, quick = false) { this.hung = on; if (quick) this.pulled = on ? 0 : 1; }
+  private hung = true; private pulled = 0;
   /** Lights the lamps: true is white, false is red, null is off. */
   judge(calls: (boolean | null)[] | null) {
     this.lit = !!calls; this.board.visible = this.lit && this.room === 'hall';
@@ -277,13 +280,22 @@ export class Stage {
     this.camera.position.set(v.x + Math.sin(a) * Math.cos(r) * v.far, v.look + Math.sin(r) * v.far, v.z + Math.cos(a) * Math.cos(r) * v.far);
     this.camera.lookAt(v.x, v.look, v.z);
     this.jolt *= Math.exp(-9 * k); this.camera.position.y += this.jolt * Math.sin(this.clock * 62); this.camera.updateMatrixWorld();
-    this.board.position.set(-Math.sin(a) * 4.7, 2.5, -Math.cos(a) * 4.7); this.board.rotation.y = a;
+    this.pulled = spring(this.pulled, this.hung ? 0 : 1, 4, k); this.board.visible = this.lit && this.room === 'hall' && this.pulled < 0.9;
+    this.board.position.set(-Math.sin(a) * BACK, HANG + this.pulled * 2.5, -Math.cos(a) * BACK); this.board.rotation.y = a;
     this.camera.near = closest(v.far); this.camera.setViewOffset(size.x, size.y, -v.aside * size.x, v.up * size.y, size.x, size.y);
     const next = this.sharp ? null : this.pace.beat(dt); if (next !== null && Math.abs(next - this.ratio) > 0.01) this.fit(size.x, size.y);
     this.renderer.render(this.scene, this.camera);
   }
   /** How many pixels each picture has. */
   get pixels() { const c = this.renderer.domElement; return c.width * c.height; }
+}
+
+/** The three lights hang this far behind the middle of the platform, and this high. */
+const BACK = 4.7, HANG = 2.5;
+/** Where you see them, in metres from the athlete's feet, as if they were right over them. */
+export function lightsAt({ far, rise, look }: Pick<View, 'far' | 'rise' | 'look'>) {
+  const r = (rise * Math.PI) / 180, k = far / (far + BACK * Math.cos(r) - (HANG - look) * Math.sin(r)), y = look + ((HANG - look) * Math.cos(r) + BACK * Math.sin(r)) * k;
+  return { l: -0.75 * k, t: y + 0.2 * k, r: 0.75 * k, b: y - 0.2 * k };
 }
 
 /** Nothing nearer to the camera than this gets drawn. Whatever stands more than 7 metres in front of the athlete would only be in the way. */
