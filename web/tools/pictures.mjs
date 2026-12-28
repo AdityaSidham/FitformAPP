@@ -1,8 +1,9 @@
 // Draws the home page's pictures with the site's own athlete, so they always match the live ones.
 //   node tools/pictures.mjs              all of them
-//   node tools/pictures.mjs arena moves  just those: arena, beats, moves, steps, empty, first, share
+//   node tools/pictures.mjs arena moves  just those: arena, beats, moves, steps, empty, first, share, readme
 // Makes public/home/*.webp and src/ui/pictures.json, which says how big the cut-outs are and where hip and knee are in each beat.
 // `share` makes the pictures other sites show with a link: public/preview.jpg for the app and .github/readme/social-preview.jpg for the repository.
+// `readme` makes the README's banner.jpg, and steps.jpg from the pictures `steps` made.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
@@ -151,17 +152,25 @@ if (does('empty')) save('arena-empty', await page.evaluate(async () => { await s
 if (does('first')) save('first', await page.evaluate(async src => { const im = new Image(); im.src = src; await im.decode(); const c = Object.assign(document.createElement('canvas'), { width: im.width * 2, height: im.height * 2 }); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return take(0.8, c); }, `data:image/jpeg;base64,${readFileSync(`${root}../.github/readme/gallery.jpg`).toString('base64')}`));
 
 writeFileSync(file, `${JSON.stringify(facts, null, 1)}\n`);
-/* What other sites show with a link: a rep that's too high, and the right way beside it. */
-if (does('share')) for (const [to, w, h] of [['public/preview.jpg', 1200, 630], ['../.github/readme/social-preview.jpg', 1280, 640]]) {
-  await page.setViewportSize({ width: w, height: h });
-  await page.evaluate(async ([w, h]) => {
-    await import('/node_modules/@fontsource-variable/atkinson-hyperlegible-next/index.css'); await Promise.all(['900 90px "Anybody Variable"', '400 28px "Atkinson Hyperlegible Next Variable"'].map(f => document.fonts.load(f)));
+/* A rep that's too high, and the right way beside it, with words on top. */
+const FONTS = () => Promise.all([import('/node_modules/@fontsource-variable/atkinson-hyperlegible-next/index.css')]).then(() => Promise.all(['900 90px "Anybody Variable"', '400 28px "Atkinson Hyperlegible Next Variable"', '700 28px "Atkinson Hyperlegible Next Variable"'].map(f => document.fonts.load(f))));
+async function poster(to, w, h, view, html) {
+  await page.setViewportSize({ width: w, height: h }); await page.evaluate(`(${FONTS})()`);
+  await page.evaluate(async ([w, h, view, html]) => {
     await show.cast('man'); await show.prepare(); size(w, h); show.room('hall', true); show.perform('squat', { how: 'back', kg: 100 }, 128); show.weight.set({ how: 'back', kg: 100 }, true); show.weight.grip = 1; show.hold(1);
-    const view = { turn: 60, rise: 6, far: 5.15, look: 0.82, aside: 0.285, up: 0.02 }; show.correct({ fault: 'shallow', exercise: 'squat', rep: { extreme: 128, home: 175 }, usual: LOW }, false); show.view(view, true); show.stage.sign('', 1); settle(110); show.view(view, true); show.tick(0.001);
-    document.body.innerHTML = '<style>body { margin: 0; overflow: hidden; color: #e9edec; } #c, i { position: fixed; inset: 0; width: 100vw; height: 100vh; } i { background: radial-gradient(74% 100% at 0 74%, rgb(14 18 20 / 0.88), rgb(14 18 20 / 0.62) 56%, rgb(14 18 20 / 0)); } div { position: fixed; left: 56px; bottom: 58px; font: 400 28px/1.42 "Atkinson Hyperlegible Next Variable"; } b { position: fixed; left: 56px; top: 44px; font: 800 30px "Anybody Variable"; font-stretch: 132%; } h1 { margin: 0 0 24px; font: 900 86px/0.94 "Anybody Variable"; font-stretch: 104%; letter-spacing: -0.03em; }</style>';
-    document.body.append(show.stage.renderer.domElement, document.createElement('i')); document.body.insertAdjacentHTML('beforeend', '<b>FitForm</b><div><h1>Train with<br>your double.</h1>A free form coach in your browser. It copies you,<br>counts your reps and shows you the right way.</div>');
-  }, [w, h]);
+    show.correct({ fault: 'shallow', exercise: 'squat', rep: { extreme: 128, home: 175 }, usual: LOW }, false); show.view(view, true); show.stage.sign('', 1); settle(110); show.view(view, true); show.tick(0.001);
+    document.body.innerHTML = '<style>body { margin: 0; overflow: hidden; color: #e9edec; font: 400 28px/1.42 "Atkinson Hyperlegible Next Variable"; } #c, i { position: fixed; inset: 0; width: 100vw; height: 100vh; } i { background: radial-gradient(74% 100% at 0 74%, rgb(14 18 20 / 0.88), rgb(14 18 20 / 0.62) 56%, rgb(14 18 20 / 0)); }</style>'; document.body.append(show.stage.renderer.domElement, document.createElement('i')); document.body.insertAdjacentHTML('beforeend', html);
+  }, [w, h, view, html]);
   await page.evaluate(() => { show.tick(0.001); }); await page.screenshot({ path: `${root}${to}`, type: 'jpeg', quality: 88 }); console.log(to);
+}
+/* What other sites show with a link. */
+if (does('share')) for (const [to, w, h] of [['public/preview.jpg', 1200, 630], ['../.github/readme/social-preview.jpg', 1280, 640]]) await poster(to, w, h, { turn: 60, rise: 6, far: 5.15, look: 0.82, aside: 0.285, up: 0.02 }, '<style>div { position: fixed; left: 56px; bottom: 58px; } b { position: fixed; left: 56px; top: 44px; font: 800 30px "Anybody Variable"; font-stretch: 132%; } h1 { margin: 0 0 24px; font: 900 86px/0.94 "Anybody Variable"; font-stretch: 104%; letter-spacing: -0.03em; }</style><b>FitForm</b><div><h1>Train with<br>your double.</h1>A free form coach in your browser. It copies you,<br>counts your reps and shows you the right way.</div>');
+/* The README's banner, and the six steps in a row. */
+if (does('readme')) {
+  await poster('../.github/readme/banner.jpg', 1600, 600, { turn: 60, rise: 6, far: 4.9, look: 0.86, aside: 0.25, up: 0 }, '<style>div { position: fixed; left: 80px; } .me { top: 60px; display: flex; align-items: center; gap: 16px; font-size: 24px; font-weight: 600; } .me b { display: grid; place-items: center; width: 50px; height: 50px; border: 1.5px solid rgb(233 237 236 / 0.4); border-radius: 10px; background: rgb(32 38 42 / 0.8); font: 800 17px "Anybody Variable"; font-stretch: 125%; } h1 { margin: 0; font: 850 118px/0.94 "Anybody Variable"; font-stretch: 132%; letter-spacing: -0.02em; } .on { bottom: 62px; } p { margin: 26px 0 28px; font-size: 30px; line-height: 1.38; } span { display: inline-block; padding: 9px 16px 10px; border: 1.5px solid rgb(233 237 236 / 0.4); border-radius: 8px; background: rgb(20 25 28 / 0.6); font-size: 21px; line-height: 1.2; }</style><div class="me"><b>AS</b>Aditya Sidham</div><div class="on"><h1>FitForm</h1><p>A voice coach that sees every<br>rep and talks you through it.</p><span>Patent application 202421099595</span></div>');
+  const NAMES = ['It’s cleaned up', 'Is anyone there?', 'Where are your joints?', 'How far down are you?', 'Your double moves', 'The coach speaks'], shots = NAMES.map((_, i) => `data:image/webp;base64,${readFileSync(`${root}public/home/step-${i + 1}.webp`).toString('base64')}`);
+  await page.setViewportSize({ width: 1600, height: 470 }); await page.evaluate(html => { document.body.innerHTML = html; return Promise.all([...document.images].map(i => i.decode())); }, `<style>body { margin: 0; background: #161b1e; color: #e9edec; font: 600 23px/1.25 "Atkinson Hyperlegible Next Variable"; } ol { list-style: none; margin: 0; padding: 26px 26px 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 18px; } img { display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: 6px; margin-bottom: 14px; }</style><ol>${NAMES.map((n, i) => `<li><img src="${shots[i]}">${n}</li>`).join('')}</ol>`);
+  await page.screenshot({ path: `${root}../.github/readme/steps.jpg`, type: 'jpeg', quality: 86 }); console.log('../.github/readme/steps.jpg');
 }
 
 await browser.close(); await server.close(); process.exit();

@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<a href="https://adityasidham.site/fitform"><img src=".github/readme/banner.jpg" alt="FitForm. A voice coach that sees every rep and talks you through it. Patent application 202421099595. Built by Aditya Sidham." width="100%"></a>
+<a href="https://adityasidham.github.io/FitformAPP/"><img src=".github/readme/banner.jpg" alt="FitForm. A voice coach that sees every rep and talks you through it. Patent application 202421099595. Built by Aditya Sidham. A 3D athlete stands with a loaded barbell, hips red, beside a blue body in the right position" width="100%"></a>
 
 <br>
 
@@ -10,16 +10,18 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-browser-3178C6?style=flat-square&logo=typescript&logoColor=white&labelColor=0D1424)
 ![three.js](https://img.shields.io/badge/three.js-3D-E9EDEC?style=flat-square&logo=threedotjs&logoColor=white&labelColor=0D1424)
 ![MediaPipe](https://img.shields.io/badge/MediaPipe-Pose-0097A7?style=flat-square&logo=google&logoColor=white&labelColor=0D1424)
+![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-hands-8A9BA8?style=flat-square&logo=onnx&logoColor=white&labelColor=0D1424)
+![JAX](https://img.shields.io/badge/JAX-rep%20network-F5B91A?style=flat-square&labelColor=0D1424)
 ![Kokoro](https://img.shields.io/badge/Kokoro-TTS-ECE9E1?style=flat-square&labelColor=0D1424)
 ![Python](https://img.shields.io/badge/Python-prototype-3776AB?style=flat-square&logo=python&logoColor=white&labelColor=0D1424)
 
-**[Try it](https://adityasidham.site/FitformAPP/)** &nbsp;|&nbsp; **[Case study](https://adityasidham.site/fitform)** &nbsp;|&nbsp; **[Run it](#run-it)** &nbsp;|&nbsp; **[How it works](#how-it-works)** &nbsp;|&nbsp; **[Test results](#test-results)** &nbsp;|&nbsp; **[2023 prototype](#the-2023-prototype)** &nbsp;|&nbsp; **[Patent](#patent-application)**
+**[Try it](https://adityasidham.github.io/FitformAPP/)** &nbsp;|&nbsp; **[Case study](https://adityasidham.site/fitform)** &nbsp;|&nbsp; **[Run it](#run-it)** &nbsp;|&nbsp; **[How it works](#how-it-works)** &nbsp;|&nbsp; **[Test results](#test-results)** &nbsp;|&nbsp; **[2023 prototype](#the-2023-prototype)** &nbsp;|&nbsp; **[Patent](#patent-application)**
 
 </div>
 
 <br>
 
-**[Try it in your browser](https://adityasidham.site/FitformAPP/).** It's free, needs no account, and your video never leaves your device.
+**[Try it in your browser](https://adityasidham.github.io/FitformAPP/).** It's free, needs no account, and your video never leaves your device.
 
 Prop up a laptop or phone, step back, and train. A 3D athlete does what you do. FitForm counts out loud, and when something's off, the joint turns red, a blue body shows you the right way, and the coach tells you what to change.
 
@@ -27,19 +29,40 @@ Prop up a laptop or phone, step back, and train. A 3D athlete does what you do. 
 > **Coach:** One... *A little deeper*... Two. *That's the one.*
 
 <p align="center">
-  <img src=".github/readme/coach.jpg" alt="The workout screen on a wooden lifting platform. A white 3D athlete stands with a loaded barbell, hips glowing red. Beside it a blue body squats to full depth. Three white referee lights hang above, a huge number 2 fills the left side, and a small camera picture sits in the corner" width="100%">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset=".github/readme/demo.jpg">
+    <img src=".github/readme/demo.webp" alt="The workout screen in an arena. A 3D athlete with a loaded barbell copies the lifter on camera. The first squat counts. The second stops too high, so her hips turn red, a blue body steps out beside her and squats to the right depth, and the words say too shallow. The third squat is deep enough and counts" width="100%">
+  </picture>
 </p>
 
-<p align="center"><sub>The built-in demo. Red marks what was off in the last rep. Blue shows how deep to go.</sub></p>
+<p align="center"><sub>The app at work, with its own tracking, counting and corrections. FitForm's 3D athlete stands in front of the camera here, so no real person had to be filmed.</sub></p>
 
-- **With or without weight.** One switch changes the room, the exercises, the rest times and the coach's words.
+- **Sure before it starts.** Nothing moves and nothing counts until it has been 70% sure of a person for a full second. A dark picture gets cleaned up first, and if that isn't enough, the coach asks for a lamp.
+- **A camera check that helps.** A ring fills as it gets sure of you, and the coach says which way to move. If your legs go out of view later, a squat pauses and tells you, while a shoulder press keeps counting.
 - **A right way that fits you.** The blue body is built from your own pose and proportions, not a stock animation. The view swings to the angle that shows the mistake best.
+- **Three lights for every rep.** Depth, form and control, like the three referees at a lifting meet. White is good and red is a mistake. Dark means the camera couldn't tell, and FitForm says so instead of guessing.
 - **Replay while you rest.** The rep to fix plays in slow motion next to the right one. Drag through it, or look from the front, side or top.
+- **With or without weight.** One switch changes the room, the exercises, the rest times and the coach's words. Lift a barbell with the right plates on it, or a pair of dumbbells.
 - **Free mode.** Do any exercise. It learns the movement from your first few reps, counts, names the ones it knows, and compares each rep with your best.
-- **A camera check before you start.** It ticks off the parts of you it can see and says which way to move. If your legs go out of view later, a squat pauses and tells you, while a shoulder press keeps counting.
 - **As much coaching as you want.** Full coaching, numbers only, or silent with the count and corrections on screen.
 - **Hands-free between sets.** Hold one hand up for two seconds to start, resume or end your rest.
-- **Your workouts, on your device.** Repeat the last one, or delete them all.
+- **Your workouts, on your device.** A calendar, your personal bests and every set you've done. Save a copy, load it on another device, repeat the last one, or delete them all.
+
+<p align="center">
+  <img src=".github/readme/home.jpg" alt="Four moments of the home page. The athlete stands with a barbell under the words Train with your double. He stops too high, with 26 centimetres to go. A blue body shows the right depth. Then the rep counts" width="100%">
+</p>
+
+<p align="center"><sub>The home page is one squat. You scroll, he moves.</sub></p>
+
+| <img src=".github/readme/check.jpg" alt="The camera check in a sunlit gym. A 3D athlete stands where you stand, a ring around her is more than half full, and a small camera picture shows the points the tracker found" width="100%"><br><sub>The camera check. The ring fills while it gets sure of you.</sub> | <img src=".github/readme/rest.jpg" alt="The rest screen in the arena. A big number counts down the seconds. The athlete squats with red knees that cave in, next to a blue body whose knees stay out" width="100%"><br><sub>Your rest. The rep to fix, next to the right one.</sub> |
+|---|---|
+| <img src=".github/readme/results.jpg" alt="The results. 17 reps, and the advice that the knees caved in on 2 of 13 squats. For each rep there are three lights, how deep it went against a target line, and the seconds down and up" width="100%"><br><sub>The results. Pick any rep and watch it again.</sub> | <img src=".github/readme/past.jpg" alt="Past workouts. A calendar of training days, personal bests, and a chart of a lift getting heavier over seven weeks" width="100%"><br><sub>Past workouts, with made-up numbers. Nothing here leaves your device.</sub> |
+
+<p align="center">
+  <img src=".github/readme/phones.jpg" alt="Four phone screens: the camera check, a squat that was too shallow with the blue body beside the athlete, the results, and past workouts" width="100%">
+</p>
+
+<p align="center"><sub>The same app in a phone's browser.</sub></p>
 
 | With weight | Without weight |
 |---|---|
@@ -69,7 +92,7 @@ Open the address it prints. **Watch a demo** needs no camera.
 
 ### Change the voice or the words
 
-The coach's 792 recordings are already made, in the Heart voice from [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), an open speech model. To change them, edit [`voice/lines.json`](voice/lines.json) and record again. That's free too, and runs on your computer with Python 3.11 to 3.13.
+The coach's 814 recordings are already made, in the Heart voice from [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), an open speech model. To change them, edit [`voice/lines.json`](voice/lines.json) and record again. That's free too, and runs on your computer with Python 3.11 to 3.13.
 
 ```bash
 pip install -r voice/requirements.txt
@@ -83,21 +106,33 @@ Only changed lines are recorded. The first run downloads two models (about 840 M
 
 ## How it works
 
+<p align="center">
+  <img src=".github/readme/steps.jpg" alt="What happens to one camera picture, in six steps. It's cleaned up. Is anyone there? Where are your joints? How far down are you? Your double moves. The coach speaks" width="100%">
+</p>
+
 ```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 32, "padding": 10}}}%%
 flowchart LR
-    C["Camera"] --> P["MediaPipe Pose<br>33 points in 3D"]
-    P --> S["Smoothed, levelled,<br>limb lengths held"]
-    S --> A["3D athlete<br>(three.js)"]
-    S --> R["Rep and form rules,<br>or free mode"]
-    R -->|"the mistake"| B["Blue body:<br>your pose, corrected"]
-    R -->|"counts and cues"| V["Recorded clips"]
+    C["<b>Camera</b>"] --> P["<b>Body</b><br>dark pictures<br>cleaned, then<br>MediaPipe finds<br>33 points in 3D"]
+    C --> H["<b>Hands</b><br>RTMPose finds<br>21 points each"]
+    P --> S["<b>Sure of you?</b><br>70% for a full<br>second, then each<br>joint as far as it<br>can be trusted"]
+    H --> S
+    S --> A["<b>3D athlete</b><br>three.js"]
+    S --> N["<b>Rep network</b><br>trained in JAX,<br>15 readings<br>a second"]
+    N --> V["<b>Three lights</b><br>good, wrong<br>or can't tell"]
+    V --> B["<b>Blue body</b><br>your pose,<br>corrected"]
+    V --> K["<b>Coach</b><br>814 recorded<br>lines"]
 ```
 
-Everything runs in the browser. There is no server.
+Everything runs in your browser. There is no server. The trackers work in the background, each in its own worker, so the 3D stays smooth while they think.
 
-**A body that can't fall apart.** A tracker's points jitter, and its limbs change length from frame to frame. The athlete takes only directions from it and keeps its own bone lengths. Feet stay planted until the picture shows them moving.
+**Nothing leaves your device.** Google's tracking library normally reports how fast it runs and how it's used, never pictures. FitForm blocks that as well. The page may only load its own files, and a test watches a whole workout to make sure nothing is sent anywhere.
 
-**Counting that adapts to you.** For seven common exercises, a small network trained on real workout videos says how far into a rep you are, 15 times a second. A swing counts against the size of your own last few, so tired reps still count. Joint angles are only used to judge how good each rep was.
+**Sure before it trusts anything.** A tracker always gives an answer, even in an empty room. So FitForm waits until the answer has been good for a full second. After that each joint follows only as fast as the tracker is sure of it. One it can't see keeps its place on the body instead of flapping about, and legs that are out of the picture aren't drawn at all.
+
+**A body that can't fall apart.** A tracker's points jitter, and its limbs change length from frame to frame. The athlete takes only directions from it and keeps its own bone lengths. Knees, hips and backs can't bend in ways a body can't, and feet stay planted until the picture shows them moving.
+
+**Counting that adapts to you.** For seven common exercises, a small recurrent network says how far into a rep you are, 15 times a second. It was trained in JAX on real workout videos and on sets drawn by the app's own figure. It has about 32,000 weights and runs in plain TypeScript. A swing counts against the size of your own last few, so tired reps still count. Joint angles are only used to judge how good each rep was.
 
 **Counting without knowing the exercise.** Free mode turns each frame into joint angles and finds the combination that's repeating. A rep counts only if the whole body follows the same path as the ones before, so most fidgeting doesn't.
 
@@ -111,22 +146,32 @@ Everything runs in the browser. There is no server.
 
 ## Test results
 
-| What | Result | Tested on |
+The videos are real workouts from the internet, from the [RepCount](https://arxiv.org/abs/2204.01018) dataset, with labelled counts. The settings were tuned on 130 of them. Nothing was trained or tuned on the other 151, so the last column is the one to go by.
+
+| Sets counted right, within one rep | Goal | First version | Tuned on | Never seen |
+|---|---|---|---|---|
+| Squat | 75% | 47% | 67% | **83%** (15 of 18) |
+| Jumping jack | 90% | 60% | 80% | **69%** (18 of 26) |
+| Push-up | 70% | 50% | 67% | **44%** (7 of 16) |
+| Sit-up | 60% | 28% | 28% | **40%** (8 of 20) |
+| Free mode, any movement | 60% | | 51% | **60%** (90 of 151) |
+
+**Only squats reached their goal.** Free mode came to 59.6%. [PoseRAC](https://github.com/MiracleDance/PoseRAC), a published method trained for this dataset, reports 56% on the same videos, though its misses are smaller on average. Push-ups and sit-ups fell short because the tracker often loses people who are lying down. So for now they only count, with corrections off, and the app says so before you start.
+
+| What else | Result | Tested on |
 |---|---|---|
+| Wrong corrections | 6 in 1,475 squats and jumping jacks | The same videos. Every correction was checked by eye |
+| Twitches of the 3D athlete | 7 a minute, down from 62 | The six exercises with the most videos, tuned on |
+| Finding a person in a very dark room | 68% of pictures, up from 41% | 15 workout videos, with the darkness simulated |
+| Starting in an empty room | Never | The same rooms with the person painted out |
 | Coached squats | 8 of 8 reps and no false corrections, three times out of three | One real phone clip, filmed at 45 degrees and played as the camera |
-| Coached jumping jacks, within one rep | 80% of sets | 15 labelled workout videos |
-| Coached squats, within one rep | 67% of sets | 15 labelled workout videos |
-| Coached push-ups, within one rep | 61% of sets | 18 labelled workout videos |
-| Coached sit-ups, within one rep | 28% of sets | 18 labelled workout videos |
-| Wrong corrections | 3 in 599 squats and jumping jacks | The same videos, checked by eye |
-| Free mode, within one rep | 54% of sets | 130 labelled workout videos |
 | Free mode, nobody exercising | 5 reps, all at one moment | 24 minutes of simulated walking, stretching and picking things up |
 | Coached exercises on a slow machine | 85 of 88 clean sets counted right, one rep corrected by mistake | A scripted figure at 6 frames a second, with a quarter of the frames lost |
-| How closely the athlete copies you | Within 3 degrees in a typical frame, within 11 in 19 of 20 | Knees, hips, back and arms in the real clip, against the tracker |
+| How closely the athlete copies you | Within 4 degrees in a typical frame, within 12 in 19 of 20 | Knees, hips and back in the real clip, against the tracker |
 | From the coach's decision to its voice | 42 ms (median) | Headless Chromium on Linux |
 | From the camera frame to the voice | About 200 ms (median) | The same machine, which has no graphics card |
 
-**These fell short of the goals,** which were 90%, 75%, 70% and 60% for the coached exercises and 60% for free mode. So push-ups and sit-ups only count for now, with corrections off, and the app says so before you start. Settings were chosen on these same videos, so expect a bit less on new ones. A separate test set waits until the app is finished. The [full results](web/eval/README.md) show every exercise.
+The [full results](web/eval/README.md) show every exercise, every correction and how each number was measured.
 
 **The other eight coached exercises are less tested.** They and most form mistakes have only been tried with a scripted figure, and the app marks them. One camera also has to guess at depth, so expect mistakes when a limb is hidden.
 
@@ -148,7 +193,7 @@ The last one plays whole workouts in a real browser. Run `npx playwright install
 
 ## The 2023 prototype
 
-[`prototype/`](prototype) is where this started, in November 2023: a Streamlit app that counts curls on each arm, shoulder presses and squats. The work became a published Indian patent application with me as a co-applicant.
+[`prototype/`](prototype) is where this started, in November 2023: a Streamlit app that counts curls on each arm, shoulder presses and squats. I built it as one of four on a student team. The work became a published Indian patent application with me as a co-applicant.
 
 <p align="center">
   <img src=".github/readme/gallery.jpg" alt="Left: the FitForm Streamlit app with Start and Stop Detection buttons, the live webcam feed and four counters (left bicep 20, right bicep 24, shoulder 11, squat 7). Right: two frames of a shoulder press with the MediaPipe skeleton drawn over the body, at the top and bottom of the movement" width="100%">
@@ -218,6 +263,8 @@ FitformAPP/
 │   ├── public/voice/      the recorded clips
 │   ├── tools/body/        turns two Rocketbox characters into the athletes
 │   ├── tools/hands/       shrinks the hand tracker's model to a quarter
+│   ├── tools/rooms/       builds the arena's crowd and the gym with its light
+│   ├── tools/*.mjs        takes this page's pictures and films its demo
 │   ├── eval/              how well it counts, and how the rep network is trained
 │   ├── tests/             unit tests, with landmarks from a real clip
 │   └── e2e/               whole workouts in a real browser
@@ -228,7 +275,7 @@ FitformAPP/
 
 ## Credits
 
-Pose tracking is [MediaPipe](https://github.com/google-ai-edge/mediapipe), hands are tracked by RTMPose from [MMPose](https://github.com/open-mmlab/mmpose), shrunk with `web/tools/hands/small.py` and run by [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT), and the voice is [Kokoro](https://github.com/hexgrad/kokoro) (all three models Apache 2.0). The recordings are checked with NVIDIA's [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) (CC BY 4.0), run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0). The test landmarks come from a squat clip in [phone2humanoid](https://github.com/samuelogundipe/phone2humanoid) (MIT). The 3D is drawn with [three.js](https://github.com/mrdoob/three.js) (MIT), and the athletes are characters from Microsoft's [Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) library (MIT, [licence](web/public/body/LICENSE.txt)) in FitForm's kit. Free mode was tested on [RepCount](https://arxiv.org/abs/2204.01018). Type is [Anybody](https://github.com/Etcetera-Type-Co/Anybody) and [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) (OFL).
+Pose tracking is [MediaPipe](https://github.com/google-ai-edge/mediapipe), hands are tracked by RTMPose from [MMPose](https://github.com/open-mmlab/mmpose), shrunk with `web/tools/hands/small.py` and run by [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT), and the voice is [Kokoro](https://github.com/hexgrad/kokoro) (all three models Apache 2.0). The recordings are checked with NVIDIA's [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) (CC BY 4.0), run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0). The test landmarks come from a squat clip in [phone2humanoid](https://github.com/samuelogundipe/phone2humanoid) (MIT). The 3D is drawn with [three.js](https://github.com/mrdoob/three.js) (MIT), and the athletes and the crowd are characters from Microsoft's [Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) library (MIT, [licence](web/public/body/LICENSE.txt)), the athletes in FitForm's kit. The rep network was trained with [JAX](https://github.com/jax-ml/jax) (Apache 2.0) on videos from [RepCount](https://arxiv.org/abs/2204.01018), and counting was tested on others from the same set. The videos themselves aren't in this repository. Type is [Anybody](https://github.com/Etcetera-Type-Co/Anybody) and [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) (OFL).
 
 ## Author
 
