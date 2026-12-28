@@ -60,12 +60,12 @@ describe('the line-up', () => {
 });
 
 describe('numbers', () => {
-  const { coached, free, calm } = results.validation, near = (r: { clips: number; exact: number; offByOne: number }) => ({ exact: Math.round(r.exact * r.clips), within: Math.round(r.offByOne * r.clips), of: r.clips });
+  const { coached, free } = results.test, { calm } = results.validation, near = (r: { clips: number; exact: number; offByOne: number }) => ({ exact: Math.round(r.exact * r.clips), within: Math.round(r.offByOne * r.clips), of: r.clips });
   const rows = between('<table class="scores"', '</table>').split('<tr').slice(1).filter(r => /data-of/.test(r));
   test('are the measured ones, one light for every video', () => {
     const want = { 'Jumping jack': near(coached['jumping jack']), Squat: near(coached.squat), 'Push-up': near(coached['push-up']), 'Sit-up': near(coached['sit-up']), 'Free mode': near(free.all) }, got: typeof want = {} as typeof want;
     for (const r of rows) { const a = tags('tr', `<tr${r}`)[0], name = plain(/<th[^>]*>([\s\S]*?)<\/th>/.exec(r)![1]) as keyof typeof want, exact = Number(a['data-exact']), within = exact + Number(a['data-near']), of = Number(a['data-of']); got[name] = { exact, within, of }; expect(plain(r)).toContain(`${within} of ${of}`); expect(plain(r)).toContain(`${exact} exactly right, ${within - exact} one rep off, ${of - within} wrong by more`); }
-    expect(got).toEqual(want); expect(said).toContain(`all ${free.all.clips} videos`); expect(said).not.toMatch(/one light for each of 130/i); // the first four rows are some of the same videos again
+    expect(got).toEqual(want); expect(said).toContain(`all ${free.all.clips} videos`); expect(said).toMatch(/none of (them|these videos) helped/i); // these are the ones it was never tuned on
   });
   test('about twitching and the dark match too', () => {
     const six = ['push-up', 'front raise', 'jumping jack', 'squat', 'pull-up', 'sit-up'] as const, rate = (by: Record<string, { minutes: number; jumpsPerMinute: number }>) => Math.round(six.reduce((n, k) => n + by[k].jumpsPerMinute * by[k].minutes, 0) / six.reduce((n, k) => n + by[k].minutes, 0));

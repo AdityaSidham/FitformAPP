@@ -490,5 +490,261 @@
     "clear": 0
    }
   }
+ },
+ "test": {
+  "free": {
+   "all": {
+    "clips": 151,
+    "exact": 0.278,
+    "offByOne": 0.596,
+    "error": 0.337
+   },
+   "by": {
+    "bench press": {
+     "clips": 18,
+     "exact": 0.056,
+     "offByOne": 0.278,
+     "error": 0.581
+    },
+    "front raise": {
+     "clips": 18,
+     "exact": 0.333,
+     "offByOne": 0.722,
+     "error": 0.268
+    },
+    "jumping jack": {
+     "clips": 26,
+     "exact": 0.423,
+     "offByOne": 0.846,
+     "error": 0.073
+    },
+    "others": {
+     "clips": 1,
+     "exact": 0,
+     "offByOne": 0,
+     "error": 1
+    },
+    "pommel horse": {
+     "clips": 15,
+     "exact": 0,
+     "offByOne": 0,
+     "error": 0.996
+    },
+    "pull-up": {
+     "clips": 19,
+     "exact": 0.368,
+     "offByOne": 0.842,
+     "error": 0.129
+    },
+    "push-up": {
+     "clips": 16,
+     "exact": 0.313,
+     "offByOne": 0.625,
+     "error": 0.175
+    },
+    "sit-up": {
+     "clips": 20,
+     "exact": 0.2,
+     "offByOne": 0.5,
+     "error": 0.326
+    },
+    "squat": {
+     "clips": 18,
+     "exact": 0.444,
+     "offByOne": 0.778,
+     "error": 0.33
+    }
+   }
+  },
+  "names": {
+   "all": {
+    "clips": 110,
+    "right": 0.727,
+    "unsure": 0.173
+   },
+   "by": {
+    "bench press": {
+     "clips": 12,
+     "right": 0.75,
+     "unsure": 0
+    },
+    "front raise": {
+     "clips": 15,
+     "right": 0.333,
+     "unsure": 0.467
+    },
+    "jumping jack": {
+     "clips": 26,
+     "right": 0.846,
+     "unsure": 0.115
+    },
+    "pull-up": {
+     "clips": 16,
+     "right": 0.688,
+     "unsure": 0.188
+    },
+    "push-up": {
+     "clips": 14,
+     "right": 0.929,
+     "unsure": 0
+    },
+    "sit-up": {
+     "clips": 18,
+     "right": 0.722,
+     "unsure": 0.222
+    },
+    "squat": {
+     "clips": 9,
+     "right": 0.778,
+     "unsure": 0.222
+    }
+   }
+  },
+  "coached": {
+   "jumping jack": {
+    "clips": 26,
+    "exact": 0.346,
+    "offByOne": 0.692,
+    "noticed": 0.769,
+    "error": 0.129,
+    "reps": 732,
+    "corrected": 9,
+    "dropped": 0,
+    "faults": {
+     "reach": 9
+    },
+    "lit": {
+     "depth": 0.848,
+     "form": 0.78
+    }
+   },
+   "push-up": {
+    "clips": 16,
+    "exact": 0.25,
+    "offByOne": 0.438,
+    "noticed": 0.438,
+    "error": 0.212,
+    "reps": 304,
+    "corrected": 0,
+    "dropped": 0,
+    "faults": {},
+    "lit": {}
+   },
+   "sit-up": {
+    "clips": 20,
+    "exact": 0.15,
+    "offByOne": 0.4,
+    "noticed": 0.4,
+    "error": 0.387,
+    "reps": 213,
+    "corrected": 0,
+    "dropped": 0,
+    "faults": {},
+    "lit": {}
+   },
+   "squat": {
+    "clips": 18,
+    "exact": 0.667,
+    "offByOne": 0.833,
+    "noticed": 0.833,
+    "error": 0.282,
+    "reps": 146,
+    "corrected": 3,
+    "dropped": 2,
+    "faults": {
+     "lean": 1,
+     "shallow": 2
+    },
+    "lit": {
+     "depth": 0.959,
+     "form": 0.966,
+     "control": 0.918
+    }
+   }
+  },
+  "calm": {
+   "all": {
+    "clips": 151,
+    "minutes": 51.698,
+    "jumpsPerMinute": 21.742,
+    "spinsPerMinute": 0.232,
+    "degreesBehind": 11.386,
+    "impossible": 0.013
+   },
+   "by": {
+    "bench press": {
+     "clips": 19,
+     "minutes": 6.884,
+     "jumpsPerMinute": 21.499,
+     "spinsPerMinute": 0.581,
+     "degreesBehind": 15.022,
+     "impossible": 0.014
+    },
+    "front raise": {
+     "clips": 17,
+     "minutes": 5.589,
+     "jumpsPerMinute": 5.188,
+     "spinsPerMinute": 0,
+     "degreesBehind": 9.274,
+     "impossible": 0.003
+    },
+    "jumping jack": {
+     "clips": 26,
+     "minutes": 8.326,
+     "jumpsPerMinute": 44.44,
+     "spinsPerMinute": 0.601,
+     "degreesBehind": 16.173,
+     "impossible": 0.001
+    },
+    "others": {
+     "clips": 1,
+     "minutes": 0.345,
+     "jumpsPerMinute": 5.792,
+     "spinsPerMinute": 0,
+     "degreesBehind": 12.387,
+     "impossible": 0.01
+    },
+    "pommel horse": {
+     "clips": 15,
+     "minutes": 5.849,
+     "jumpsPerMinute": 74.719,
+     "spinsPerMinute": 0.342,
+     "degreesBehind": 25.412,
+     "impossible": 0.084
+    },
+    "pull-up": {
+     "clips": 19,
+     "minutes": 6.392,
+     "jumpsPerMinute": 5.007,
+     "spinsPerMinute": 0,
+     "degreesBehind": 9.278,
+     "impossible": 0.006
+    },
+    "push-up": {
+     "clips": 16,
+     "minutes": 5.997,
+     "jumpsPerMinute": 1.668,
+     "spinsPerMinute": 0.167,
+     "degreesBehind": 5.365,
+     "impossible": 0.002
+    },
+    "sit-up": {
+     "clips": 20,
+     "minutes": 6.883,
+     "jumpsPerMinute": 8.863,
+     "spinsPerMinute": 0,
+     "degreesBehind": 7.097,
+     "impossible": 0.003
+    },
+    "squat": {
+     "clips": 18,
+     "minutes": 5.434,
+     "jumpsPerMinute": 6.441,
+     "spinsPerMinute": 0,
+     "degreesBehind": 8.203,
+     "impossible": 0
+    }
+   }
+  }
  }
 }

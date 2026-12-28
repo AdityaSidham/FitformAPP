@@ -4,24 +4,43 @@ This folder measures how often FitForm counts right on real people, how calmly t
 
 ## Results
 
-The clips are the validation set of [RepCount](https://arxiv.org/abs/2204.01018): real workout videos from the internet, with labelled counts. Settings were chosen on these same clips, so expect somewhat lower numbers on new videos.
+The clips are from [RepCount](https://arxiv.org/abs/2204.01018): real workout videos from the internet, with labelled counts. There are two sets of them here:
 
-> **The test set hasn't been run on this version yet.** It's used once, when everything else is finished. An earlier version, without the rep network, got 53% within one rep there in free mode.
+- **Tuned on:** the 130 videos of its validation set. Settings were chosen on these.
+- **Never seen:** the 151 videos of its test set. This version ran on them once, on 28 December 2026, when its counting and tracking were finished, and neither was changed afterwards. An earlier version, without the rep network, had been run on them once before and got 53% within one rep in free mode. One more video in that set has no reps at all, so it isn't scored.
+
+So the last number in each table is the one to go by.
 
 ### With a coach
 
-| Exercise | Clips | Exactly right | Within one rep | Goal | Before | Reps corrected |
-|---|---|---|---|---|---|---|
-| Jumping jack | 15 | 53% | **80%** | 90% | 60% | 7 of 384 |
-| Squat | 15 | 53% | **67%** | 75% | 47% | 2 of 213 |
-| Push-up | 18 | 50% | **67%** | 70% | 50% | Off |
-| Sit-up | 18 | 11% | **28%** | 60% | 28% | Off |
+Sets counted right, within one rep:
 
-"Before" is the version that judged everyone by the same fixed angles. With 15 to 18 clips an exercise, one clip moves a number by about 6 points.
+| Exercise | Goal | First version | Tuned on | Never seen |
+|---|---|---|---|---|
+| Jumping jack | 90% | 60% | 80% (12 of 15) | **69%** (18 of 26) |
+| Squat | 75% | 47% | 67% (10 of 15) | **83%** (15 of 18) |
+| Push-up | 70% | 50% | 67% (12 of 18) | **44%** (7 of 16) |
+| Sit-up | 60% | 28% | 28% (5 of 18) | **40%** (8 of 20) |
 
-**None of the four reached its goal.** Push-ups and sit-ups only count for now, with corrections off, and the app says so before you start. Sit-ups didn't improve at all. In several of those clips the body tracker loses somebody lying down, and there's nothing left to count.
+Exactly right on the never seen videos: jumping jacks 35%, squats 67%, push-ups 25%, sit-ups 15%. The first version judged everyone by the same fixed angles, and was measured on the tuned on videos. With 15 to 26 clips an exercise, one clip moves a number by 4 to 7 points.
 
-**Squats and jumping jacks still get corrections,** because the corrections themselves are rarely wrong. All 9 it gave in these 597 reps were checked by eye. Six were fair: the arms only came up to the shoulders. Three weren't: somebody walking about between reps, a cut in the video, and somebody starting another exercise. This can't show how many real mistakes it misses, because nobody has labelled those.
+**Only squats reached their goal.** Push-ups and sit-ups only count for now, with corrections off, and the app says so before you start. In several of those clips the body tracker loses somebody lying down, and there's nothing left to count.
+
+### Corrections
+
+Squats and jumping jacks get corrections. These are all the reps it corrected:
+
+| | Tuned on | Never seen |
+|---|---|---|
+| Jumping jack | 7 of 384 reps | 9 of 732 |
+| Squat | 2 of 213 | 3 of 146 |
+| Fair, checked by eye | 6 of 9 | 9 of 12 |
+
+The fair ones were jumping jacks with the arms only up to the shoulders, and one squat folded right down to the floor. The six wrong ones, out of 1,475 reps, weren't reps at all: three times somebody was walking about, picking something up or stepping under the bar, once somebody started another exercise, and twice the video itself was cut in the middle of a movement.
+
+This can't show how many real mistakes it misses, because nobody has labelled those.
+
+The three lights only judge what the camera can show. On the never seen videos, depth could be judged in 96% of squats and 85% of jumping jacks, form in 97% and 78%, and control in 92% of squats. For the rest the light stays dark.
 
 **The other eight exercises have no labelled videos here.** Deadlift, press, curl, row, lunge, lateral raise, bridge and plank have only been tested with a scripted figure. The app marks them as less tested.
 
@@ -29,34 +48,34 @@ The clips are the validation set of [RepCount](https://arxiv.org/abs/2204.01018)
 
 Free mode counts any movement, without being told which one.
 
-| Exercise | Clips | Exactly right | Within one rep |
-|---|---|---|---|
-| Front raise | 19 | 47% | 74% |
-| Jumping jack | 15 | 47% | 73% |
-| Squat | 15 | 47% | 73% |
-| Push-up | 18 | 56% | 67% |
-| Pull-up | 14 | 29% | 50% |
-| Battle rope | 3 | 0% | 33% |
-| Sit-up | 18 | 6% | 33% |
-| Bench press | 13 | 15% | 31% |
-| Pommel horse | 15 | 0% | 0% |
-| **All** | **130** | **31%** | **51%** |
+| Exercise | Tuned on: clips | Within one rep | Never seen: clips | Exactly right | Within one rep |
+|---|---|---|---|---|---|
+| Jumping jack | 15 | 73% | 26 | 42% | **85%** |
+| Pull-up | 14 | 50% | 19 | 37% | **84%** |
+| Squat | 15 | 73% | 18 | 44% | **78%** |
+| Front raise | 19 | 74% | 18 | 33% | **72%** |
+| Push-up | 18 | 67% | 16 | 31% | **63%** |
+| Sit-up | 18 | 33% | 20 | 20% | **50%** |
+| Bench press | 13 | 31% | 18 | 6% | **28%** |
+| Pommel horse | 15 | 0% | 15 | 0% | **0%** |
+| Something else | 3 | 33% | 1 | 0% | **0%** |
+| **All** | **130** | **51%** | **151** | **28%** | **60%** |
 
-The version before the person check got 54% here, which is four clips more. On the 743 training clips the two are the same, 71%, so the change is most likely luck. It still falls short of 60%, the figure reported for [PoseRAC](https://arxiv.org/abs/2308.08632), a pose-based method trained on this dataset.
+The goal was 60%, and 90 of 151 is 59.6%. [PoseRAC](https://github.com/MiracleDance/PoseRAC), a pose-based method trained for this dataset, reports 56% on the same test set. It still misses by less on average: its mean error is 0.24 of the true count, and FitForm's is 0.34.
 
 Some of these clips are harder than a normal session. They cut between angles, show other people, and hide the lifter behind benches. The tracker often can't follow a gymnast on a pommel horse or somebody lying on a bench, and FitForm can only count what the tracker sees.
 
-It also says what you're doing once it's sure. Of the 93 sets it counted in these seven movements, it named 77% right and 6% wrong. The rest it called "Your movement".
+It also says what you're doing once it's sure. Of the 110 never seen sets it counted in these seven movements, it named 73% right and 10% wrong. The rest it called "Your movement". On the tuned on videos that was 77% right and 6% wrong, of 93.
 
-| Movement | Sets counted | Named right | Not sure | Wrong |
+| Movement, never seen | Sets counted | Named right | Not sure | Wrong |
 |---|---|---|---|---|
-| Push-up | 18 | 94% | 6% | 0% |
-| Sit-up | 12 | 92% | 0% | 8% |
-| Jumping jack | 15 | 80% | 20% | 0% |
-| Squat | 12 | 75% | 17% | 8% |
-| Front raise | 17 | 65% | 24% | 12% |
-| Pull-up | 11 | 64% | 18% | 18% |
-| Bench press | 8 | 63% | 38% | 0% |
+| Push-up | 14 | 93% | 0% | 7% |
+| Jumping jack | 26 | 85% | 12% | 4% |
+| Squat | 9 | 78% | 22% | 0% |
+| Bench press | 12 | 75% | 0% | 25% |
+| Sit-up | 18 | 72% | 22% | 6% |
+| Pull-up | 16 | 69% | 19% | 13% |
+| Front raise | 15 | 33% | 47% | 20% |
 
 ### How calmly the athlete moves
 
@@ -72,7 +91,9 @@ A body tracker is often wrong about an arm it can't see, and the wrong answer ch
 | Sit-up | 145 | **18** | 11.0 | 0 | 5.0% | 1.8% |
 | **These six** | **62** | **7** | **6.5** | **0** | **2.3%** | **0.6%** |
 
-"Before" is the version that trusted every joint the same. The price is delay: on joints the tracker is sure of, the athlete is 9.8° behind it on average, and was 9.1° before.
+These are the tuned on videos, and "before" is the version that trusted every joint the same. The price is delay: on joints the tracker is sure of, the athlete is 9.8° behind it on average, and was 9.1° before.
+
+On the never seen videos the same six come to 14 jumps a minute. More than half of those are in one clip of jumping jacks at over two reps a second, where real movement looks like a jump to this measure. Without that clip it's 6.
 
 Three things did this. Nothing moves until it has been at least 70% sure of a person for a full second. After that each joint follows only as fast as the tracker is sure of it. And knees, hips and the back can't bend in ways a body can't.
 
@@ -111,7 +132,7 @@ The rep network was trained on people drawn by the same simulator, with differen
 
 A small network reads the body 15 times a second and says how far into a rep you are. It's two networks averaged, each with a layer of 40, a memory of 48 and one pair of outputs for each of seven exercises. They were trained on RepCount's training videos and on sets drawn by the app's own figure. [`model/`](model) has the training code. The weights are in [`reps.json`](../src/engine/reps.json).
 
-A bigger body tracker didn't help. On 43 validation clips in free mode, MediaPipe's 31 MB model got 40% within one rep. The 9 MB model the site uses got 49%. That was measured before the rep network.
+A bigger body tracker didn't help. On 43 of the tuned on clips in free mode, MediaPipe's 31 MB model got 40% within one rep. The 9 MB model the site uses got 49%. That was measured before the rep network.
 
 ## Run it
 

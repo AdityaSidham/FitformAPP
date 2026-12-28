@@ -122,21 +122,21 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
   <section class="results" id="results" data-ground="dark" aria-labelledby="results-title">
     <div class="text">
       <h2 id="results-title">How often is it right?</h2>
-      <p>Each light is one count of a real workout video. White is right or one rep off, red is wrong by more. Free mode had to count all 130 videos without being told the exercise.</p>
-      <p>Sit-ups are the weak spot. It still loses people who lie down, so sit-ups and push-ups only count for now, with corrections off.</p>
+      <p>Each light is one count of a real workout video it had never seen. White is right or one rep off, red is wrong by more. Free mode had to count all 151 videos without being told the exercise.</p>
+      <p>Lying down is the weak spot. It often loses people on the floor, so push-ups and sit-ups only count for now, with corrections off.</p>
       <p>Your double’s twitches fell from 62 a minute to 7. In a simulated, very dark room it finds the person in 68% of pictures, up from 41%, and empty rooms never started it.</p>
-      <p class="fine">These same videos helped choose the settings, so expect a bit less on new ones. <a href="https://github.com/AdityaSidham/FitformAPP/blob/master/web/eval/README.md">Read every result and how it was measured</a></p>
+      <p class="fine">None of these videos helped build or tune it. <a href="https://github.com/AdityaSidham/FitformAPP/blob/master/web/eval/README.md">Read every result and how it was measured</a></p>
     </div>
     <div class="board">
-      <table class="scores">
+      <table class="scores" role="table">
         <caption class="unseen">Videos counted right, with a coach and in free mode</caption>
-        <thead class="unseen"><tr><th scope="col">Exercise</th><th scope="col">Videos</th><th scope="col">Within one rep</th></tr></thead>
-        <tbody>
-        <tr data-exact="8" data-near="4" data-of="15"><th scope="row">Jumping jack</th><td class="lights"><span class="unseen">8 exactly right, 4 one rep off, 3 wrong by more</span></td><td class="so">12 of 15</td></tr>
-        <tr data-exact="8" data-near="2" data-of="15"><th scope="row">Squat</th><td class="lights"><span class="unseen">8 exactly right, 2 one rep off, 5 wrong by more</span></td><td class="so">10 of 15</td></tr>
-        <tr data-exact="9" data-near="3" data-of="18"><th scope="row">Push-up</th><td class="lights"><span class="unseen">9 exactly right, 3 one rep off, 6 wrong by more</span></td><td class="so">12 of 18</td></tr>
-        <tr data-exact="2" data-near="3" data-of="18"><th scope="row">Sit-up</th><td class="lights"><span class="unseen">2 exactly right, 3 one rep off, 13 wrong by more</span></td><td class="so">5 of 18</td></tr>
-        <tr data-exact="40" data-near="26" data-of="130"><th scope="row">Free mode</th><td class="lights"><span class="unseen">40 exactly right, 26 one rep off, 64 wrong by more</span></td><td class="so">66 of 130</td></tr>
+        <thead class="unseen" role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Exercise</th><th scope="col" role="columnheader">Videos</th><th scope="col" role="columnheader">Within one rep</th></tr></thead>
+        <tbody role="rowgroup">
+        <tr role="row" data-exact="9" data-near="9" data-of="26"><th scope="row" role="rowheader">Jumping jack</th><td role="cell" class="lights"><span class="unseen">9 exactly right, 9 one rep off, 8 wrong by more</span></td><td role="cell" class="so">18 of 26</td></tr>
+        <tr role="row" data-exact="12" data-near="3" data-of="18"><th scope="row" role="rowheader">Squat</th><td role="cell" class="lights"><span class="unseen">12 exactly right, 3 one rep off, 3 wrong by more</span></td><td role="cell" class="so">15 of 18</td></tr>
+        <tr role="row" data-exact="4" data-near="3" data-of="16"><th scope="row" role="rowheader">Push-up</th><td role="cell" class="lights"><span class="unseen">4 exactly right, 3 one rep off, 9 wrong by more</span></td><td role="cell" class="so">7 of 16</td></tr>
+        <tr role="row" data-exact="3" data-near="5" data-of="20"><th scope="row" role="rowheader">Sit-up</th><td role="cell" class="lights"><span class="unseen">3 exactly right, 5 one rep off, 12 wrong by more</span></td><td role="cell" class="so">8 of 20</td></tr>
+        <tr role="row" data-exact="42" data-near="48" data-of="151"><th scope="row" role="rowheader">Free mode</th><td role="cell" class="lights"><span class="unseen">42 exactly right, 48 one rep off, 61 wrong by more</span></td><td role="cell" class="so">90 of 151</td></tr>
         </tbody>
       </table>
       <ul class="key" aria-hidden="true"><li><i data-is="exact"></i>Exactly right</li><li><i data-is="near"></i>One rep off</li><li><i data-is="wrong"></i>Wrong by more</li></ul>
