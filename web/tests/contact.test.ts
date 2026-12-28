@@ -6,6 +6,7 @@ import { PEAK, film, partway, perform, pose } from '../src/engine/figure';
 import type { Frame } from '../src/engine/geometry';
 import { Skeleton, type Build } from '../src/engine/skeleton';
 import { Mirror } from '../src/engine/track';
+import { hold } from '../src/scene/hold';
 import { copyPosture } from '../src/scene/show';
 import { around, carry } from './carry';
 import { squatClip } from './clip';
@@ -42,6 +43,18 @@ describe('the weight and the body', () => {
     const got = mirrored(build, frames, ex, how, start);
     expect(most(got, 'inside')).toBeLessThan(0.5); expect(most(got, 'under')).toBeLessThan(0.1);
     if (how !== 'back') { expect(most(got, 'off')).toBeLessThan(0.5); expect(slide(got)).toBeLessThan(1); }
+  });
+  it.each(BUILDS)('%s: a bar on the back lies level, with the shoulders under it, however far the camera tips them', build => {
+    const sk = new Skeleton(build), about = around(sk, skins[build], 'squat', 'back', 60), deg = 180 / Math.PI;
+    for (const k of [0, 0.5, 1]) for (const tip of [-0.4, -0.1, 0.1, 0.4]) {
+      const pts = pose(partway('squat', k, { peak: PEAK.squat })).map(q => new Vector3(...q)), hips = pts[23].clone().add(pts[24]).multiplyScalar(0.5); // the shoulders and arms, tipped sideways round the hips
+      pts.forEach((q, i) => { if (i < 23) q.sub(hips).applyAxisAngle(new Vector3(0, 0, 1), tip).add(hips); });
+      const p = sk.solve(pts), seen = Math.asin(new Vector3(1, 0, 0).applyQuaternion(p.turn.chest).y) * deg, bar = hold(sk, p, 'back', about)[0], slope = (way: Vector3) => Math.asin(way.y) * deg, tilt = slope(new Vector3(1, 0, 0).applyQuaternion(bar.turn)), shoulders = slope(p.at['upperArm.L'].clone().sub(p.at['upperArm.R']).normalize());
+      const at = `down ${k}, tipped ${(tip * deg).toFixed(0)} degrees`; expect(Math.abs(seen), at).toBeGreaterThan(4);
+      expect(Math.abs(tilt), at).toBeLessThan(5); expect(Math.abs(shoulders - tilt), at).toBeLessThan(3); expect(tilt * tip, at).toBeGreaterThan(0); // still a little the way they tip
+      for (const s of ['L', 'R'] as const) expect(sk.held(p, s).distanceTo(bar.at.clone().addScaledVector(new Vector3(1, 0, 0).applyQuaternion(bar.turn), (s === 'L' ? 1 : -1) * sk.rest['upperArm.L'].x * 1.95)), at).toBeLessThan(0.02);
+      const body = bodies[build]; body.follow(p); expect(body.depth({ at: bar.at, axis: new Vector3(1, 0, 0).applyQuaternion(bar.turn), size: 0.0146 }) * 100, at).toBeLessThan(0.5);
+    }
   });
   it.each(BUILDS)('%s: a real squat with a bar and with dumbbells', build => {
     for (const how of ['back', 'each'] as const) expect(most(mirrored(build, squatClip(), 'squat', how, 20), 'inside'), how).toBeLessThan(0.5);

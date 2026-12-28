@@ -34,6 +34,8 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const square = (way: Vector3, axis: Vector3) => way.clone().addScaledVector(axis, -way.dot(axis)).normalize();
 /** A bar isn't perfectly level, but nobody holds it steeper than this. */
 const TILT = Math.sin((10 * Math.PI) / 180);
+/** On your back it stays closer to level still, whatever the camera makes of your shoulders. */
+const TIP = (4 * Math.PI) / 180;
 /** And nobody swings it further round than this. */
 const TURN = (35 * Math.PI) / 180;
 
@@ -67,6 +69,7 @@ export class Steady {
 
 export function hold(sk: Skeleton, p: Posture, how: Hold, { skin, wide = 0.27, floor = 0, close = false, bent = false, curl, ends = { size: 0.07, out: 0.09 } }: Around = {}): Held[] {
   if (how === 'none') { SIDES.forEach(s => fingers(sk, p, s, sk.pressing(p, s) ? -1 : 0.12 + 0.8 * (curl?.[s] ?? 0))); return []; }
+  if (how === 'back') sk.level(p, TIP);
   const { chest, ahead, left } = facing(p); let out: Held[];
   skin?.follow(p);
   if (paired(how)) {

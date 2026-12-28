@@ -255,6 +255,15 @@ export class Skeleton {
   /** The middle of each closed hand. */
   held({ at, turn }: Posture, s: Side): Vector3 { return this.hollow(s).applyQuaternion(turn[`hand.${s}` as BoneName]).add(at[`hand.${s}` as BoneName]); }
 
+  /** Brings the shoulders nearly level, as a bar lying across them does. The arms come along, and the head stays as it is. `most` is in radians. */
+  level({ at, turn, stretch }: Posture, most: number) {
+    const now = LEFT.clone().applyQuaternion(turn.chest), slope = most * Math.tanh(Math.asin(clamp(now.y, -1, 1)) / most), flat = now.clone().setY(0); if (flat.lengthSq() < 1e-6) return;
+    const fix = new Quaternion().setFromUnitVectors(now, flat.setLength(Math.cos(slope)).setY(Math.sin(slope)));
+    turn.spine = new Quaternion().slerp(fix, 0.5).multiply(turn.spine); turn.chest = fix.clone().multiply(turn.chest); turn.neck = blend(turn.chest, turn.head, 0.45);
+    for (const s of ['L', 'R'] as Side[]) for (const n of ['clavicle', 'upperArm', 'upperArm2', 'foreArm', 'foreArm2', 'hand']) { const b = `${n}.${s}` as BoneName; turn[b] = fix.clone().multiply(turn[b]); }
+    this.place(at, turn, stretch, this.shape, at.hips.clone());
+  }
+
   /** Turns the hands to grip something without moving the arms. */
   grasp(posture: Posture, grip: Partial<Record<Side, Grip>>) {
     const { at, turn, stretch } = posture;
