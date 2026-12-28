@@ -35,8 +35,11 @@ export class Player {
 
   constructor() { this.out.connect(this.ctx.destination); }
 
-  /** Call from a click. Browsers keep sound off until then. */
-  async unlock() { await this.ctx.resume(); }
+  /** Call from a click. Browsers keep sound off until then. If they don't take this for one, the next press turns it on, and nobody waits for it. */
+  async unlock() {
+    await Promise.race([this.ctx.resume(), new Promise(r => setTimeout(r, 600))]);
+    if (this.ctx.state !== 'running') for (const press of ['pointerdown', 'keydown']) addEventListener(press, () => { void this.ctx.resume(); }, { once: true });
+  }
   has(line: string) { return this.clips.has(line); }
   get talking() { return this.busy || this.queue.length > 0; }
 

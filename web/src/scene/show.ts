@@ -18,6 +18,7 @@ export const lying = (ex: ExerciseId) => LYING.has(ex);
 
 /** A rep that's directed from outside, like the home page does as you scroll. `k` is how far down the athlete is; the rest goes from 0, hidden, to 1. */
 export interface Scene { k: number; /** Points on the joints. */ found: number; /** Hips marked as wrong. */ red: number; /** The blue body, at the bottom of the rep. */ blue: number }
+export interface Levels { hip: number; knee: number; left: number }
 /** One moment of a rep that has been kept for the replay. */
 export interface Moment { t: number; p: Posture }
 export interface Fix { fault: FaultId; exercise: ExerciseId; rep: Rep; usual: number }
@@ -100,24 +101,30 @@ export class Show {
   onReplay: (at: number) => void = () => {};
   /** How bent the athlete is now, 0 to 1. The opening's letters follow it. */
   effort = 0;
-  private gone = false;
+  /** Nobody on the platform, only the bar. */
+  empty = false;
+  private gone = false; private still = false;
 
   static async make(canvas: HTMLCanvasElement, build: Build, calm: boolean, quality?: Quality, sharp?: boolean, room: Room = 'hall'): Promise<Show> {
-    const show = new Show(new Stage(canvas, quality, sharp, calm), calm);
+    const show = new Show(new Stage(canvas, quality, sharp, calm)); show.still = calm;
     await Promise.all([show.cast(build), show.stage.prepare(room)]); show.stage.enter(room, true); await show.stage.warm();
     return show;
   }
-  private constructor(stage: Stage, readonly calm: boolean) {
+  private constructor(stage: Stage) {
     this.stage = stage; stage.floor.add(this.weight.group, this.blue, this.dots.group);
     this.weight.landed = (at, wide) => stage.puff(at, wide);
   }
+
+  /** Less motion, for people who ask for it. They can change their mind while the page is open. */
+  get calm() { return this.still; }
+  set calm(on: boolean) { this.still = this.stage.calm = on; }
 
   /** Changes who's on stage. */
   async cast(build: Build) {
     if (this.hero?.build === build) return;
     const next = await Athlete.make({ build });
     if (this.hero) this.stage.floor.remove(this.hero.group);
-    if (this.ghost) { this.stage.floor.remove(this.ghost.group); this.ghost = null; }
+    if (this.ghost) { this.stage.floor.remove(this.ghost.group); this.ghost = null; } this.guided = null; this.loading = null;
     this.hero = next; this.skin = next.body(); this.sk = new Skeleton(build); this.ghostSk = new Skeleton(build); this.now = null;
     this.stage.floor.add(next.group);
   }
@@ -139,11 +146,11 @@ export class Show {
     if (!to && this.scene) { this.blue.visible = false; this.blue.clear(); this.guided = null; if (this.ghost) this.ghost.show = 0; }
     this.scene = to; this.act.at = to?.k; if (to) this.marks = SHOW.shallow.marks;
   }
-  /** How far down the page the hip and the knee are, from 0 at the top to 1. A squat is deep enough once the hip is under the knee. */
-  get levels(): { hip: number; knee: number } | null {
+  /** How far down the page the hip and the knee are, from 0 at the top to 1, and how many metres the hip still has to go. A squat is deep enough once the hip is under the knee. */
+  get levels(): Levels | null {
     const p = this.now, cam = this.stage.camera; if (!p) return null;
-    const down = (a: BoneName, b: BoneName) => (1 - p.at[a].clone().add(p.at[b]).multiplyScalar(0.5).project(cam).y) / 2;
-    return { hip: down('thigh.L', 'thigh.R'), knee: down('shin.L', 'shin.R') };
+    const between = (a: BoneName, b: BoneName) => p.at[a].clone().add(p.at[b]).multiplyScalar(0.5), hip = between('thigh.L', 'thigh.R'), knee = between('shin.L', 'shin.R'), left = hip.y - knee.y, down = (v: Vector3) => (1 - v.project(cam).y) / 2;
+    return { hip: down(hip), knee: down(knee), left };
   }
   /** Sinks to the bottom and waits there a moment, so you can see how deep that is. */
   linger() { this.dwell = 1.4; }
@@ -159,7 +166,7 @@ export class Show {
 
   /** Marks what's wrong in red and brings out the blue body. Null puts it away. */
   correct(fix: Fix | null, swing = true) {
-    if (fix && !this.ghost && !this.loading) { this.loading = Athlete.make({ build: this.hero.build, ghost: true }).then(g => { this.ghost = g; g.show = 0; this.stage.floor.add(g.group); this.loading = null; }); }
+    if (fix) void this.summon().catch(e => { console.warn('blue body:', e); });
     if (fix) { this.marks = SHOW[fix.fault].marks; this.blue.clear(); this.blue.add(blueprint(this.weight)); if (!this.fix) { this.ghostAt = null; this.out = 0; } }
     this.fix = fix;
     if (swing) this.look(fix ? SHOW[fix.fault].view : 'mirror');
@@ -167,13 +174,19 @@ export class Show {
   /** How the two bodies share the picture: metres apart, and how the view makes room for both. */
   pair = { apart: 0.98, aside: -0.1, far: 1.16 };
   private loading: Promise<void> | null = null;
-  /** Everything the correction needs, ready before the first mistake. */
-  async prepare() { if (!this.ghost && !this.loading) this.correct({ fault: 'shallow', exercise: 'squat', rep: {} as Rep, usual: Infinity }, false); await this.loading; this.fix = null; this.blue.clear(); }
+  private summon(): Promise<void> {
+    const { build } = this.hero;
+    return (this.loading ??= Athlete.make({ build, ghost: true }).then(g => { if (this.hero.build !== build) return; this.ghost = g; g.show = 0; this.stage.floor.add(g.group); }).catch(e => { this.loading = null; throw e; }));
+  }
+  /** Everything the blue body needs, ready before it's first shown. */
+  async prepare() { const first = !this.ghost; await this.summon(); if (this.scene) this.guide(0, true); if (first) await this.stage.warm(); }
 
   /* Where you see it from */
 
   /** The usual view for this screen. */
   view(base: Partial<View>, quick = false) { this.base = base; this.spin = this.tiltBy = 0; this.aim(quick || this.calm); }
+  /** Follows somebody else's view from moment to moment. Turning by hand still works, and wears off by `fade`. */
+  follow(base: Partial<View>, fade: number) { this.base = base; this.spin *= 1 - fade; this.tiltBy *= 1 - fade; this.aim(false); }
   look(angle: Angle) { this.angle = angle; this.spin = this.tiltBy = 0; this.aim(this.calm); }
   /** Turned by hand. */
   orbit(dx: number, dy: number) { this.spin += dx * 0.35; this.tiltBy = clamp(this.tiltBy + dy * 0.2, -6, 55); this.aim(false); }
@@ -204,6 +217,7 @@ export class Show {
 
   tick(dt: number) {
     if (this.gone || !this.sk) return;
+    if (this.empty) { this.vacate(dt); this.stage.draw(dt); return; }
     const goal = this.goal(dt);
     if (goal) {
       // Everything glides from one posture to the next, so a new exercise or a cut never jumps.
@@ -219,6 +233,12 @@ export class Show {
     }
     if (this.script && !this.script(dt)) this.script = null;
     this.stage.draw(dt);
+  }
+  /** The bar lies on the platform, waiting for somebody. */
+  private vacate(dt: number) {
+    const { bar, size } = this.weight, tall = rimOf(size), z = 0.12; bar.tick(dt); bar.group.visible = true; bar.group.position.set(0, tall, z); bar.group.quaternion.identity(); bar.group.scale.setScalar(1);
+    this.hero.group.visible = this.blue.visible = this.dots.group.visible = false; if (this.ghost) this.ghost.show = 0;
+    this.stage.ground([-0.78, 0.78].map(x => [new Vector3(x, 0.03, z), 0.12]));
   }
   /** The skeleton with the proportions of whoever is on stage now. */
   private get body(): Skeleton { return this.act.kind === 'mirror' ? this.act.mirror.sk : this.sk; }
@@ -291,7 +311,7 @@ export class Show {
     } else hold(sk, p, 'none', a.kind === 'mirror' ? { curl: a.mirror.curl } : {});
     if (!this.script) this.weight.tick(dt, wanted, held, this.calm);
     this.held = held;
-    this.hero.pose(p); this.hero.eyes = this.calm ? 0 : this.blink(dt);
+    this.hero.group.visible = true; this.hero.pose(p); this.hero.eyes = this.calm ? 0 : this.blink(dt);
     this.hero.legs = a.kind === 'mirror' ? a.mirror.legs : 1; if (this.ghost) this.ghost.legs = a.kind === 'mirror' ? a.mirror.legs : 1;
     this.closer(a.kind === 'mirror' && a.mirror.legs < 0.5 ? { at: p.at.chest.y, flat: Math.abs(new Vector3(0, 1, 0).applyQuaternion(p.turn.chest).y) < 0.6 } : null);
 
@@ -313,9 +333,9 @@ export class Show {
   private hero_(b: BoneName) { return this.sk.rest[b]; }
 
   /** The blue body waits at the bottom of the rep, in the athlete's own place, for them to sink into it. */
-  private guide(show: number) {
+  private guide(show: number, ready = false) {
     const g = this.ghost, a = this.act; if (!g || a.kind !== 'perform') return;
-    g.show = show; this.blue.visible = show > 0.02 && a.load.how !== 'none'; if (show < 0.02) return;
+    g.show = show; this.blue.visible = show > 0.02 && a.load.how !== 'none'; if (show < 0.02 && !ready) return;
     const key = `${this.hero.build} ${a.exercise} ${a.load.how} ${a.load.kg}`;
     if (this.guided?.key !== key) { const at = this.act_(a.exercise, 1, a.depth, a.load.how), held = hold(this.sk, at, a.load.how, this.around(0, at, this.sk)); this.guided = { key, at, held }; this.blue.clear(); this.blue.add(blueprint(this.weight)); }
     g.group.position.set(0, 0, 0); this.blue.position.set(0, 0, 0); g.pose(this.guided.at);
@@ -325,7 +345,7 @@ export class Show {
   private shadow(dt: number, p: Posture, held: Held[]) {
     const g = this.ghost, sk = this.ghostSk, a = this.act;
     this.out += ((this.fix && g ? 1 : 0) - this.out) * near(this.calm ? 60 : 3.6, dt);
-    if (!g) return;
+    if (!g) { this.blue.visible = false; return; } // it's still on its way
     if (this.out < 0.02 && !this.fix) { g.show = 0; this.blue.visible = false; return; }
     const source = a.kind === 'mirror' ? a.mirror.target : this.now;
     if (this.fix && source && (a.kind !== 'mirror' || source !== this.from)) {

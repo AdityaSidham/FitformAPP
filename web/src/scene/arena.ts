@@ -26,11 +26,11 @@ export class Arena implements Place {
   readonly ready: Promise<void>;
   private own: Own = { uSide: { value: 1 }, uLit: { value: 1 } };
   private crowd = { uCheer: { value: 0 }, uUp: { value: 0 } }; private beams: ShaderMaterial[] = [];
-  private led: { uText: IUniform<Texture>; uTone: IUniform<Color>; uPower: IUniform<number>; uSlide: IUniform<number> };
+  private led: { uText: IUniform<Texture>; uTone: IUniform<Color>; uPower: IUniform<number>; uSlide: IUniform<number>; uQuiet: IUniform<number> };
   private goal = TONES.calm; private back = 0; private words = ''; private wood: IUniform<Texture> = { value: Object.assign(new DataTexture(new Uint8Array([188, 134, 80, 255]), 1, 1), { colorSpace: SRGBColorSpace, needsUpdate: true }) };
 
-  constructor(private shared: Shared, private sharp: number, private many: { rows: number; share: number }, private calm: boolean) {
-    this.led = { uText: { value: this.letters('FitForm') }, uTone: { value: TONES.calm[0].clone() }, uPower: { value: TONES.calm[1] }, uSlide: { value: 0 } };
+  constructor(private shared: Shared, private sharp: number, private many: { rows: number; share: number }, public calm: boolean) {
+    this.led = { uText: { value: this.letters('FitForm') }, uTone: { value: TONES.calm[0].clone() }, uPower: { value: TONES.calm[1] }, uSlide: { value: 0 }, uQuiet: { value: 0 } };
     this.group.visible = false; this.group.add(this.floor(), this.bowl(), this.sign(), ...this.lamps());
     this.ready = this.load().catch(e => { console.warn('arena:', e); }); // it works without people too
     void document.fonts?.ready.then(() => this.write(this.words || 'FitForm', true));
@@ -136,8 +136,8 @@ export class Arena implements Place {
   private sign() {
     const m = new ShaderMaterial({
       side: BackSide, uniforms: { ...this.shared, ...this.own, ...this.led },
-      vertexShader: 'varying vec3 vAt; varying vec2 vUv2; void main() { vAt = (modelMatrix * vec4(position, 1.)).xyz; vUv2 = uv; gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.); }',
-      fragmentShader: `${RING} uniform sampler2D uText; uniform vec3 uTone; uniform float uPower, uSlide; varying vec2 vUv2; void main() { float chalk = ring(); float k = texture2D(uText, vec2((1. - vUv2.x) * 4. + uSlide, vUv2.y)).r; gl_FragColor = vec4(mix((vec3(.010, .012, .014) + uTone * uPower * (k + .012)) * uLit, vec3(.93), chalk), 1.); ${FINISH} }`,
+      vertexShader: 'varying vec3 vAt; varying vec2 vUv2; varying vec2 vSeen; void main() { vAt = (modelMatrix * vec4(position, 1.)).xyz; vUv2 = uv; gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.); vSeen = gl_Position.xw; }',
+      fragmentShader: `${RING} uniform sampler2D uText; uniform vec3 uTone; uniform float uPower, uSlide, uQuiet; varying vec2 vUv2; varying vec2 vSeen; void main() { float chalk = ring(); float k = texture2D(uText, vec2((1. - vUv2.x) * 4. + uSlide, vUv2.y)).r; if (uQuiet > 0.) k *= smoothstep(uQuiet - .08, uQuiet + .08, vSeen.x / vSeen.y * .5 + .5); gl_FragColor = vec4(mix((vec3(.010, .012, .014) + uTone * uPower * (k + .012)) * uLit, vec3(.93), chalk), 1.); ${FINISH} }`,
     });
     const o = new Mesh(new CylinderGeometry(EDGE - 0.02, EDGE - 0.02, SIGN[1] - SIGN[0], 128, 1, true), m); o.position.y = (SIGN[0] + SIGN[1]) / 2;
     return o;
@@ -152,6 +152,8 @@ export class Arena implements Place {
   }
   /** Changes what the sign says. */
   write(text: string, again = false) { if (text === this.words && !again) return; this.words = text; this.led.uText.value.dispose(); this.led.uText.value = this.letters(text); }
+  /** Leaves this much of the picture free of writing, from the left, because the page's own words are there. 0 to 1. */
+  set quiet(share: number) { this.led.uQuiet.value = share; }
   /** Lights the sign up for a moment, and gets some of the people on their feet: 0 nobody, 1 everybody. */
   react(tone: Tone, cheer = 0) { this.goal = TONES[tone]; this.back = tone === 'calm' ? 0 : 1.1 + cheer * 1.6; this.wanted = this.calm ? 0 : cheer; }
   private wanted = 0;

@@ -9,12 +9,23 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="FitForm: train with your double">
 <meta property="og:description" content="A 3D athlete copies you through your camera, counts your reps out loud and shows you the right way when you slip.">
-<meta property="og:url" content="https://adityasidham.site/FitformAPP/">
-<meta property="og:image" content="https://adityasidham.site/FitformAPP/preview.jpg">
+<meta property="og:url" content="https://adityasidham.github.io/FitformAPP/">
+<meta property="og:image" content="https://adityasidham.github.io/FitformAPP/preview.jpg">
+<meta property="og:image:alt" content="A 3D athlete squats under a loaded bar in an arena, beside the words Train with your double">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%231d5fd1'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23e9edec' stroke-width='1.6'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23e9edec'/%3E%3C/svg%3E">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/anybody/files/anybody-latin-standard-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2">
+<script>
+// Before anything is drawn: a wide window and a mouse get the version that follows the scroll, unless you've asked for less motion. home.ts keeps this up to date.
+window.GATES = ['(max-width: 760px)', '(orientation: portrait) and (max-width: 1024px)', '(orientation: portrait) and (pointer: coarse)', '(orientation: landscape) and (pointer: coarse) and (max-height: 560px)', '(prefers-reduced-motion: reduce)'];
+if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.scrolls = '';
+</script>
 </head>
-<body data-view="hello" data-room="studio" data-big="athlete">
+<body data-view="hello" data-room="hall" data-big="athlete" data-over="stage">
+<a class="skip" href="#main">Skip to the content</a>
+<picture id="still"><source media="(orientation: portrait)" srcset="/home/arena-tall-man.webp" width="800" height="1067"><img src="/home/arena-man.webp" width="2200" height="1000" alt="" fetchpriority="high"></picture>
+<script>try { const who = localStorage.getItem('athlete') === 'woman' ? 'woman' : 'man', bar = sessionStorage.getItem('opened') || matchMedia('(prefers-reduced-motion: reduce)').matches || /[?&]still/.test(location.search) ? '-bar' : ''; if (who + bar !== 'man') for (const e of document.querySelectorAll('#still *')) for (const a of ['srcset', 'src']) if (e.hasAttribute(a)) e.setAttribute(a, e.getAttribute(a).replace('man.webp', who + bar + '.webp')); } catch { /* private window */ }</script>
 <canvas id="stage" aria-hidden="true"></canvas>
 <div id="camera-box"><canvas id="camera" width="640" height="480" role="img" aria-label="Your camera picture"></canvas></div>
 <button id="swap" type="button">Swap views</button>
@@ -22,10 +33,15 @@
 
 <header class="top">
   <nav aria-label="FitForm">
-    <span class="brand">FitForm</span>
+    <a class="brand" href="./">FitForm</a>
     <button id="home" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M6 9.5V20h12V9.5"/></svg>Home</button>
     <button id="back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5l-7 7 7 7M4 12h16"/></svg>Back</button>
   </nav>
+  <div class="ways">
+    <button id="to-free" type="button" data-go="free">Free mode</button>
+    <button id="to-past" type="button" data-go="past" hidden>Past workouts</button>
+    <a class="code" href="https://github.com/AdityaSidham/FitformAPP">GitHub</a>
+  </div>
   <ol class="steps" id="steps" aria-label="Setting up"><li data-step="pick">Exercise</li><li data-step="build">Sets and reps</li><li data-step="check">Camera check</li></ol>
   <div class="tools">
     <button id="pause" type="button">Pause</button>
@@ -34,20 +50,140 @@
   </div>
 </header>
 
-<main>
-  <section class="hello" data-in="hello">
-    <h1 id="title" tabindex="-1"><span class="line" id="line">Train with<i></i></span> <span class="line">your double</span></h1>
-    <p>It copies you through your camera, counts your reps out loud, and shows you the right way when you slip.</p>
-    <div class="go-row">
-      <button class="go" id="to-build" type="button">Set up a workout</button>
-      <button class="plain" id="repeat" type="button" hidden>Repeat last workout</button>
-      <button class="plain" id="to-free" type="button">Free mode</button>
-      <button class="plain" id="to-demo" type="button">Watch a demo</button>
-      <button class="plain" id="to-past" type="button" hidden>Past workouts</button>
+<main id="main" tabindex="-1">
+<div class="home">
+  <section class="rep" id="rep" aria-labelledby="title">
+    <div class="pin">
+      <div class="levels" data-tone="red" aria-hidden="true"><div class="level" id="hip"><i></i><span>Hip</span></div><div class="level" id="knee"><i></i><span>Knee</span></div></div>
+      <div class="beat" data-beat="0">
+        <h1 class="say" id="title" tabindex="-1"><span class="line" id="line">Train with<i></i></span> <span class="line">your double.</span></h1>
+        <p class="lead">It copies you through your camera, counts your reps out loud, and shows you the right way when you slip.</p>
+        <div class="go-row"><button class="go" id="to-build" type="button" data-go="build">Set up a workout</button><button class="plain" id="repeat" type="button" data-go="repeat" hidden>Repeat last workout</button><button class="plain" id="to-demo" type="button" data-go="demo">Watch a demo</button></div>
+      </div>
+      <div class="beat" data-beat="1">
+        <div class="shot"><img src="/home/beat-2.webp" width="960" height="1080" alt="Points light up on the athlete’s joints" loading="lazy" decoding="async"></div>
+        <h2 class="say" data-enter="gather"><span class="line">First, it</span> <span class="line">finds you.</span></h2>
+        <p>Nothing counts until it’s sure.</p>
+      </div>
+      <div class="beat ridden" data-beat="2">
+        <div class="shot"><img src="/home/beat-3.webp" width="960" height="1080" alt="The athlete stops halfway down, and his hips turn red" loading="lazy" decoding="async"><i class="mark" style="top:57.33%"></i><i class="mark" style="top:69.43%"></i></div>
+        <div class="ride"><h2 class="say" data-enter="drop"><span class="line">Too high.</span></h2><i class="base"></i></div>
+        <p class="to-go" aria-hidden="true"><b id="left">26 cm</b> to go</p>
+        <p class="under">The part that’s off turns red.</p>
+      </div>
+      <div class="beat ridden" data-beat="3">
+        <div class="shot"><img src="/home/beat-4.webp" width="960" height="1080" alt="The athlete sinks into a blue copy of himself, with his hips as low as his knees" loading="lazy" decoding="async"><i class="mark" style="top:68.51%"></i><i class="mark" style="top:67.99%"></i></div>
+        <div class="ride"><div class="mask"><h2 class="say" data-enter="rise"><span class="line">Go to</span> <span class="line">the blue.</span></h2></div><i class="base"></i></div>
+        <p class="under">That’s you, doing it right.</p>
+      </div>
+      <div class="beat" data-beat="4">
+        <div class="shot"><img src="/home/beat-5.webp" width="960" height="1080" alt="The athlete stands up again" loading="lazy" decoding="async"></div>
+        <p class="reps" aria-hidden="true"><span id="reps">0</span></p>
+        <h2 class="say" data-enter="plates"><span class="line">That one</span> <span class="line">counts.</span></h2>
+        <p>Half reps don’t.</p>
+      </div>
+      <div class="beat" data-beat="5" data-lit="0">
+        <div class="shot"><img src="/home/beat-6.webp" width="960" height="1080" alt="Three white lights over the athlete, and the crowd on its feet" loading="lazy" decoding="async"></div>
+        <h2 class="say"><span class="line"><span class="lit">Good</span> <span class="lit">lift.</span></span> <span class="line lit">Your turn.</span></h2>
+        <div class="go-row"><button class="go" type="button" data-go="build">Set up a workout</button></div>
+        <p class="note">Free, no sign-up. Your video never leaves this device.</p>
+      </div>
+      <div class="track" aria-hidden="true"><svg viewBox="-6 -6 144 46" width="144" height="46"><path id="way"/><path id="gone"/><circle id="now" r="5"/></svg><p id="cue">Scroll, and <span id="who">he</span> squats.</p></div>
     </div>
-    <p class="note" id="note">Free, no sign-up. Your video never leaves this device.</p>
   </section>
 
+  <section class="lineup" id="lineup" data-ground="light" aria-labelledby="lineup-title">
+    <div class="head"><h2 id="lineup-title"><span class="row">Twelve exercises,</span> <span class="row">with or without weight.</span></h2><p class="watches" id="watches" aria-hidden="true">Point at one to see what it watches. Click to set it up.</p></div>
+    <div class="shelf">
+      <h3>With weight</h3>
+      <ul>
+        <li><button class="move" type="button" data-go="hall squat" style="--w:2.464;--foot:0.195;--left:0.884"><span class="figure"><img src="/home/squat-weight-0.webp" width="733" height="590" alt="" loading="lazy" decoding="async"><img class="end" src="/home/squat-weight-1.webp" width="733" height="590" alt="" loading="lazy" decoding="async"></span><span class="name">Squat</span><span class="sees">Depth, knees caving in, and leaning too far forward.</span></button></li>
+        <li><button class="move" type="button" data-go="hall deadlift" style="--w:1.899;--foot:0.245;--left:0.793"><span class="figure"><img src="/home/deadlift-weight-0.webp" width="565" height="593" alt="" loading="lazy" decoding="async"><img class="end" src="/home/deadlift-weight-1.webp" width="565" height="593" alt="" loading="lazy" decoding="async"></span><span class="name">Deadlift</span><span class="sees">How low you start, the weight drifting away from you, and standing up all the way.</span></button></li>
+        <li><button class="move" type="button" data-go="hall press" style="--w:2.827;--foot:0.108;--left:0.941"><span class="figure"><img src="/home/press-weight-0.webp" width="841" height="742" alt="" loading="lazy" decoding="async"><img class="end" src="/home/press-weight-1.webp" width="841" height="742" alt="" loading="lazy" decoding="async"></span><span class="name">Shoulder press</span><span class="sees">Arms straight at the top, and leaning back.</span></button></li>
+        <li><button class="move" type="button" data-go="hall curl" style="--w:0.988;--foot:0.081;--left:0.42"><span class="figure"><img src="/home/curl-weight-0.webp" width="294" height="542" alt="" loading="lazy" decoding="async"><img class="end" src="/home/curl-weight-1.webp" width="294" height="542" alt="" loading="lazy" decoding="async"></span><span class="name">Curl</span><span class="sees">Stopping short, swinging, and elbows drifting forward.</span></button></li>
+        <li><button class="move" type="button" data-go="hall row" style="--w:1.694;--foot:0.282;--left:0.793"><span class="figure"><img src="/home/row-weight-0.webp" width="504" height="519" alt="" loading="lazy" decoding="async"><img class="end" src="/home/row-weight-1.webp" width="504" height="519" alt="" loading="lazy" decoding="async"></span><span class="name">Bent-over row</span><span class="sees">Pulling far enough, and your body rising as you pull.</span></button></li>
+        <li><button class="move" type="button" data-go="hall lunge" style="--w:0.941;--foot:0.121;--left:0.46"><span class="figure"><img src="/home/lunge-weight-0.webp" width="280" height="530" alt="" loading="lazy" decoding="async"><img class="end" src="/home/lunge-weight-1.webp" width="280" height="530" alt="" loading="lazy" decoding="async"></span><span class="name">Lunge</span><span class="sees">Depth, and tipping forward.</span></button></li>
+        <li><button class="move" type="button" data-go="hall raise" style="--w:2.312;--foot:0.071;--left:0.907"><span class="figure"><img src="/home/raise-weight-0.webp" width="688" height="554" alt="" loading="lazy" decoding="async"><img class="end" src="/home/raise-weight-1.webp" width="688" height="554" alt="" loading="lazy" decoding="async"></span><span class="name">Lateral raise</span><span class="sees">Lifting all the way to shoulder height.</span></button></li>
+      </ul>
+      <h3>Without weight</h3>
+      <ul>
+        <li><button class="move" type="button" data-go="studio squat" style="--w:1.351;--foot:0.175;--left:0.8"><span class="figure"><img src="/home/squat-0.webp" width="402" height="570" alt="" loading="lazy" decoding="async"><img class="end" src="/home/squat-1.webp" width="402" height="570" alt="" loading="lazy" decoding="async"></span><span class="name">Squat</span><span class="sees">Depth, knees caving in, and leaning too far forward.</span></button></li>
+        <li><button class="move" type="button" data-go="studio lunge" style="--w:0.968;--foot:0.114;--left:0.504"><span class="figure"><img src="/home/lunge-0.webp" width="288" height="544" alt="" loading="lazy" decoding="async"><img class="end" src="/home/lunge-1.webp" width="288" height="544" alt="" loading="lazy" decoding="async"></span><span class="name">Lunge</span><span class="sees">Depth, and tipping forward.</span></button></li>
+        <li><button class="move" type="button" data-go="studio pushup" style="--w:1.707;--foot:0.212;--left:0.985"><span class="figure"><img src="/home/pushup-0.webp" width="508" height="265" alt="" loading="lazy" decoding="async"><img class="end" src="/home/pushup-1.webp" width="508" height="265" alt="" loading="lazy" decoding="async"></span><span class="name">Push-up</span><span class="sees">Your reps. Corrections are off until they’re right more often.</span></button></li>
+        <li><button class="move" type="button" data-go="studio jack" style="--w:1.684;--foot:0.081;--left:0.508"><span class="figure"><img src="/home/jack-0.webp" width="501" height="651" alt="" loading="lazy" decoding="async"><img class="end" src="/home/jack-1.webp" width="501" height="651" alt="" loading="lazy" decoding="async"></span><span class="name">Jumping jack</span><span class="sees">Hands meeting overhead, and feet landing wide.</span></button></li>
+        <li><button class="move" type="button" data-go="studio situp" style="--w:1.408;--foot:0.131;--left:0.807"><span class="figure"><img src="/home/situp-0.webp" width="419" height="297" alt="" loading="lazy" decoding="async"><img class="end" src="/home/situp-1.webp" width="419" height="297" alt="" loading="lazy" decoding="async"></span><span class="name">Sit-up</span><span class="sees">Your reps. Corrections are off until they’re right more often.</span></button></li>
+        <li><button class="move" type="button" data-go="studio bridge" style="--w:1.533;--foot:0.138;--left:0.84"><span class="figure"><img src="/home/bridge-0.webp" width="456" height="202" alt="" loading="lazy" decoding="async"><img class="end" src="/home/bridge-1.webp" width="456" height="202" alt="" loading="lazy" decoding="async"></span><span class="name">Glute bridge</span><span class="sees">Hips lifting until your body is straight.</span></button></li>
+        <li><button class="move" type="button" data-go="studio plank" style="--w:1.795;--foot:0.158;--left:1.072"><span class="figure"><img src="/home/plank-0.webp" width="534" height="175" alt="" loading="lazy" decoding="async"><img class="end" src="/home/plank-1.webp" width="534" height="175" alt="" loading="lazy" decoding="async"></span><span class="name">Plank</span><span class="sees">Hips sagging or too high, for as long as you hold it.</span></button></li>
+        <li class="other"><p>Not on the list? Free mode learns any movement you repeat, then counts it.</p><button class="plain" type="button" data-go="free">Try free mode</button></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="results" id="results" data-ground="dark" aria-labelledby="results-title">
+    <div class="text">
+      <h2 id="results-title">How often is it right?</h2>
+      <p>Each light is one count of a real workout video. White is right or one rep off, red is wrong by more. Free mode had to count all 130 videos without being told the exercise.</p>
+      <p>Sit-ups are the weak spot. It still loses people who lie down, so sit-ups and push-ups only count for now, with corrections off.</p>
+      <p>Your double’s twitches fell from 62 a minute to 7. In a simulated, very dark room it finds the person in 68% of pictures, up from 41%, and empty rooms never started it.</p>
+      <p class="fine">These same videos helped choose the settings, so expect a bit less on new ones. <a href="https://github.com/AdityaSidham/FitformAPP/blob/master/web/eval/README.md">Read every result and how it was measured</a></p>
+    </div>
+    <div class="board">
+      <table class="scores">
+        <caption class="unseen">Videos counted right, with a coach and in free mode</caption>
+        <thead class="unseen"><tr><th scope="col">Exercise</th><th scope="col">Videos</th><th scope="col">Within one rep</th></tr></thead>
+        <tbody>
+        <tr data-exact="8" data-near="4" data-of="15"><th scope="row">Jumping jack</th><td class="lights"><span class="unseen">8 exactly right, 4 one rep off, 3 wrong by more</span></td><td class="so">12 of 15</td></tr>
+        <tr data-exact="8" data-near="2" data-of="15"><th scope="row">Squat</th><td class="lights"><span class="unseen">8 exactly right, 2 one rep off, 5 wrong by more</span></td><td class="so">10 of 15</td></tr>
+        <tr data-exact="9" data-near="3" data-of="18"><th scope="row">Push-up</th><td class="lights"><span class="unseen">9 exactly right, 3 one rep off, 6 wrong by more</span></td><td class="so">12 of 18</td></tr>
+        <tr data-exact="2" data-near="3" data-of="18"><th scope="row">Sit-up</th><td class="lights"><span class="unseen">2 exactly right, 3 one rep off, 13 wrong by more</span></td><td class="so">5 of 18</td></tr>
+        <tr data-exact="40" data-near="26" data-of="130"><th scope="row">Free mode</th><td class="lights"><span class="unseen">40 exactly right, 26 one rep off, 64 wrong by more</span></td><td class="so">66 of 130</td></tr>
+        </tbody>
+      </table>
+      <ul class="key" aria-hidden="true"><li><i data-is="exact"></i>Exactly right</li><li><i data-is="near"></i>One rep off</li><li><i data-is="wrong"></i>Wrong by more</li></ul>
+    </div>
+  </section>
+  <section class="path" id="path" data-ground="dark" aria-labelledby="path-title">
+    <div class="head"><h2 id="path-title">What happens to one picture.</h2><p>Your camera takes about 30 a second. Each one goes through this, on your own device.</p></div>
+    <ol>
+      <li><img src="/home/step-1.webp" width="440" height="660" alt="" loading="lazy" decoding="async"><h3>It’s cleaned up</h3><p>In a dark room it takes out the grain first. If that’s not enough, the coach asks for more light.</p></li>
+      <li><img src="/home/step-2.webp" width="440" height="660" alt="" loading="lazy" decoding="async"><h3>Is anyone there?</h3><p>It has to be 70% sure of you for a full second. Until then nothing moves and nothing counts.</p></li>
+      <li><img src="/home/step-3.webp" width="440" height="660" alt="" loading="lazy" decoding="async"><h3>Where are your joints?</h3><p>Google’s MediaPipe puts 33 points on your body. A second network follows your hands.</p></li>
+      <li><img src="/home/step-4.webp" width="440" height="660" alt="" loading="lazy" decoding="async"><h3>How far down are you?</h3><p>A small network, trained on real workout videos, follows each rep 15 times a second.</p></li>
+      <li><img src="/home/step-5.webp" width="440" height="660" alt="" loading="lazy" decoding="async"><h3>Your double moves</h3><p>It follows your joints but keeps its own bones, so it can’t fall apart when the picture is bad.</p></li>
+      <li><img src="/home/step-6.webp" width="440" height="660" alt="" loading="lazy" decoding="async"><h3>The coach speaks</h3><p>All 813 lines are recorded ahead of time, so help comes right away and not a rep too late.</p></li>
+    </ol>
+  </section>
+
+  <section class="worries" id="worries" data-ground="light" aria-labelledby="worries-title">
+    <h2 id="worries-title">Before you turn the camera on.</h2>
+    <dl>
+      <div><dt>Where does my video go?</dt><dd>Nowhere. Everything runs in your browser, on your device. The body tracker is made by Google and normally reports usage numbers back, so this site blocks that too.</dd></div>
+      <div><dt>My room is dark.</dt><dd>It cleans up the picture, and tells you if it still can’t see you. A lamp in front of you helps most.</dd></div>
+      <div><dt>I don’t have weights.</dt><dd>Then train without them. Seven exercises need nothing but some floor, and free mode counts any movement you repeat.</dd></div>
+      <div><dt>Can I use my phone?</dt><dd>Yes, in its browser. Prop it up and step back until it sees all of you.</dd></div>
+      <div><dt>Can it stop me getting hurt?</dt><dd>No. It sees you from one side and it can miss things. If something hurts, stop.</dd></div>
+      <div><dt>What does it cost?</dt><dd>Nothing. There’s no account, no card and no ads.</dd></div>
+    </dl>
+  </section>
+
+  <section class="begin" id="begin" data-ground="light" aria-labelledby="begin-title">
+    <div class="text">
+      <h2 id="begin-title">It started with a webcam and three exercises.</h2>
+      <p>In 2023, four students built the first FitForm in Python. It counted curls, presses and squats. That work became Indian patent application 202421099595, published in January 2025.</p>
+      <p class="links"><a href="https://adityasidham.site/fitform">Read the case study</a> <a href="https://github.com/AdityaSidham/FitformAPP/tree/master/prototype">See the first version’s code</a></p>
+    </div>
+    <img src="/home/first.webp" width="1240" height="900" alt="The first FitForm: the live webcam picture with four counters below it, and a shoulder press with the tracked points drawn over the body" loading="lazy" decoding="async">
+  </section>
+
+  <section class="last" id="last" aria-labelledby="last-title">
+    <div class="text">
+      <h2 class="say" id="last-title"><span class="line">The platform’s</span> <span class="line">free.</span></h2>
+      <p>No account, no card. Allow the camera, step back, and lift.</p>
+      <div class="go-row"><button class="go" type="button" data-go="build">Set up a workout</button></div>
+    </div>
+  </section>
+</div>
+<!-- the app -->
   <section class="build" data-in="pick" aria-labelledby="pick-title">
     <h2 id="pick-title" class="unseen" tabindex="-1">Choose an exercise</h2>
     <div class="rooms" role="group" aria-label="Kind of workout">
@@ -119,9 +255,13 @@
     <div class="go-row"><button class="go" id="past-new" type="button">Set up a workout</button><button class="plain" id="wipe" type="button">Delete all</button></div>
   </section>
 </main>
+<footer class="foot" data-ground="dark">
+  <p>Made by <a href="https://adityasidham.site">Aditya Sidham</a></p>
+  <ul><li><a href="https://github.com/AdityaSidham/FitformAPP">Code</a></li><li><a href="https://adityasidham.site/fitform">Case study</a></li><li><a href="https://github.com/AdityaSidham/FitformAPP/blob/master/web/eval/README.md">Test results</a></li><li><a href="https://github.com/AdityaSidham/FitformAPP#credits">Credits</a></li></ul>
+  <p class="fine">Bodies are tracked by MediaPipe and hands by RTMPose. The voice is Kokoro, and the people come from Microsoft Rocketbox. FitForm isn’t medical advice.</p>
+</footer>
 <dialog id="ask" aria-labelledby="ask-title"><h2 id="ask-title"></h2><p id="ask-text"></p><div class="go-row"><button class="go" id="ask-no" type="button"></button><button class="plain" id="ask-yes" type="button"></button></div></dialog>
 <div id="alert" role="alert"></div>
-<button id="skip-intro" class="plain" type="button" hidden>Skip</button>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import { partway, pose } from '../src/engine/figure';
 import { drop, gatherIn, plates, punch, type Put } from '../src/ui/enter';
-import { BANDS, LONG, LOW, beat, clear, gather } from '../src/ui/rep';
+import { BANDS, LONG, LOW, SIGNS, bandAt, beat, clear, gather } from '../src/ui/rep';
 
 const HIGH = 900; // a common height for a laptop's page, in pixels
 /** What a reader sees after each turn of the wheel. */
@@ -18,6 +18,11 @@ describe('words', () => {
   });
   test('never talk over each other', () => { for (let p = 0; p <= 1; p += 0.001) expect(BANDS.filter((_, i) => clear(p, i) > 0.05).length).toBeLessThanOrEqual(1); });
   test('are there from the start and stay at the end', () => { expect(clear(0, 0)).toBe(1); expect(clear(1, BANDS.length - 1)).toBe(1); });
+  test('belong to one beat at a time, and the next begins while no words show', () => {
+    expect(SIGNS.length).toBe(BANDS.length); expect(bandAt(0)).toBe(0); expect(bandAt(1)).toBe(BANDS.length - 1);
+    let was = 0; for (let p = 0; p <= 1; p += 0.0005) { const now = bandAt(p); if (now !== was) { expect(now).toBe(was + 1); expect(clear(p, was)).toBeLessThan(0.05); expect(clear(p, now)).toBeLessThan(0.05); } was = now; }
+    BANDS.forEach(([a, b], i) => { expect(bandAt(a + 0.001)).toBe(i); expect(bandAt(b - 0.001)).toBe(i); });
+  });
   test('are put together before the middle of their band', () => { BANDS.forEach(([a, b], i) => { expect(gather(a, i)).toBe(0); expect(gather((a + b) / 2, i)).toBe(1); }); });
 });
 

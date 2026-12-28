@@ -1,6 +1,7 @@
 // The hand tracker, in its own worker, so it can't slow the body tracker or the 3D scene.
 import * as ort from 'onnxruntime-web/wasm';
 import runtime from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
+import { keepHome } from './private';
 
 export type HandAsk = { folder: string } | { id: number; shot: ImageBitmap };
 export type HandAnswer = { ready: true } | { failed: string } | { id: number; at: [number, number][]; sure: number[]; took: number };
@@ -9,6 +10,7 @@ const SIZE = 256, MEAN = [123.675, 116.28, 103.53], SPREAD = [58.395, 57.12, 57.
 const page = self as unknown as { onmessage: ((e: MessageEvent<HandAsk>) => void) | null; postMessage(m: HandAnswer): void };
 const paper = new OffscreenCanvas(SIZE, SIZE).getContext('2d', { willReadFrequently: true })!, input = new Float32Array(3 * SIZE * SIZE);
 let net: ort.InferenceSession | null = null;
+keepHome();
 
 async function find(shot: ImageBitmap) {
   paper.fillStyle = '#000'; paper.fillRect(0, 0, SIZE, SIZE); paper.drawImage(shot, 0, 0, SIZE, SIZE); shot.close();

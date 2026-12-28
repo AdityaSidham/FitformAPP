@@ -26,6 +26,8 @@ export class Builder {
   onChange: (held: 'depth' | 'weight' | 'move' | 'room') => void = () => {};
 
   enter(room: Room) { this.room = room; this.plan.length = 0; if (!MOVES[room].includes(this.chosen)) this.chosen = 'squat'; this.draw(); this.onChange('room'); }
+  /** Goes straight to one exercise. The other room has other exercises, so going there empties the list. */
+  choose(room: Room, id: ExerciseId) { if (room !== this.room) this.plan.length = 0; this.room = room; this.chosen = id; this.draw(); }
   get setting(): Setting {
     const key = `${this.room}.${this.chosen}`, base = normal(this.room, this.chosen), old = (this.saved[key] ?? {}) as Partial<Setting>, e = EXERCISES[this.chosen], kit: Kit = old.kit && e.weight?.[old.kit] ? old.kit : base.kit ?? 'bar', g = gear(this.chosen, kit);
     return { sets: clamp(old.sets, 1, 8, base.sets), reps: clamp(old.reps, e.timed ? 15 : 1, e.timed ? 120 : 30, base.reps), rest: clamp(old.rest, 15, 240, base.rest), ...(base.weight !== undefined ? { kit, kg: old.kg ?? {}, weight: clamp(old.kg?.[kit] ?? (kit === base.kit ? old.weight : undefined), g!.least, g!.most, g!.start) } : {}), ...(e.depth ? { depth: clamp(old.depth, e.depth[1], e.depth[0], base.depth!) } : {}) };

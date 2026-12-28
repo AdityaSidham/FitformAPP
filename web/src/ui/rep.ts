@@ -3,6 +3,10 @@ import type { View } from '../scene/stage';
 
 /** Where each beat's words are on the page's way down. */
 export const BANDS: readonly (readonly [number, number])[] = [[0, 0.14], [0.155, 0.31], [0.325, 0.48], [0.495, 0.65], [0.665, 0.82], [0.835, 1]];
+/** What the sign round the arena says in each beat. */
+export const SIGNS = ['FitForm', 'Finding you', 'Too high', 'Go to the blue', '1 rep', 'Good lift'] as const;
+/** Which beat this is. The next one begins halfway between their words. */
+export function bandAt(p: number): number { let i = 0; while (i + 1 < BANDS.length && p >= (BANDS[i][1] + BANDS[i + 1][0]) / 2) i++; return i; }
 /** How far you scroll for the whole rep, in hundredths of the screen's height. */
 export const LONG = 660;
 /** The knee's angle at the bottom, with the hip as low as the knee. That's the depth a judge asks for. */

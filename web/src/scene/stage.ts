@@ -65,7 +65,7 @@ export class Stage {
   /** Pixels drawn for each point on the page. It moves up and down to keep the picture smooth. */
   private ratio = 1; private pace = new Pace();
 
-  constructor(canvasEl: HTMLCanvasElement, readonly quality: Quality = 'high', private sharp = false, private calm = false) {
+  constructor(canvasEl: HTMLCanvasElement, readonly quality: Quality = 'high', private sharp = false, private still = false) {
     this.renderer = new WebGLRenderer({ canvas: canvasEl, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = PCFShadowMap;
@@ -78,10 +78,13 @@ export class Stage {
     void this.place('hall'); this.settle();
   }
 
+  /** Less motion: the sign stands still and nobody jumps up. */
+  set calm(on: boolean) { this.still = on; (this.places.hall as Arena).calm = on; }
+
   /** The room, made the first time it's needed. */
   private place(room: Room): Place {
     const sharp = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), high = this.quality === 'high';
-    return (this.places[room] ??= this.arrive(room, room === 'hall' ? new Arena(this.u, sharp, high ? { rows: 9, share: 0.86 } : { rows: 6, share: 0.6 }, this.calm) : new Gym(this.u, sharp)));
+    return (this.places[room] ??= this.arrive(room, room === 'hall' ? new Arena(this.u, sharp, high ? { rows: 9, share: 0.86 } : { rows: 6, share: 0.6 }, this.still) : new Gym(this.u, sharp)));
   }
   private arrive(room: Room, p: Place) {
     this.scene.add(p.group);
@@ -154,7 +157,7 @@ export class Stage {
     if (this.env[room]) go(); else void this.prepare(room).then(go); // it's still on its way
   }
   /** Changes what the sign round the arena says. */
-  sign(text: string) { (this.places.hall as Arena).write(text); }
+  sign(text: string, quiet = 0) { const hall = this.places.hall as Arena; hall.write(text); hall.quiet = quiet; }
   /** The arena answers a rep: the sign lights up, and people get on their feet. */
   react(tone: Tone, cheer = 0) { (this.places.hall as Arena).react(tone, cheer); }
   puff(at = new Vector3(), wide = 0.85) { const u = (this.dust.material as ShaderMaterial).uniforms; u.uPuff.value = 0; u.uAt.value.copy(at); u.uWide.value = wide; }
@@ -164,6 +167,8 @@ export class Stage {
   private jolt = 0;
   /** A knock, in metres. It dies away by itself. */
   shake(by: number) { this.jolt = by; }
+  /** How quickly the view glides to where it should be. The home page raises it, so the view keeps up with the scroll. */
+  glide = 3.4;
   /** Where the view is now, in degrees around the body. */
   get heading() { return this.view.turn; }
   /** Moves the view. It glides there unless `quick`. */
@@ -203,8 +208,8 @@ export class Stage {
     const v = this.view, g = this.goal, k = Math.min(dt, 0.1);
     this.clock += dt; this.u.uTime.value = this.clock;
     let turn = (g.turn - v.turn) % 360; if (turn > 180) turn -= 360; if (turn < -180) turn += 360;
-    v.turn += turn * (1 - Math.exp(-3.4 * k));
-    for (const key of ['rise', 'far', 'look', 'aside', 'up'] as const) v[key] = spring(v[key], g[key], 3.4, k);
+    v.turn += turn * (1 - Math.exp(-this.glide * k));
+    for (const key of ['rise', 'far', 'look', 'aside', 'up'] as const) v[key] = spring(v[key], g[key], this.glide, k);
 
     if (this.wave < 1) {
       this.wave = Math.min(1, this.wave + k / WAVE);

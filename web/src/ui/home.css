@@ -1,0 +1,162 @@
+/* The home page. As it stands here everything keeps still: that's the page for small screens, for less motion and for computers without 3D.
+   With data-scrolls on <html>, the first section becomes one long rep that follows the scroll. */
+:root { --say: clamp(34px, min(8vw, 15vh), 122px); --lift: 0 1px 2px rgb(10 13 15 / 0.55), 0 2px 14px rgb(10 13 15 / 0.45), 0 0 44px rgb(10 13 15 / 0.4); --wrong: #ec4650; --out: cubic-bezier(0.22, 1, 0.36, 1); }
+html { overflow-x: hidden; overflow-x: clip; }
+body[data-view='hello'] { height: auto; min-height: 100%; overflow: visible; }
+body:not([data-view='hello']) :is(.home, .foot, .ways, #still) { display: none; }
+body[data-view='hello'] main::before { content: none; }
+.skip { position: fixed; z-index: 9; left: 50%; top: 10px; transform: translate(-50%, -80px); padding: 12px 18px; border-radius: 6px; background: var(--chalk); color: var(--rubber); font-weight: 650; }
+.skip:focus { transform: translate(-50%, 0); }
+
+/* The picture of the arena is there at once. The live one takes its place as soon as it's drawn. */
+#still img { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 72.5% 50%; }
+body[data-view='hello'] #stage { opacity: 0; transition: opacity 0.7s; } body[data-view='hello'][data-drawn] #stage { opacity: 1; }
+
+/* The header takes the colours of what's under it. */
+.brand { color: inherit; text-decoration: none; }
+.ways { display: flex; align-items: center; gap: 8px 28px; }
+.ways :is(a, button) { min-height: 44px; display: flex; align-items: center; color: inherit; font-weight: 600; text-decoration: none; }
+.ways :is(a, button):hover { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+body[data-view='hello'] .top { padding-block: calc(var(--pad) * 0.5); transition: background 0.25s, color 0.25s; }
+body[data-view='hello'][data-over='light'] .top { background: #dfe3e2; color: var(--rubber); --ink: var(--rubber); }
+body[data-view='hello'][data-over='dark'] .top { background: var(--rubber); }
+
+.home { position: relative; pointer-events: none; }
+.home :is(button, a, [data-ground]), .foot { pointer-events: auto; }
+[data-go][aria-busy='true'] { cursor: progress; opacity: 0.75; }
+.say { font: 900 var(--say) / 0.88 var(--show); font-stretch: 104%; letter-spacing: -0.04em; margin-left: -0.04em; text-shadow: var(--lift); }
+.say .line { display: block; width: max-content; max-width: 100%; }
+#title { font-stretch: calc(104% + var(--squash, 0) * 40%); transform: scaleY(calc(1 - var(--squash, 0) * 0.5)); transform-origin: 0 100%; width: max-content; max-width: 100%; }
+#line i { display: inline-block; width: 0; height: 0; }
+.beat p, .last p { font-size: 20px; margin-top: 20px; max-width: 38ch; text-shadow: var(--lift); }
+.beat .note { font-size: 17px; margin-top: 16px; color: #ccd3d5; }
+.beat .plain { text-shadow: var(--lift); }
+
+/* Standing still: the first words over the live athlete, then the rest of the rep as pictures. */
+.pin { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0 2px; background: none; }
+.beat[data-beat='0'] { grid-column: 1 / -1; position: relative; min-height: 100vh; min-height: 100svh; padding: 100px var(--pad) calc(var(--pad) * 1.1); display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; }
+.beat[data-beat='0']::before { content: ''; position: absolute; z-index: -1; inset: 0; background: radial-gradient(74% 66% at 6% 100%, rgb(14 18 20 / 0.8), rgb(14 18 20 / 0.5) 48%, rgb(14 18 20 / 0) 80%); }
+.beat:not([data-beat='0']) { position: relative; background: var(--rubber); padding: 0 clamp(12px, 1.4vw, 24px) 40px; pointer-events: auto; }
+.shot { position: relative; margin: 0 calc(-1 * clamp(12px, 1.4vw, 24px)); } .shot img { display: block; width: 100%; height: auto; }
+.shot::after { content: ''; position: absolute; inset: 55% 0 0; background: linear-gradient(rgb(32 38 42 / 0), var(--rubber) 96%); }
+.mark { position: absolute; z-index: 1; left: 0; right: 0; height: 2px; background: var(--wrong); } [data-beat='3'] .mark { background: #8db8ff; } [data-beat='3'] .mark + .mark { display: none; }
+.beat:not([data-beat='0']) .say { position: relative; z-index: 1; font-size: clamp(26px, 2.7vw, 50px); line-height: 0.92; margin-top: -1.9em; min-height: 1.84em; display: flex; flex-direction: column; justify-content: flex-end; }
+.beat:not([data-beat='0']) p { font-size: 17px; margin-top: 12px; } .beat:not([data-beat='0']) .go { font-size: 17px; padding: 15px 18px 16px; } .beat:not([data-beat='0']) .go-row { margin-top: 16px; }
+.levels, .to-go, .reps, .track, .base { display: none; }
+
+/* One long rep: 660 hundredths of the screen for the scroll, and the screen itself. Each beat stays put for a while, so it can be read. */
+[data-scrolls] .rep { height: 760vh; }
+[data-scrolls] .pin { display: block; position: sticky; top: 0; height: 100vh; overflow: hidden; }
+[data-scrolls] .pin::before { content: ''; position: absolute; inset: 45% 0 0; background: linear-gradient(rgb(14 18 20 / 0), rgb(14 18 20 / 0.55)); }
+[data-scrolls] .shot { display: none; }
+[data-scrolls] .say .line { white-space: nowrap; }
+[data-scrolls] .beat { position: absolute; left: var(--pad); bottom: calc(var(--pad) * 0.8 + 76px); padding: 0; min-height: 0; display: block; background: none; opacity: 0; isolation: isolate; pointer-events: none; }
+[data-scrolls] .beat[data-beat='0'] { opacity: 1; }
+[data-scrolls] .beat::before { content: ''; position: absolute; z-index: -1; inset: -34vh -20vw -40vh -30vw; background: radial-gradient(closest-side, rgb(14 18 20 / 0.74), rgb(14 18 20 / 0.6) 42%, rgb(14 18 20 / 0) 100%); }
+[data-scrolls] .beat:not([data-on]) :is(button, a) { pointer-events: none; } [data-scrolls] .beat[data-beat='0']:not([style]) button { pointer-events: auto; }
+[data-scrolls] .beat:not([data-beat='0']) .say { font-size: var(--say); line-height: 0.88; margin-top: 0; min-height: 0; display: block; }
+[data-scrolls] .beat:not([data-beat='0']) p { font-size: 24px; margin-top: 18px; } [data-scrolls] .beat:not([data-beat='0']) .note { font-size: 17px; }
+[data-scrolls] .beat:not([data-beat='0']) .go { font-size: 21px; padding: 19px 28px 20px; } [data-scrolls] .beat:not([data-beat='0']) .go-row { margin-top: 26px; }
+.say .line > span { display: inline-block; will-change: auto; }
+/* The two words that go down with the athlete come up out of the line, behind an edge with room for the tails of letters. */
+[data-scrolls] .mask { clip-path: inset(-0.4em -0.4em 0); font-size: var(--say); } [data-scrolls] .mask .say { padding-bottom: 0.1em; margin-bottom: -0.1em; } [data-scrolls] [data-enter='rise'] { transform: translateY(calc((1 - var(--k, 1)) * 112%)); }
+[data-scrolls] [data-beat='5'] .lit { opacity: 0.16; transition: opacity 0.3s; } [data-scrolls] :is([data-lit='1'], [data-lit='2'], [data-lit='3']) .lit:nth-child(1), [data-scrolls] :is([data-lit='2'], [data-lit='3']) .line .lit:nth-child(2), [data-scrolls] [data-lit='3'] .lit { opacity: 1; }
+[data-scrolls] [data-beat='5'] .line.lit { opacity: 0.16; } [data-scrolls] [data-lit='3'] .line.lit { opacity: 1; }
+[data-scrolls] [data-beat='5'] :is(.go-row, .note) { opacity: 0; transition: opacity 0.4s 0.15s; } [data-scrolls] [data-lit='3'] :is(.go-row, .note) { opacity: 1; }
+
+/* The rule every judge uses: the hip has to go under the knee. The words of these two beats stand on the hip's line. */
+[data-scrolls] .beat.ridden { inset: 0; } [data-scrolls] .beat.ridden::before { content: none; }
+[data-scrolls] .ride { display: block; position: absolute; left: var(--pad); top: 0; } [data-scrolls] .ride::before { content: ''; position: absolute; z-index: -1; inset: -26vh -26vw -30vh -34vw; background: radial-gradient(closest-side, rgb(14 18 20 / 0.86), rgb(14 18 20 / 0.7) 44%, rgb(14 18 20 / 0) 100%); }
+[data-scrolls] .base { display: inline-block; width: 0; height: 0; position: absolute; left: 0; bottom: 0; }
+[data-scrolls] .ridden .under, [data-scrolls] .to-go { display: block; position: absolute; left: var(--pad); top: 0; margin: 0 !important; }
+[data-scrolls] .to-go b { font: 850 32px/1 var(--show); font-variant-numeric: tabular-nums; }
+[data-scrolls] .levels { display: block; position: absolute; z-index: 1; inset: 0; opacity: 0; pointer-events: none; }
+.level { position: absolute; inset: 0 0 auto; height: 0; } .level i { position: absolute; left: 0; right: 0; top: -1px; height: 2px; background: var(--wrong); transform: scaleX(var(--out, 0)); transform-origin: 72.5% 50%; box-shadow: 0 0 10px rgb(10 13 15 / 0.7); transition: background 0.2s; }
+.level span { position: absolute; right: var(--pad); font: 650 17px/1 var(--read); text-shadow: var(--lift); } #hip span { bottom: 9px; } #knee span { top: 9px; }
+[data-tone='blue'] .level i { background: #8db8ff; }
+
+[data-scrolls] .reps { display: block; margin: 0 0 0.05em -0.05em !important; max-width: none; font: 900 min(25vw, 38vh, 340px) / 0.78 var(--show); font-size: min(25vw, 38vh, 340px) !important; letter-spacing: -0.06em; } .reps span { display: inline-block; transform-origin: 0 100%; }
+[data-scrolls] .track { display: flex; align-items: center; gap: 18px; position: absolute; left: var(--pad); bottom: calc(var(--pad) * 0.8); }
+.track svg { overflow: visible; margin-left: -6px; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; } #way { stroke: rgb(233 237 236 / 0.32); } #gone { stroke: var(--chalk); } #now { fill: var(--chalk); } #now[data-tone='red'] { fill: var(--wrong); } #now[data-tone='blue'] { fill: #8db8ff; }
+.track p { font-size: 17px; text-shadow: var(--lift); }
+@media (max-height: 560px) { [data-scrolls] .track { display: none; } [data-scrolls] .beat { bottom: calc(var(--pad) * 0.8); } }
+
+/* Below the rep. Each section has a floor of its own. */
+[data-ground] { position: relative; padding: clamp(72px, 9vw, 136px) var(--pad); }
+[data-ground='light'] { background: #dfe3e2; color: var(--rubber); --ink: var(--rubber); --soft: #485257; --line: rgb(32 38 42 / 0.3); }
+[data-ground='dark'] { background: var(--rubber); color: var(--chalk); }
+[data-ground] h2 { font: 900 clamp(34px, 4.6vw, 68px) / 0.95 var(--show); font-stretch: 102%; letter-spacing: -0.035em; max-width: 15ch; text-wrap: balance; }
+[data-ground] p, .last p, .beat p, .worries dd { text-wrap: pretty; } [data-ground] p { font-size: 18px; } [data-ground] a:not(.brand) { color: inherit; font-weight: 600; text-underline-offset: 4px; text-decoration-thickness: 2px; text-decoration-color: var(--line); } [data-ground] a:hover { text-decoration-color: currentColor; }
+
+/* Every exercise on one floor, at one size. --m is a metre. */
+.lineup { padding-bottom: clamp(56px, 6vw, 90px); }
+.lineup .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 18px 40px; } .lineup h2 { max-width: none; } .row { display: block; }
+.watches { min-height: 2.9em; width: 30ch; max-width: 100%; display: flex; align-items: end; }
+.shelf { container-type: inline-size; margin-top: 34px; } .shelf ul { --m: calc(100cqw / 13.2); list-style: none; padding: 0; display: flex; align-items: flex-end; }
+.shelf h3 { font: 750 20px/1.2 var(--read); color: var(--soft); } .shelf ul + h3 { margin-top: 44px; }
+.move { display: block; text-align: left; position: relative; border-radius: 6px; } .move:focus-visible { outline-offset: 0; }
+.figure { display: block; position: relative; width: calc(var(--w) * var(--m)); margin-bottom: calc((0.29 - var(--foot)) * var(--m)); } .figure img { display: block; width: 100%; height: auto; }
+.figure img { transition: opacity 0.16s linear; } .figure .end { position: absolute; inset: 0; opacity: 0; transition-delay: 0.13s; } .move[data-end] .end { opacity: 1; transition-delay: 0s; } .move[data-end] .figure img:not(.end) { opacity: 0; transition-delay: 0.13s; }
+.name { position: relative; left: calc(var(--left) * var(--m)); display: block; width: max-content; transform: translateX(-50%); font-weight: 650; padding: 4px 0 6px; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 5px; text-decoration-thickness: 2px; transition: text-decoration-color 0.2s; } .move:is(:hover, :focus-visible) .name { text-decoration-color: currentColor; }
+.shelf .sees { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.other { flex: 1; align-self: end; padding: 0 0 2px 34px; } .other p { max-width: 24ch; }
+
+/* The referees' lights, one for each video. */
+.results { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px clamp(40px, 6vw, 110px); align-items: start; }
+.results .text p { margin-top: 20px; max-width: 46ch; } .results .fine { font-size: 16px; color: var(--soft); }
+.scores { border-collapse: collapse; --d: 14px; --g: 6px; } .scores th { font: 750 20px/1.2 var(--read); text-align: left; vertical-align: top; white-space: nowrap; padding: 0 26px 26px 0; } .scores td { vertical-align: top; padding: 5px 0 26px; }
+.lights { display: flex; flex-wrap: wrap; gap: var(--g); max-width: calc(26 * (var(--d) + var(--g)) - var(--g)); }
+.lights i, .key i { width: var(--d); height: var(--d); border-radius: 50%; flex: none; } [data-is='exact'] { background: var(--chalk); } [data-is='near'] { box-shadow: inset 0 0 0 2.5px var(--chalk); } [data-is='wrong'] { background: var(--wrong); }
+.so { white-space: nowrap; padding-left: 26px !important; padding-top: 0 !important; font: 850 24px/1.1 var(--show); font-variant-numeric: tabular-nums; }
+.key { --d: 14px; list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 26px; color: var(--soft); font-size: 16px; } .key li { display: flex; align-items: center; gap: 9px; }
+@media (prefers-reduced-motion: no-preference) { .board .lights i { opacity: 0.14; } .board.in .lights i { opacity: 1; transition: opacity 0.18s calc(var(--i) * 9ms); } }
+
+/* One picture, six times. */
+.path { padding-top: 0; } .path .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 18px 40px; } .path .head p { max-width: 34ch; }
+.path ol { list-style: none; padding: 0; margin: 44px calc(var(--pad) * -1) 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 0 2px; } .path img { display: block; width: 100%; height: auto; }
+.path h3 { font: 750 20px/1.15 var(--show); letter-spacing: -0.01em; margin: 18px 14px 0; } .path li p { font-size: 16px; color: var(--soft); margin: 8px 14px 0; max-width: 30ch; } .path li:first-child :is(h3, p) { margin-left: var(--pad); } .path li:last-child :is(h3, p) { margin-right: var(--pad); }
+
+/* What people ask before they let a camera watch them. */
+.worries { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px clamp(40px, 6vw, 110px); padding-bottom: clamp(48px, 5vw, 72px); } .worries h2 { position: sticky; top: 110px; align-self: start; max-width: 14ch; }
+.worries dl > div + div { margin-top: 38px; } .worries dt { font: 750 26px/1.15 var(--show); letter-spacing: -0.015em; } .worries dd { margin: 8px 0 0; font-size: 19px; max-width: 52ch; }
+
+.begin { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px clamp(32px, 4vw, 70px); align-items: center; padding-right: 0; overflow: clip; } .begin h2 { font-size: clamp(30px, 3.5vw, 52px); max-width: 16ch; } .begin p { margin-top: 20px; max-width: 44ch; } .begin img { display: block; width: 100%; height: auto; border-radius: 6px 0 0 6px; }
+.links { display: flex; flex-wrap: wrap; gap: 6px 26px; } .links a { min-height: 44px; display: flex; align-items: center; }
+
+/* The empty platform. The live stage shows through. */
+.last { position: relative; isolation: isolate; min-height: 100vh; min-height: 100svh; padding: 100px var(--pad) calc(var(--pad) * 1.4); display: flex; align-items: flex-end; }
+.last::before { content: ''; position: absolute; z-index: -1; inset: 0; background: radial-gradient(74% 66% at 6% 100%, rgb(14 18 20 / 0.8), rgb(14 18 20 / 0.5) 48%, rgb(14 18 20 / 0) 80%); }
+body:is([data-flat], :not([data-drawn])) .last { background: url('/home/arena-empty.webp') 72.5% 50% / cover; }
+
+.foot { padding-block: 44px; display: flex; flex-wrap: wrap; gap: 6px 40px; align-items: baseline; } .foot ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0 26px; } .foot a { display: inline-flex; align-items: center; min-height: 44px; } .foot .fine { flex-basis: 100%; font-size: 16px; color: var(--soft); max-width: 78ch; }
+
+@media (max-width: 1080px) {
+  .results, .worries, .begin { grid-template-columns: minmax(0, 1fr); } .worries h2 { position: static; max-width: 15ch; } .begin { padding-right: var(--pad); } .begin img { border-radius: 6px; }
+  .path ol { grid-template-columns: repeat(3, 1fr); row-gap: 40px; } .path li:first-child :is(h3, p), .path li:last-child :is(h3, p) { margin-inline: 14px; }
+}
+/* Too narrow for one floor, or no mouse to point with: a list that says it all at once. */
+@media (max-width: 900px), (hover: none) {
+  .watches { display: none; } .shelf ul { --m: clamp(38px, 11.6cqw, 58px); display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px 28px; margin-top: 14px; } .shelf .move { display: grid; width: 100%; grid-template-columns: calc(2.83 * var(--m)) 1fr; column-gap: 16px; align-items: end; min-height: calc(2 * var(--m)); }
+  .figure { grid-row: 1 / 3; justify-self: center; } .name { left: 0; transform: none; font: 750 21px/1.1 var(--show); letter-spacing: -0.01em; align-self: end; padding: 0; } .shelf .sees { position: static; width: auto; height: auto; clip-path: none; font-size: 16px; line-height: 1.35; color: var(--soft); align-self: start; padding: 5px 0 calc(0.3 * var(--m)); }
+  .other { padding: 20px 0 0; align-self: center; } .other p { max-width: 34ch; }
+}
+@media (max-height: 700px) { .last { padding-bottom: 36px; } .last .say { font-size: min(var(--say), 11vh); } .beat[data-beat='0'] { padding-top: 76px; } }
+@media (max-height: 460px) { .beat[data-beat='0'] .lead { max-width: 33ch; } }
+@media (orientation: portrait) { #still img { object-position: 50% 50%; } }
+/* An upright phone: the athlete above, the words below. Held sideways it's side by side, like a computer. */
+@media (max-width: 760px) and (orientation: portrait) {
+  :root { --say: clamp(38px, 13.8vw, 84px); } #title { font-stretch: calc(88% + var(--squash, 0) * 26%); } .say { font-stretch: 90%; } .last .say { font-size: min(var(--say), 12.4vw); }
+  .beat[data-beat='0']::before, .last::before { background: linear-gradient(rgb(14 18 20 / 0) 34%, rgb(14 18 20 / 0.82) 70%); }
+}
+@media (max-width: 760px) {
+  #still img, body[data-view='hello'] #stage { height: 100lvh; }
+  .beat p, .last p { font-size: 18px; margin-top: 14px; } .beat[data-beat='0'], .last { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .ways { gap: 4px 18px; } .ways .code { display: none; } .ways :is(a, button) { font-size: 16px; }
+  .results { gap: 34px; } .scores { --g: 5px; --d: min(14px, calc((100vw - 2 * var(--pad) - 85px) / 18)); } [data-ground] h2 { font-size: clamp(28px, 8.4vw, 50px); } .begin h2 { font-size: clamp(27px, 7.8vw, 46px); } .scores, .scores tbody { display: block; } .scores tr { display: grid; grid-template-columns: 1fr auto; } .scores th { padding: 0; } .scores .so { grid-area: 1 / 2; padding: 0 !important; } .scores .lights { grid-column: 1 / -1; padding: 8px 0 24px; }
+  .path ol { grid-template-columns: minmax(0, 1fr); margin-inline: 0; row-gap: 26px; } .path li { display: grid; grid-template-columns: 42% 1fr; grid-template-rows: auto 1fr; column-gap: 18px; } .path img { grid-row: 1 / 3; border-radius: 4px; } .path li:is(:first-child, :last-child, *) :is(h3, p) { margin-inline: 0; } .path h3 { margin-top: 4px; }
+  .worries dt { font-size: 22px; } .worries dd { font-size: 18px; } .worries dl > div + div { margin-top: 28px; }
+}
+@media (max-width: 599px) {
+  .pin { grid-template-columns: minmax(0, 1fr); } .beat:not([data-beat='0']) { padding: 0 var(--pad) 44px; } .shot { margin-inline: calc(var(--pad) * -1); } .beat:not([data-beat='0']) .say { font-size: var(--say); margin-top: -1.35em; } .beat:not([data-beat='0']) p { font-size: 18px; } .beat:not([data-beat='0']) .go { font-size: min(21px, 5.05vw); padding: 19px 20px 20px; }
+}
+@media (min-width: 600px) and (max-width: 1024px) { html:not([data-scrolls]) .pin { grid-template-columns: repeat(6, 1fr); } :is([data-beat='1'], [data-beat='2']) { grid-column: span 3; } :is([data-beat='3'], [data-beat='4'], [data-beat='5']) { grid-column: span 2; } html:not([data-scrolls]) .beat:not([data-beat='0']) .go { font-size: min(17px, 2.3vw); padding-inline: 12px; white-space: nowrap; } }
