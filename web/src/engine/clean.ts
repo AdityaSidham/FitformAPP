@@ -1,5 +1,5 @@
-// Repairs what the tracker gets wrong before anything else sees it: swapped legs, joints that teleport, jitter, and a
-// camera that isn't level.
+// Repairs what the tracker gets wrong before anything else sees it: a front taken for a back, swapped legs, joints that
+// teleport, jitter, and a camera that isn't level.
 import { Quaternion, Vector3 } from 'three';
 import { PoseFilter } from './filter';
 import { scaleOf } from './features';
@@ -7,6 +7,28 @@ import { angleAt, mid, type Frame, type Landmark } from './geometry';
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const LEGS = [23, 24, 25, 26, 27, 28, 29, 30, 31, 32], ARMS = [13, 14, 15, 16, 17, 18, 19, 20, 21, 22], other = (i: number) => (i % 2 ? i + 1 : i - 1);
+
+const TWIN = (i: number) => (i === 0 ? 0 : i <= 3 ? i + 3 : i <= 6 ? i - 3 : other(i)), FRAME = [11, 12, 13, 14, 23, 24, 25, 26];
+const mirrored = (f: Frame): Frame => ({ ...f, image: f.image.map((_, i) => f.image[TWIN(i)]), world: f.world.map((_, i) => { const p = f.world[TWIN(i)]; return { ...p, z: -p.z }; }), ...(f.hands && { hands: [f.hands[1], f.hands[0]] }), ...(f.curl && { curl: [f.curl[1], f.curl[0]] }) });
+
+/** The tracker sometimes takes your front for your back for a moment. The picture looks exactly the same with left and right
+ *  swapped and near and far reversed, so it can be undone. A real turn passes through a side view and goes straight through. */
+export class Facing {
+  private was: Landmark[] | null = null; private t = 0; private reversed = 0;
+  /** Seconds the tracker has to insist before it's believed. Every time it takes a flip back, it's believed less. */
+  private patience = 0.7;
+  apply(f: Frame): Frame {
+    const dt = f.t - this.t; this.t = f.t;
+    if (!this.was || dt > 0.4 || dt <= 0) { this.reversed = 0; this.patience = 0.7; return this.keep(f); }
+    const far = (g: Frame) => FRAME.reduce((s, i) => s + Math.hypot(g.world[i].x - this.was![i].x, g.world[i].y - this.was![i].y, g.world[i].z - this.was![i].z), 0) / FRAME.length;
+    const twin = mirrored(f), [now, then] = this.reversed ? [twin, f] : [f, twin], jump = far(now);
+    if (jump > 0.1 + 0.6 * dt && far(then) < jump / 2) { if (this.reversed) { this.reversed = 0; this.patience = Math.min(3, this.patience + 0.6); return this.keep(f); } this.reversed = dt; return this.keep(twin); }
+    if (!this.reversed) return this.keep(f);
+    if ((this.reversed += dt) < this.patience) return this.keep(twin);
+    this.reversed = 0; this.patience = 0.7; return this.keep(f);
+  }
+  private keep(f: Frame): Frame { this.was = f.world; return f; }
+}
 
 /** When one leg hides the other, the tracker often mixes up left and right for a moment. Feet that were standing still
  *  give it away: they can't trade places, and they can't both slide along the floor. */
@@ -80,6 +102,6 @@ const UP = new Vector3(0, 1, 0);
 /** Everything together, in the order it has to happen. */
 export class Clean {
   readonly level = new Level();
-  private legs = new Untangle(); private steady = new PoseFilter();
-  apply(f: Frame): Frame { const out = this.level.apply(this.steady.apply(this.legs.apply(f))); return { ...out, ...(f.size && { size: f.size }), ...(f.hands && { hands: f.hands, curl: f.curl }) }; }
+  private facing = new Facing(); private legs = new Untangle(); private steady = new PoseFilter();
+  apply(raw: Frame): Frame { const f = this.facing.apply(raw), out = this.level.apply(this.steady.apply(this.legs.apply(f))); return { ...out, ...(f.size && { size: f.size }), ...(f.hands && { hands: f.hands, curl: f.curl }) }; }
 }

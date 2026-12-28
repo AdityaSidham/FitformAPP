@@ -5,7 +5,9 @@ import { partway, pose } from './figure';
 import { scaleOf } from './features';
 import { Sight, seen as inView } from './sight';
 import { Skeleton, toPoints, type BoneName, type Build, type Posture, type Shape, type Side } from './skeleton';
+import { Steady } from './steady';
 
+const GAP = 0.25, CATCH = 0.7; // seconds without you before the athlete eases back in, and how long that takes
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), SIDES: Side[] = ['L', 'R'];
 const ease = (x: number, a: number, b: number) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 
@@ -29,7 +31,8 @@ export class Mirror {
   /** How far each hand is closed. */
   curl: Record<Side, number> = { L: 0, R: 0 };
   /** How much of your legs to show: 1 is all, 0 is from the waist up. */
-  legs = 1; private sight = new Sight(); private hipless = 0;
+  legs = 1; private sight = new Sight(); private hipless = 0; /** How far plain standing legs have taken over from the ones it can't see. */ private standing = 0;
+  private steady = new Steady(); /** 1 while it keeps up with you, and less for a moment after a gap, so it eases into where you are now. */ private pace = 1;
   private root = new Vector3(); private planted: Partial<Record<Side, Planted>> = {}; private still: Record<Side, number> = { L: 0, R: 0 };
   private was: Frame | null = null; private scale = 0; private prone = false;
   private sizes: Record<keyof Shape, { sum: number; n: number }> = { trunk: { sum: 0, n: 0 }, shoulders: { sum: 0, n: 0 }, upperArm: { sum: 0, n: 0 }, foreArm: { sum: 0, n: 0 }, thigh: { sum: 0, n: 0 }, shin: { sum: 0, n: 0 } };
@@ -40,15 +43,17 @@ export class Mirror {
   idle() {
     const { sk } = this, p = sk.solve(pose(partway('raise', 0)).map(q => new Vector3(...q)));
     p.at.hips.set(0, p.at.hips.y - sk.lowest(p), 0); sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips.clone());
-    this.target = p; this.was = null; this.planted = {}; this.prone = false; this.root.set(0, 0, 0); this.sight = new Sight(); this.curl = { L: 0, R: 0 }; this.frame = null;
+    this.target = p; this.was = null; this.planted = {}; this.prone = false; this.root.set(0, 0, 0); this.sight = new Sight(); this.standing = 0; this.steady.reset(); this.curl = { L: 0, R: 0 }; this.frame = null;
   }
   /** Takes a camera frame that has already been smoothed and levelled. */
   update(f: Frame) {
     if (Math.max(f.world[11].visibility, f.world[12].visibility) < 0.5) return; // it isn't sure there's anybody at all
+    const gone = this.was ? f.t - this.was.t : 9, since = this.was ? clamp(gone, 0, 0.2) : 9; f = this.steady.apply(f); if (gone > GAP && this.shown) this.pace = 0;
     const { sk } = this, seen = (i: number) => f.world[i ? (i % 2 ? i + 1 : i - 1) : 0].visibility, legs = this.sight.update(f); // the reflection swaps sides
     this.frame = f;
     this.measure(f.world);
-    const p = toPoints(f.world, true); if (!legs) this.standIn(p, f);
+    const p = toPoints(f.world, true);
+    this.standing = clamp(this.standing + (legs ? -since : since) / 0.9, 0, 1); if (this.standing > 0) this.standIn(p, f, ease(this.standing, 0, 1));
     // Heels and toes jitter. A foot that's nearly flat is flat.
     const stance = legs ? stanceOf(f.world) : 'other';
     const floor = Math.min(p[27].y, p[28].y);
@@ -64,8 +69,9 @@ export class Mirror {
     this.was = f;
   }
 
-  /** Legs nobody can see are never guessed. Plain straight ones carry the body at its usual height, and aren't drawn. */
-  private standIn(p: Vector3[], f: Frame) {
+  /** Legs nobody can see are never guessed. Plain straight ones take over as the real ones fade, and carry the body at its usual height. */
+  private standIn(p: Vector3[], f: Frame, part: number) {
+    const real = p.slice(23).map(q => q.clone());
     const half = (a: number, b: number) => p[a].clone().add(p[b]).multiplyScalar(0.5), top = half(11, 12), up = top.clone().sub(half(23, 24)), long = up.length(), line = p[11].clone().sub(p[12]), high = new Vector3(0, 1, 0);
     this.hipless += ((Math.max(inView(f, 23), inView(f, 24)) < 0.4 ? 1 : 0) - this.hipless) * 0.15;
     if (this.hipless > 0.01 && up.angleTo(high) < 0.8) { // the hips are out of the picture too, so they hang straight below the shoulders
@@ -74,6 +80,7 @@ export class Mirror {
     }
     up.normalize(); const down = up.angleTo(high) < 0.9 ? high.clone().negate() : up.clone().negate(), ahead = p[23].clone().sub(p[24]).cross(up).normalize(), flat = ahead.addScaledVector(down, -ahead.dot(down)).normalize();
     for (const i of [0, 1]) { p[25 + i] = p[23 + i].clone().addScaledVector(down, 0.42); p[27 + i] = p[25 + i].clone().addScaledVector(down, 0.41); p[29 + i] = p[27 + i].clone().addScaledVector(down, 0.06).addScaledVector(flat, -0.05); p[31 + i] = p[29 + i].clone().addScaledVector(flat, 0.22); }
+    if (part < 1) real.forEach((q, i) => p[23 + i].copy(q.lerp(p[23 + i], part)));
   }
 
   /** Learns your proportions while it can see them. Only the ratios matter: the athlete keeps the same height. */
@@ -136,10 +143,11 @@ export class Mirror {
     const { sk, target } = this;
     if (!target) return null;
     if (!this.shown) this.shown = { at: { ...target.at }, turn: Object.fromEntries(Object.entries(target.turn).map(([b, q]) => [b, q.clone()])) as Posture['turn'], stretch: { ...target.stretch } };
-    const p = this.shown, k = 1 - Math.exp(-dt * 22), feet = SIDES.map(s => p.at[`foot.${s}`].clone().lerp(target.at[`foot.${s}`], k));
+    this.pace = Math.min(1, this.pace + dt / CATCH); const slow = 0.12 + 0.88 * ease(this.pace, 0, 1);
+    const p = this.shown, k = 1 - Math.exp(-dt * 22 * slow), feet = SIDES.map(s => p.at[`foot.${s}`].clone().lerp(target.at[`foot.${s}`], k));
     for (const b of Object.keys(target.turn) as BoneName[]) {
       // A hidden forearm can flip right over from one frame to the next. Nobody turns that fast.
-      const far = p.turn[b].angleTo(target.turn[b]), most = (/hand|foreArm|finger/.test(b) ? 9 : 13) * dt;
+      const far = p.turn[b].angleTo(target.turn[b]), most = (/hand|foreArm|finger/.test(b) ? 9 : /hips|spine|chest/.test(b) ? 7 : 13) * slow * dt;
       p.turn[b] = p.turn[b].clone().slerp(target.turn[b], Math.min(k, most / Math.max(far, 1e-6)));
     }
     p.at.hips = p.at.hips.clone().lerp(target.at.hips, k);
