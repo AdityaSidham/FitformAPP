@@ -3,16 +3,16 @@
   "free": {
    "all": {
     "clips": 130,
-    "exact": 0.323,
-    "offByOne": 0.538,
-    "error": 0.385
+    "exact": 0.308,
+    "offByOne": 0.508,
+    "error": 0.397
    },
    "by": {
     "battle rope": {
      "clips": 3,
-     "exact": 0.333,
+     "exact": 0,
      "offByOne": 0.333,
-     "error": 0.201
+     "error": 0.253
     },
     "bench press": {
      "clips": 13,
@@ -22,27 +22,27 @@
     },
     "front raise": {
      "clips": 19,
-     "exact": 0.421,
-     "offByOne": 0.789,
-     "error": 0.213
+     "exact": 0.474,
+     "offByOne": 0.737,
+     "error": 0.24
     },
     "jumping jack": {
      "clips": 15,
      "exact": 0.467,
      "offByOne": 0.733,
-     "error": 0.114
+     "error": 0.102
     },
     "pommel horse": {
      "clips": 15,
      "exact": 0,
      "offByOne": 0,
-     "error": 0.987
+     "error": 1
     },
     "pull-up": {
      "clips": 14,
      "exact": 0.286,
      "offByOne": 0.5,
-     "error": 0.593
+     "error": 0.541
     },
     "push-up": {
      "clips": 18,
@@ -52,15 +52,59 @@
     },
     "sit-up": {
      "clips": 18,
-     "exact": 0.167,
-     "offByOne": 0.444,
-     "error": 0.409
+     "exact": 0.056,
+     "offByOne": 0.333,
+     "error": 0.493
     },
     "squat": {
      "clips": 15,
      "exact": 0.467,
-     "offByOne": 0.8,
-     "error": 0.178
+     "offByOne": 0.733,
+     "error": 0.182
+    }
+   }
+  },
+  "names": {
+   "all": {
+    "clips": 93,
+    "right": 0.774,
+    "unsure": 0.161
+   },
+   "by": {
+    "bench press": {
+     "clips": 8,
+     "right": 0.625,
+     "unsure": 0.375
+    },
+    "front raise": {
+     "clips": 17,
+     "right": 0.647,
+     "unsure": 0.235
+    },
+    "jumping jack": {
+     "clips": 15,
+     "right": 0.8,
+     "unsure": 0.2
+    },
+    "pull-up": {
+     "clips": 11,
+     "right": 0.636,
+     "unsure": 0.182
+    },
+    "push-up": {
+     "clips": 18,
+     "right": 0.944,
+     "unsure": 0.056
+    },
+    "sit-up": {
+     "clips": 12,
+     "right": 0.917,
+     "unsure": 0
+    },
+    "squat": {
+     "clips": 12,
+     "right": 0.75,
+     "unsure": 0.167
     }
    }
   },
@@ -70,8 +114,8 @@
     "exact": 0.533,
     "offByOne": 0.8,
     "noticed": 0.867,
-    "error": 0.09,
-    "reps": 386,
+    "error": 0.094,
+    "reps": 384,
     "corrected": 7,
     "faults": {
      "reach": 7
@@ -80,10 +124,10 @@
    "push-up": {
     "clips": 18,
     "exact": 0.5,
-    "offByOne": 0.611,
-    "noticed": 0.611,
-    "error": 0.215,
-    "reps": 234,
+    "offByOne": 0.667,
+    "noticed": 0.667,
+    "error": 0.211,
+    "reps": 235,
     "corrected": 0,
     "faults": {}
    },
@@ -92,8 +136,8 @@
     "exact": 0.111,
     "offByOne": 0.278,
     "noticed": 0.278,
-    "error": 0.466,
-    "reps": 196,
+    "error": 0.505,
+    "reps": 184,
     "corrected": 0,
     "faults": {}
    },
@@ -109,6 +153,90 @@
      "shallow": 2
     }
    }
+  },
+  "calm": {
+   "all": {
+    "clips": 129,
+    "minutes": 42.991,
+    "jumpsPerMinute": 18.725,
+    "spinsPerMinute": 0,
+    "degreesBehind": 9.834,
+    "impossible": 0.017
+   },
+   "by": {
+    "battle rope": {
+     "clips": 3,
+     "minutes": 0.981,
+     "jumpsPerMinute": 8.154,
+     "spinsPerMinute": 0,
+     "degreesBehind": 9.515,
+     "impossible": 0.014
+    },
+    "bench press": {
+     "clips": 13,
+     "minutes": 4.936,
+     "jumpsPerMinute": 19.45,
+     "spinsPerMinute": 0,
+     "degreesBehind": 9.755,
+     "impossible": 0.004
+    },
+    "front raise": {
+     "clips": 19,
+     "minutes": 5.513,
+     "jumpsPerMinute": 4.897,
+     "spinsPerMinute": 0,
+     "degreesBehind": 9.014,
+     "impossible": 0.001
+    },
+    "jumping jack": {
+     "clips": 15,
+     "minutes": 4.117,
+     "jumpsPerMinute": 4.858,
+     "spinsPerMinute": 0,
+     "degreesBehind": 14.979,
+     "impossible": 0
+    },
+    "pommel horse": {
+     "clips": 15,
+     "minutes": 5.972,
+     "jumpsPerMinute": 79.375,
+     "spinsPerMinute": 0,
+     "degreesBehind": 13.154,
+     "impossible": 0.084
+    },
+    "pull-up": {
+     "clips": 14,
+     "minutes": 5.17,
+     "jumpsPerMinute": 8.511,
+     "spinsPerMinute": 0,
+     "degreesBehind": 10.167,
+     "impossible": 0.009
+    },
+    "push-up": {
+     "clips": 18,
+     "minutes": 5.757,
+     "jumpsPerMinute": 1.563,
+     "spinsPerMinute": 0,
+     "degreesBehind": 5.962,
+     "impossible": 0
+    },
+    "sit-up": {
+     "clips": 16,
+     "minutes": 5.306,
+     "jumpsPerMinute": 17.904,
+     "spinsPerMinute": 0,
+     "degreesBehind": 8.693,
+     "impossible": 0.018
+    },
+    "squat": {
+     "clips": 16,
+     "minutes": 5.239,
+     "jumpsPerMinute": 6.108,
+     "spinsPerMinute": 0,
+     "degreesBehind": 8.149,
+     "impossible": 0.007
+    }
+   }
   }
  },
  "notExercising": {
@@ -119,14 +247,98 @@
    "squat": 0,
    "deadlift": 0,
    "press": 6,
-   "curl": 8,
+   "curl": 3,
    "row": 0,
-   "lunge": 5,
+   "lunge": 4,
    "raise": 0,
    "pushup": 0,
    "jack": 2,
    "situp": 0,
    "bridge": 0
+  }
+ },
+ "validation, how the athlete moved before the person check": {
+  "all": {
+   "clips": 131,
+   "minutes": 43.814,
+   "jumpsPerMinute": 166.044,
+   "spinsPerMinute": 12.987,
+   "degreesBehind": 8.994,
+   "impossible": 0.065
+  },
+  "by": {
+   "battle rope": {
+    "clips": 3,
+    "minutes": 0.981,
+    "jumpsPerMinute": 54.02,
+    "spinsPerMinute": 6.116,
+    "degreesBehind": 8.981,
+    "impossible": 0.039
+   },
+   "bench press": {
+    "clips": 13,
+    "minutes": 4.941,
+    "jumpsPerMinute": 97.948,
+    "spinsPerMinute": 3.643,
+    "degreesBehind": 8.033,
+    "impossible": 0.019
+   },
+   "front raise": {
+    "clips": 19,
+    "minutes": 5.516,
+    "jumpsPerMinute": 16.317,
+    "spinsPerMinute": 1.994,
+    "degreesBehind": 7.786,
+    "impossible": 0.01
+   },
+   "jumping jack": {
+    "clips": 15,
+    "minutes": 4.117,
+    "jumpsPerMinute": 32.065,
+    "spinsPerMinute": 4.615,
+    "degreesBehind": 14.478,
+    "impossible": 0.009
+   },
+   "pommel horse": {
+    "clips": 15,
+    "minutes": 5.991,
+    "jumpsPerMinute": 793.582,
+    "spinsPerMinute": 56.589,
+    "degreesBehind": 9.904,
+    "impossible": 0.33
+   },
+   "pull-up": {
+    "clips": 14,
+    "minutes": 5.171,
+    "jumpsPerMinute": 80.443,
+    "spinsPerMinute": 14.503,
+    "degreesBehind": 9.184,
+    "impossible": 0.029
+   },
+   "push-up": {
+    "clips": 18,
+    "minutes": 5.757,
+    "jumpsPerMinute": 21.018,
+    "spinsPerMinute": 0,
+    "degreesBehind": 5.104,
+    "impossible": 0.007
+   },
+   "sit-up": {
+    "clips": 18,
+    "minutes": 6.101,
+    "jumpsPerMinute": 144.892,
+    "spinsPerMinute": 10.982,
+    "degreesBehind": 8.147,
+    "impossible": 0.05
+   },
+   "squat": {
+    "clips": 16,
+    "minutes": 5.239,
+    "jumpsPerMinute": 65.09,
+    "spinsPerMinute": 6.49,
+    "degreesBehind": 7.527,
+    "impossible": 0.025
+   }
   }
  },
  "test, version before the rep network": {
@@ -192,6 +404,75 @@
      "offByOne": 0.722,
      "error": 0.412
     }
+   }
+  }
+ },
+ "light": {
+  "clips": 15,
+  "light": {
+   "before": {
+    "found": 0.996,
+    "right": 1,
+    "sure": 1,
+    "clear": 0.72
+   },
+   "now": {
+    "found": 0.993,
+    "right": 0.962,
+    "sure": 1,
+    "clear": 0.726
+   }
+  },
+  "dim": {
+   "before": {
+    "found": 0.914,
+    "right": 0.775,
+    "sure": 0.933,
+    "clear": 0.584
+   },
+   "now": {
+    "found": 0.984,
+    "right": 0.86,
+    "sure": 1,
+    "clear": 0.709
+   }
+  },
+  "dark": {
+   "before": {
+    "found": 0.407,
+    "right": 0.324,
+    "sure": 0.4,
+    "clear": 0.206
+   },
+   "now": {
+    "found": 0.681,
+    "right": 0.513,
+    "sure": 0.733,
+    "clear": 0.362
+   }
+  },
+  "empty": {
+   "before": {
+    "found": 0.056,
+    "sure": 0,
+    "clear": 0
+   },
+   "now": {
+    "found": 0.017,
+    "sure": 0,
+    "clear": 0
+   }
+  },
+  "empty-dark": {
+   "before": {
+    "found": 0,
+    "sure": 0,
+    "clear": 0
+   },
+   "now": {
+    "found": 0,
+    "sure": 0,
+    "clear": 0
    }
   }
  }

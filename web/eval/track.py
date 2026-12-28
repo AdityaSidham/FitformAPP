@@ -30,7 +30,7 @@ def track(job):
     vision = mp.tasks.vision
     options = vision.PoseLandmarkerOptions(base_options=mp.tasks.BaseOptions(model_asset_path=str(MODEL)), running_mode=vision.RunningMode.VIDEO)
     film = cv2.VideoCapture(str(video))
-    fps, rows, k, due = film.get(cv2.CAP_PROP_FPS) or 30, [], 0, 0.0
+    fps, rows, k, due, size = film.get(cv2.CAP_PROP_FPS) or 30, [], 0, 0.0, None
     with vision.PoseLandmarker.create_from_options(options) as tracker:
         while film.grab():
             now, k = k / fps, k + 1
@@ -44,6 +44,7 @@ def track(job):
             if shrink < 1:
                 frame = cv2.resize(frame, None, fx=shrink, fy=shrink, interpolation=cv2.INTER_AREA)
             h, w = frame.shape[:2]
+            size = [w, h]
             seen = tracker.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)), int(now * 1000))
             if seen.pose_landmarks:
                 world = [v for p in seen.pose_world_landmarks[0] for v in (p.x, p.y, p.z, p.visibility)]
@@ -54,7 +55,7 @@ def track(job):
     if not rows:
         return f"{out.name}: could not be read"
     np.array(rows, "<f4").tofile(out.with_suffix(".bin"))
-    out.with_suffix(".json").write_text(json.dumps({"action": action, "count": count}))
+    out.with_suffix(".json").write_text(json.dumps({"action": action, "count": count, "size": size}))
     return f"{out.name}: {len(rows)} frames, {action}, {count} reps"
 
 
