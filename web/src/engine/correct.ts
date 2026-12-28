@@ -83,8 +83,12 @@ export interface About { ex: Exercise; rep: Rep; usual: number }
 export function right(points: Points, fault: FaultId, { ex, rep, usual }: About): Points {
   let b = new Body(points);
   const now = b.read, a = now[ex.drive], goal = ex.full + ex.dir * 7;
-  /** Stretches the movement so that its far end reaches the target. The start stays where it was. Your next rep may go further than the one it puts right, so it waits at the target until you pass it. */
-  const further = () => { const k = (a - ex.rest) * ex.dir; if (k <= 0) return a; const to = ex.rest + ((a - ex.rest) * (goal - ex.rest)) / (rep.extreme - ex.rest || 1); return ex.dir > 0 ? Math.min(to, Math.max(goal, a)) : Math.max(to, Math.min(goal, a)); };
+  /** Stretches the movement so that its far end reaches the target. The start stays where it was. Your next rep may go further than the one it puts right,
+   *  so it waits at the target until you pass it, and then does what you do. */
+  const further = () => {
+    const more = Math.max(1, (goal - ex.rest) / (rep.extreme - ex.rest || 1)), to = ex.rest + (a - ex.rest) * more; if ((a - ex.rest) * ex.dir <= 0) return a;
+    return ex.dir > 0 ? Math.max(a, Math.min(to, goal)) : Math.min(a, Math.max(to, goal));
+  };
   /** 0 at the start of the rep and 1 at the far end. */
   const along = clamp((a - ex.rest) / (rep.extreme - ex.rest || 1), 0, 1);
   const limit = Number.isFinite(usual) ? usual + 2 : ex.id === 'lunge' ? 10 : 44;
