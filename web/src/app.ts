@@ -29,12 +29,15 @@ import type { FreeSet } from './engine/freeplay';
 import { ask, asking } from './ui/ask';
 import { Builder } from './ui/builder';
 import { home } from './ui/home';
-import { Past, when, type Row, type Workout } from './ui/past';
+import { History } from './ui/history';
+import { copyOf, Past, readCopy, type Row, type Workout } from './ui/past';
 import { picture } from './ui/picture';
 import type { Readout } from './ui/readout';
-import { Results, cards, freeCards, lifted, softEnd, type Card } from './ui/results';
+import { softEnd } from './ui/pieces';
+import { keepFree, keepSet, newBests, type Lift } from './ui/progress';
+import { Results, cards, freeCards, lifted, type Card } from './ui/results';
 import { beat, LOW } from './ui/rep';
-import { clock, COACH, HELD, lightName, NEEDS, PARTS, PLACE, plural, REASONS, toDo } from './ui/words';
+import { bestText, clock, COACH, HELD, lightName, NEEDS, PARTS, PLACE, plural, REASONS, toDo } from './ui/words';
 import { Player, type Mode, type Said } from './voice/player';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T, all = (q: string) => [...document.querySelectorAll<HTMLElement>(q)], body = document.body;
@@ -66,10 +69,10 @@ function inset() {
 /** Where the camera stands for each screen. */
 function view(screen: Screen, ex: ExerciseId | null): Partial<View> {
   const small = innerWidth <= 760, flat = !!ex && lying(ex), high = ex === 'press' || ex === 'jack', live = screen === 'live' || screen === 'rest';
-  const v: View = flat ? { turn: live ? 0 : 64, rise: live ? 9 : 11, far: 5.3, look: 0.42, aside: 0.17, up: 0.02 } : { turn: live ? 0 : 32, rise: 6, far: high ? 6.6 : 5.7, look: high ? 1.12 : 0.95, aside: 0.18, up: 0 };
-  if (small) { v.aside = screen === 'live' && !flat ? -0.1 : 0; v.up = flat ? 0.17 : 0.19; v.far *= flat ? 1.65 : 1.6; v.rise += 2; }
+  const v: Omit<View, 'x' | 'z'> = flat ? { turn: live ? 0 : 64, rise: live ? 9 : 11, far: 5.3, look: 0.42, aside: 0.17, up: 0.02 } : { turn: live ? 0 : 32, rise: 6, far: high ? 6.6 : 5.7, look: high ? 1.12 : 0.95, aside: 0.18, up: 0 };
+  if (small) { v.aside = screen === 'live' && !flat ? -0.1 : 0; v.up = flat ? 0.17 : 0.19; v.far *= flat ? 1.8 : 1.6; v.rise += 2; }
   else v.far *= Math.min(1.5, Math.max(1, 1.45 / (innerWidth / innerHeight)));
-  if (screen === 'done') {
+  if (screen === 'done' || screen === 'past') {
     if (!small) { v.aside = 0.24; v.far *= 1.08; }
     else { const top = 56, low = innerHeight * 0.44 - 64, tall = flat ? 1.1 : high ? 2.35 : 2; v.up = 0.5 - (top + low) / 2 / innerHeight; if (!flat) { v.far = (tall * innerHeight) / (low - top) / 0.48; v.look = tall / 2 - 0.05; } } // from head to feet above the cards
   }
@@ -82,10 +85,13 @@ function seat(b = beat(home.at)): Partial<View> {
 }
 function aim(quick = false) {
   if (show) show.pair = innerWidth <= 760 ? { apart: 0.72, aside: -0.05, far: 1.22 } : { apart: 0.98, aside: -0.1, far: 1.16 };
-  const s = body.dataset.view as Screen; show?.view(s === 'hello' ? seat() : view(s, s === 'build' || s === 'pick' ? builder.chosen : s === 'live' || s === 'rest' ? exercise() : s === 'done' && finished && picked ? ('sets' in finished ? finished.sets : finished.frees)[picked.set]?.exercise ?? null : null), quick);
+  const s = body.dataset.view as Screen; show?.view(s === 'hello' ? seat() : view(s, s === 'build' || s === 'pick' ? builder.chosen : s === 'live' || s === 'rest' ? exercise() : s === 'past' ? watched?.ex ?? null : s === 'done' && finished && picked ? ('sets' in finished ? finished.sets : finished.frees)[picked.set]?.exercise ?? null : null), quick);
 }
 function go(screen: Screen) { body.dataset.view = screen; aim(); fit(); }
-function fit() { const r = stageEl.getBoundingClientRect(); if (r.width && r.height) show?.resize(r.width, r.height); }
+function fit() {
+  const r = stageEl.getBoundingClientRect(), v = body.dataset.view!, words = v === 'hello' ? null : document.querySelector(`:is(.build, .sheet)[data-in="${v}"]`); if (r.width && r.height) show?.resize(r.width, r.height);
+  if (show && v !== 'hello') show.stage.quiet = words && innerWidth > 760 ? words.getBoundingClientRect().right / innerWidth + 0.06 : 0; // nothing lights up behind the words
+}
 
 function room(to: Room, quick = calm) {
   body.dataset.room = to; show?.room(to, quick);
@@ -229,9 +235,9 @@ function arrive(to: Screen) {
   const cut = body.dataset.view === 'hello' && home.scene !== 'rep'; if (to !== 'hello') offHome();
   delete body.dataset.phase; body.removeAttribute('data-cam'); held(null); body.dataset.big = 'athlete'; steps(to === 'pick' || to === 'build' ? to : null);
   if (to === 'pick' || to === 'build') { builder.draw(); void loadPose().catch(() => {}); }
-  if (to === 'past') drawPast();
+  if (to === 'past') { watched = null; records.draw(); }
   if (to === 'hello') { set = null; room('hall', true); show?.perform('squat', SQUAT, LOW); }
-  else if (to !== 'done') { if (body.dataset.room !== builder.room) room(builder.room, cut || calm); pose(); }
+  else if (to !== 'done') { if (body.dataset.room !== builder.room) room(builder.room, cut || calm); if (watched) perform(watched); else pose(); }
   go(to); if (to === 'hello') { home.arrive(at.y ?? 0); been(); } if (to === 'done' && results.set >= 0) results.open(results.set, results.rep); // coming back to it
   const [title, focus] = TITLES[to]!; document.title = `${title} | FitForm`; ((to === 'hello' && (all('[data-go]')[at.by ?? -1] ?? (at.y && $('main')))) || $(focus)).focus({ preventScroll: true });
 }
@@ -359,7 +365,7 @@ function handle(events: SessionEvent[], since: number) {
     if (e.type === 'phase') {
       if (e.phase === 'framing' || e.phase === 'rest') eyes.person.trusting = false; // starting anyway is for one set
       if (e.phase === 'rest') { rest(); cheer(0.6); }
-      else if (e.phase === 'done') { body.dataset.phase = 'done'; cheer(1); setTimeout(() => { if (session === s) finish(); }, 3200); } // let the last line land
+      else if (e.phase === 'done') { body.dataset.phase = 'done'; cheer(1); if (counts() && newBests(past.list, numbered()).length) say('finish.best'); setTimeout(() => { if (session === s) finish(); }, 3200); } // let the last line land
       else if (e.phase === 'set') { body.dataset.phase = 'set'; $('hint').textContent = ''; $('check').hidden = true; steps(null); if (!isDemo && mirror) show?.copy(mirror, s.current.exercise, load(s.current)); if (!isDemo && !swapped && body.dataset.big === 'camera') { body.dataset.big = 'athlete'; fit(); } }
       else live();
     }
@@ -476,30 +482,31 @@ const done = () => (free ? { reps: free.sets.reduce((n, m) => n + m.reps.length,
 const rowOf = (c: Card): Row => ({ name: c.name, count: c.count, more: c.note });
 /** The rep that shows what to work on. */
 let work: { set: number; rep: number } | null = null; $('todo-show').onclick = () => { if (work) results.open(work.set, work.rep, 'button'); };
-softEnd(document.querySelector<HTMLElement>('.roll')!);
+for (const r of all('.roll')) softEnd(r);
 /** The results, with the set to work on open. */
 const results = new Results($('sets'), (set, rep, about) => {
   const f = finished, s = f && ('sets' in f ? f.sets : f.frees)[set]; if (!s) return;
   const fresh = !picked; picked = { set, rep }; if (body.dataset.view !== 'done') return;
-  $('todo-show').hidden = !work || work.set === set && work.rep === rep;
+  $('todo-show').hidden = !work || work.set === set && work.rep === rep; sign('list' in s ? s : null);
   if (again(s, rep)) { const off = about.why.length ? about.title.slice(about.title.indexOf(': ')) : ''; $('replay-title').replaceChildren(`${s.name}${'list' in s ? `, set ${s.set}` : ''}, rep ${rep + 1}`, ...(off ? [Object.assign(document.createElement('em'), { textContent: off })] : [])); aim(); face(s, rep, fresh); playing(!calm); }
   else { look('mirror'); show?.perform(s.exercise ?? 'squat', 'list' in s ? load(s) : { how: 'none', kg: 0 }); aim(); } // nobody filmed it
 });
+/** The same in numbers, as it's kept. */
+const numbered = () => (free ? free.sets.map(keepFree) : (session?.summaries ?? []).map(keepSet));
 let stashed: object | null = null; // what was saved last, so it's never saved twice
 /** Saves what was done, and says what that was. */
 function stash(): string | null {
   const it = session ?? free; if (!it || !counts() || stashed === it) return null;
   session?.stop(); const { reps, list } = done(), rows = list.map(rowOf); if (!rows.length) return null;
   stashed = it; const plan = session?.plan.map(b => ({ ...b })), here = body.dataset.room as Room;
-  past.add({ at: Date.now(), kind, room: here, reps, rows, ...(plan && { plan }) }); if (plan && !isDemo) builder.use(here, plan); // with any weight you changed on the way
+  past.add({ at: Date.now(), kind, room: here, reps, rows, sets: numbered(), ...(plan && { plan }) }); if (plan && !isDemo) builder.use(here, plan); // with any weight you changed on the way
   return past.works ? plural(rows.length, free ? 'exercise' : 'set') : null;
 }
-const row = ({ name, count, more }: Row) => { const li = document.createElement('li'), b = document.createElement('b'), n = document.createElement('span'), p = document.createElement('p'); b.textContent = name; n.textContent = count; p.textContent = more; li.append(b, n, p); return li; };
 
 function finish() {
   tracking?.pause();
   const wasFree = !!free, carried = session ? load(session.current) : { how: 'none' as const, kg: 0 }, last = session?.current.exercise ?? free?.sets.at(-1)?.exercise ?? 'squat';
-  session?.stop(); const { reps, list } = done(), kept = stash(), sets = session?.summaries ?? []; sets.forEach(keep); finished = free ? { frees: free.sets } : { sets }; picked = null;
+  session?.stop(); const { reps, list } = done(), news = newBests(past.list, numbered()), kept = stash(), sets = session?.summaries ?? []; sets.forEach(keep); finished = free ? { frees: free.sets } : { sets }; picked = null;
   if (free) { const speaking = player; for (const e of free.finish()) if (e.type === 'say') { player?.hush(); say(e.line); } player = null; stopAll(); player = speaking; } // let the last word play while everything else stops
   else if (session?.phase === 'done' && player?.talking) { const speaking = player; player = null; stopAll(); player = speaking; } else stopAll();
   if (!list.length) return visit(at.from === 'hello' || wasFree ? 'hello' : 'build');
@@ -507,9 +514,10 @@ function finish() {
   const n = wasFree ? null : next(sets), kg = lifted(sets); $('todo').hidden = !n; if (n) { [$('todo-what').textContent, $('todo-how').textContent] = toDo(n); }
   work = n?.kind === 'fix' && n.rep >= 0 ? n : null; $('todo-show').hidden = true;
   $('lifted').hidden = !kg; $('lifted').textContent = `${kg.toLocaleString('en')} kg lifted in all.`; const start = work ?? { set: Math.max(0, list.findIndex(c => c.reps.length)), rep: undefined };
+  $('news').hidden = !news.length || !counts(); $('news').replaceChildren(...news.map(b => Object.assign(document.createElement('li'), { textContent: bestText(b) })));
   $('kept').textContent = !counts() ? '' : kept ? 'Saved on this device. Find it under Past workouts.' : 'This browser won’t let me save it. A private window usually doesn’t.';
   $('change').textContent = wasFree || isDemo ? 'Set up a workout' : 'Change the workout';
-  at = { s: 'done', from: at.from }; history.replaceState(at, ''); show?.perform(last, carried); $('done-replay').append($('replay')); $('replay').hidden = true; arrive('done'); results.open(start.set, start.rep); tell({ type: 'finished' });
+  at = { s: 'done', from: at.from }; history.replaceState(at, ''); show?.perform(last, carried); $('done-replay').append($('replay')); $('replay').hidden = true; arrive('done'); sign(sets.at(-1) ?? null); results.open(start.set, start.rep); tell({ type: 'finished' });
 }
 
 /* The rest's controls */
@@ -524,15 +532,26 @@ function heavier(by = 0) {
 /* Past workouts */
 
 function repeat(w: Workout) { note(''); room(w.room); builder.use(w.room, w.plan!); void begin('workout', false); }
-function drawPast() {
-  const none = !past.list.length; $('none').hidden = !none; $('wipe').hidden = none;
-  $('past').replaceChildren(...past.list.map(w => {
-    const day = when(w.at), li = row({ name: day, count: w.reps ? plural(w.reps, 'rep') : 'Held', more: w.rows.map(r => `${r.name}: ${r.count}`).join('. ') }), acts = document.createElement('div'), button = (text: string, f: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'plain'; b.textContent = text; b.setAttribute('aria-label', `${text} workout from ${day}`); b.onclick = f; acts.append(b); };
-    if (w.plan) button('Repeat', () => repeat(w));
-    button('Delete', () => { const undo = past.remove(w); drawPast(); $('past-title').focus({ preventScroll: true }); note('Workout deleted.', ['Undo', () => { undo(); drawPast(); }], 8000); });
-    li.append(acts); return li;
-  }));
-}
+/** The exercise that's open, which the athlete does. */
+let watched: Lift | null = null;
+function perform({ ex, kit, best }: Lift) { const b = { exercise: ex, ...(kit && { kit, weight: best.value }) }; show?.perform(ex, load(b)); sign(b); }
+const records = new History(past, {
+  repeat,
+  remove(w) { const undo = past.remove(w); records.draw(true); $('past-title').focus({ preventScroll: true }); note('Workout deleted.', ['Undo', () => { undo(); records.draw(true); }], 8000); },
+  look(l) { watched = l; if (body.dataset.view === 'past') { perform(l); aim(); } },
+});
+$('copy').onclick = () => {
+  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([copyOf(past.list)], { type: 'application/json' })), d = new Date(); a.href = url;
+  a.download = `fitform-workouts-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  note(`Saved ${plural(past.list.length, 'workout')} to your downloads.`, undefined, 6000);
+};
+$('load').onclick = () => $('load-file').click();
+$<HTMLInputElement>('load-file').onchange = async e => {
+  const input = e.target as HTMLInputElement, file = input.files?.[0]; if (!file) return;
+  const list = file.size > 2e7 ? null : readCopy(await file.text().catch(() => '')); input.value = ''; if (!list) return note('That file isn’t a copy of your workouts. It’s called fitform-workouts, with the date.');
+  const [n, undo] = past.join(list); records.draw(); if (!n) return note('You already have every workout in that copy.', undefined, 6000);
+  note(past.works ? `Added ${plural(n, 'workout')}.` : `Added ${plural(n, 'workout')}, but this browser won’t keep them. A private window usually doesn’t.`, ['Undo', () => { undo(); records.draw(); }], past.works ? 10000 : 0);
+};
 
 /* Buttons */
 
@@ -554,7 +573,7 @@ home.attach((to, from) => {
   else if (to === 'repeat') { if (past.last) repeat(past.last); }
   else { const [r, ex] = to.split(' ') as [Room, ExerciseId], undo = switching(r); builder.choose(r, ex); visit('build'); undo(); }
 });
-click('wipe', async () => { if (await ask('Delete all past workouts?', `${plural(past.list.length, 'workout')} will be deleted from this device. This can’t be undone.`, 'Keep them', 'Delete all')) { past.clear(); drawPast(); $('past-title').focus(); } });
+click('wipe', async () => { if (await ask('Delete all past workouts?', `${plural(past.list.length, 'workout')} will be deleted from this device. This can’t be undone.`, 'Keep them', 'Delete all')) { past.clear(); records.draw(); $('past-title').focus(); } });
 click('start', () => begin('workout', false)); click('add', () => { builder.add(); visit('pick'); });
 click('again', () => begin(kind, isDemo)); click('change', () => visit(kind === 'free' || isDemo ? 'pick' : 'build'));
 click('home', () => leave('hello', true)); click('back', () => leave(at.from === 'hello' || at.from === 'past' ? at.from : PARENT[at.s] ?? 'hello'));

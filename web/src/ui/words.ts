@@ -6,6 +6,10 @@ import type { Next } from '../engine/review';
 import type { Why } from '../engine/session';
 import type { LightName, Reason } from '../engine/verdict';
 import type { Mode } from '../voice/player';
+import type { Best } from './progress';
+
+/** Dates and numbers follow the browser, as long as that's some kind of English like the rest. */
+const own = globalThis.navigator?.language ?? ''; export const LANG = own.startsWith('en') ? own : 'en-GB';
 
 /** What's wrong, and what to do about it. */
 export const FAULTS: Record<FaultId, [wrong: string, fix: string]> = {
@@ -54,6 +58,16 @@ export function depthWord(ex: ExerciseId, angle: number): string {
   return words[angle >= high ? 0 : angle >= mid ? 1 : 2];
 }
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** One, two and three. */
+export const and = (list: (string | number)[]) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
+export const held = (s: number) => (s >= 60 ? clock(s) : `${s} s`);
+/** What you just did better than ever before. */
+export function bestText({ ex, kit, measure, value, reps, was, wasReps }: Best): string {
+  const name = EXERCISES[ex].name.toLowerCase(), weight = `${value} kg${kit === 'pair' ? ' in each hand' : ''}`;
+  if (measure === 'seconds') return `New best: held a ${name} for ${held(value)}. It was ${held(was)}.`;
+  if (measure === 'reps') return `New best: ${value} ${many(ex)} in a set. It was ${was}.`;
+  return value > was ? `New best: ${name} with ${weight}. It was ${was}.` : `New best: ${reps} ${many(ex)} with ${weight}. It was ${wasReps}.`;
+}
 export const clock = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : String(Math.max(0, Math.ceil(s))));
 /** What each choice means for your ears and your screen. */
 export const COACH: Record<Mode, string> = { full: 'Counts, corrects and encourages out loud.', numbers: 'Only counts out loud. Corrections stay on screen.', silent: 'No sound. The count and corrections stay on screen.' };

@@ -4,6 +4,7 @@ import type { FreeSet } from '../engine/freeplay';
 import { best, travel } from '../engine/review';
 import type { SetSummary } from '../engine/session';
 import { lightsFor, reasons, type LightName, type Lights, type Reason } from '../engine/verdict';
+import { Choice, make, type By, type Call } from './pieces';
 import { lightName, plural, REASONS } from './words';
 
 /** One rep, ready to be drawn and read. */
@@ -67,27 +68,16 @@ export const lifted = (sets: SetSummary[]) => Math.round(sets.reduce((sum, s) =>
 
 /* Drawing them */
 
-type Call = 'good' | 'bad' | undefined;
-const make = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<Omit<HTMLElementTagNameMap[K], 'style'>> & { css?: Record<string, number | string>; call?: Call } = {}, ...inside: (Node | string)[]) => {
-  const { css, call, ...rest } = props, el = Object.assign(document.createElement(tag), rest); el.append(...inside);
-  for (const [k, v] of Object.entries(css ?? {})) el.style.setProperty(k, typeof v === 'number' ? v.toFixed(3) : v); if (call) el.dataset.call = call; return el;
-};
 const lamp = (on: boolean | null | undefined): Call => (on === undefined || on === null ? undefined : on ? 'good' : 'bad');
-
-/** Marks a box while there's more to scroll to, so its end can fade out. */
-export function softEnd(box: HTMLElement, side = false) {
-  const see = () => { box.toggleAttribute('data-more', side ? box.scrollWidth - box.scrollLeft - box.clientWidth > 8 : box.scrollHeight - box.scrollTop - box.clientHeight > 8); };
-  box.addEventListener('scroll', see, { passive: true }); const o = new ResizeObserver(see); o.observe(box); for (const c of box.children) o.observe(c);
-}
 
 /** The list of cards. One is open at a time, and in it one rep is chosen. */
 export class Results {
   set = -1; rep = -1;
-  private list: Card[] = [];
+  private list: Card[] = []; private choices: Choice[] = [];
   constructor(private box: HTMLElement, /** Somebody chose a rep. */ private onPick: (set: number, rep: number, about: Column) => void) {}
 
   draw(list: Card[]) {
-    this.list = list; this.set = this.rep = -1;
+    this.list = list; this.set = this.rep = -1; this.choices = [];
     this.box.replaceChildren(...list.map((c, i) => {
       const marks = make('span', { className: 'marks', ariaHidden: 'true' }, ...c.reps.map(r => { const m = make('i', { call: r.full ? 'good' : 'bad' }); m.toggleAttribute('data-off', r.full && r.why.length > 0); return m; }));
       const head = [make('b', {}, c.name), marks, make('span', { className: 'many' }, c.count), make('small', {}, c.note)], li = make('li', { className: 'card' });
@@ -98,11 +88,11 @@ export class Results {
   }
 
   /** Opens a card and chooses a rep in it. Its lights come on one after the other. `by` is how somebody asked for it: with the keys, or with a button that's somewhere else. */
-  open(set: number, rep = this.list[set]?.first ?? -1, by: 'keys' | 'button' | '' = '') {
+  open(set: number, rep = this.list[set]?.first ?? -1, by: By = '') {
     const c = this.list[set], li = this.box.children[set] as HTMLElement | undefined; if (!c || !li || !c.reps.length) return;
     if (set !== this.set) { this.close(); this.set = set; li.dataset.open = ''; li.querySelector('.fold')!.setAttribute('aria-expanded', 'true'); li.querySelector<HTMLElement>('.tally')!.hidden = false; }
     this.rep = Math.min(c.reps.length - 1, Math.max(0, rep));
-    li.querySelectorAll<HTMLElement>('.col').forEach((b, i) => { const on = i === this.rep; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; if (on && by) b.focus({ preventScroll: by === 'button' }); if (on && by === 'button') li.scrollIntoView({ block: 'nearest' }); if (on) { const box = b.parentElement!, x = b.offsetLeft - box.offsetLeft; box.scrollLeft = Math.min(x, Math.max(box.scrollLeft, x + b.offsetWidth - box.clientWidth)); } });
+    this.choices[set].show(this.rep, by); if (by === 'button') li.scrollIntoView({ block: 'nearest' });
     this.about(li, c.reps[this.rep]); this.onPick(set, this.rep, c.reps[this.rep]);
   }
   close() {
@@ -118,19 +108,13 @@ export class Results {
     const top = Math.max(1.25, ...c.reps.map(r => r.far ?? 0)), long = Math.max(1.5, ...c.reps.flatMap(r => [r.down ?? 0, r.up ?? 0, r.both ?? 0])), split = c.reps.some(r => r.both === null);
     const box = make('div', { className: 'tally', id: `reps-${i}`, hidden: true, css: { '--aim': 1 / top, '--wait': `${Math.min(55, 600 / c.reps.length)}ms` } }); box.toggleAttribute('data-down', c.downward);
     const names = make('div', { className: 'names', ariaHidden: 'true' }, make('span'), ...c.lights.map(l => make('span', {}, l.name)), ...(c.far ? [make('span', { className: 'deep' }, make('i', {}, c.far), make('em', {}, c.lights.length ? 'Target' : 'Your best'))] : []), ...(c.timed ? [make('span', { className: 'pace' }, ...(split ? [make('i', {}, 'Seconds up'), make('i', {}, 'Seconds down')] : [make('i', {}, 'Seconds')]))] : []));
-    const cols = make('div', { className: 'cols' }, ...c.reps.map((r, n) => {
-      const b = make('button', { type: 'button', className: 'col', ariaChecked: 'false', tabIndex: -1, ariaLabel: r.label, css: { '--i': String(n) } }, make('span', {}, String(n + 1)), ...c.lights.map(l => make('i', { className: 'bulb', call: lamp(r.lights[l.light]) })));
+    const cols = c.reps.map((r, n) => {
+      const b = make('button', { type: 'button', className: 'col', ariaLabel: r.label, css: { '--i': String(n) } }, make('span', {}, String(n + 1)), ...c.lights.map(l => make('i', { className: 'bulb', call: lamp(r.lights[l.light]) })));
       if (c.far) b.append(make('span', { className: 'deep' }, ...(r.far === null ? [] : [make('i', { call: r.full ? 'good' : 'bad', css: { '--far': r.far / top } })])));
       if (c.timed) b.append(make('span', { className: 'pace' }, ...(split ? [make('i', { css: { '--s': (r.up ?? 0) / long } }), make('i', { call: r.why.includes('drop') ? 'bad' : undefined, css: { '--s': (r.down ?? 0) / long } })] : [make('i', { css: { '--s': (r.both ?? 0) / long } })])));
-      b.setAttribute('role', 'radio'); b.onclick = () => this.open(i, n); const li = () => this.box.children[i] as HTMLElement;
-      b.onpointermove = e => { if (e.pointerType === 'mouse') this.about(li(), r); }; return b; // only once the mouse really moves, not when the page appears under it
-    }));
-    cols.setAttribute('role', 'radiogroup'); softEnd(cols, true); cols.setAttribute('aria-label', `Reps of ${c.name}`); cols.onpointerleave = () => { if (this.set === i) this.about(this.box.children[i] as HTMLElement, c.reps[this.rep]); };
-    cols.onkeydown = e => {
-      const to = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? this.rep + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? this.rep - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? c.reps.length - 1 : null; if (to === null) return;
-      e.preventDefault(); this.open(i, (to + c.reps.length) % c.reps.length, 'keys');
-    };
-    const dark = c.reps.some(r => c.lights.some(l => r.lights[l.light] === null)); box.append(names, cols, make('p', { className: 'about' })); if (dark) box.append(make('p', { className: 'dark' }, 'A dark light means the camera couldn’t tell.'));
+      return b;
+    }), choice = this.choices[i] = new Choice(make('div', { className: 'cols' }, ...cols), cols, `Reps of ${c.name}`, (n, by) => this.open(i, n, by), n => this.about(this.box.children[i] as HTMLElement, c.reps[n]));
+    const dark = c.reps.some(r => c.lights.some(l => r.lights[l.light] === null)); box.append(names, choice.box, make('p', { className: 'about' })); if (dark) box.append(make('p', { className: 'dark' }, 'A dark light means the camera couldn’t tell.'));
     return box;
   }
 }

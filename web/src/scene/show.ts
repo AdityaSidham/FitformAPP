@@ -16,6 +16,9 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), 
 const near = (rate: number, dt: number) => 1 - Math.exp(-rate * dt), LYING = new Set<ExerciseId>(['pushup', 'situp', 'bridge', 'plank']);
 export const lying = (ex: ExerciseId) => LYING.has(ex);
 
+/** The point on the floor under the middle of a body, over a few postures. */
+export function middle(all: Posture[]): { x: number; z: number } { const each = (k: 'x' | 'z') => { const v = all.flatMap(p => Object.values(p.at).map(q => q[k])); return (Math.min(...v) + Math.max(...v)) / 2; }; return { x: each('x'), z: each('z') }; }
+
 /** A rep that's directed from outside, like the home page does as you scroll. `k` is how far down the athlete is; the rest goes from 0, hidden, to 1. */
 export interface Scene { k: number; /** Points on the joints. */ found: number; /** Hips marked as wrong. */ red: number; /** The blue body, at the bottom of the rep. */ blue: number }
 export interface Levels { hip: number; knee: number; left: number }
@@ -138,7 +141,7 @@ export class Show {
   perform(exercise: ExerciseId, load: Load, depth?: number) {
     const same = this.act.kind === 'perform' && this.act.exercise === exercise; this.grip = { seen: [], wide: null };
     this.scene = null; this.act = { kind: 'perform', exercise, depth, load, t: same ? (this.act as { t: number }).t : 0 };
-    this.weight.set(load, this.calm); this.correct(null);
+    this.weight.set(load, this.calm); this.lies = LYING.has(exercise) ? middle([0, 0.5, 1].map(k => this.act_(exercise, k, depth, load.how))) : null; this.correct(null);
   }
   /** Stops the athlete this far into a rep, from 0 to 1. Null lets them go on by themselves. */
   hold(k: number | null) { if (this.act.kind === 'perform') this.act.at = k ?? undefined; }
@@ -156,10 +159,10 @@ export class Show {
   }
   /** Sinks to the bottom and waits there a moment, so you can see how deep that is. */
   linger() { this.dwell = 1.4; }
-  copy(mirror: Mirror, exercise: ExerciseId | null, load: Load) { this.steady.reset(); this.grip = { seen: [], wide: null }; this.act = { kind: 'mirror', mirror, exercise, load }; this.weight.set(load, this.calm); }
+  copy(mirror: Mirror, exercise: ExerciseId | null, load: Load) { this.steady.reset(); this.grip = { seen: [], wide: null }; this.act = { kind: 'mirror', mirror, exercise, load }; this.lies = null; this.weight.set(load, this.calm); }
   /** Plays one rep slowly, over and over. With `fix`, the blue body does it right alongside. */
   replay(moments: Moment[], exercise: ExerciseId, load: Load, fix: Fix | null) {
-    this.act = { kind: 'replay', moments, exercise, load, at: 0, playing: !this.calm }; this.weight.set(load, this.calm); this.fix = null; this.correct(fix, false);
+    this.act = { kind: 'replay', moments, exercise, load, at: 0, playing: !this.calm }; this.weight.set(load, this.calm); this.lies = LYING.has(exercise) ? middle(moments.map(m => m.p)) : null; this.fix = null; this.correct(fix, false);
   }
   /** Moves the replay to a point from 0 to 1 and stops it there. */
   scrub(at: number) { if (this.act.kind === 'replay') { this.act.at = clamp(at, 0, 1); this.act.playing = false; } }
@@ -185,6 +188,8 @@ export class Show {
 
   /* Where you see it from */
 
+  /** Where a body that's lying down has its middle, because its feet or its hips may be anywhere. Standing ones are over the middle of the stage. */
+  private lies: { x: number; z: number } | null = null;
   /** The usual view for this screen. */
   view(base: Partial<View>, quick = false) { this.base = base; this.spin = this.tiltBy = 0; this.aim(quick || this.calm); }
   /** Follows somebody else's view from moment to moment. Turning by hand still works, and wears off by `fade`. */
@@ -199,7 +204,7 @@ export class Show {
     this.near = to; this.aim(this.calm);
   }
   private aim(quick: boolean) {
-    const v = { turn: 0, rise: 6, far: 5.6, look: 0.95, aside: 0, up: 0, ...this.base };
+    const v: View = { turn: 0, rise: 6, far: 5.6, look: 0.95, aside: 0, up: 0, x: 0, z: 0, ...this.base, ...this.lies };
     if (this.near) { const { at, flat } = this.near; v.far *= flat ? 0.75 : 0.6; v.look = flat ? at : at + 0.12; v.up *= 0.4; }
     if (this.angle !== 'mirror') {
       const facing = this.facing, options = this.angle === 'side' ? [facing + 84, facing - 84] : [facing + 6];
@@ -209,8 +214,8 @@ export class Show {
     if (this.fix) { v.far *= this.pair.far; v.aside += this.pair.aside; }
     this.stage.see({ ...v, turn: v.turn - this.spin, rise: clamp(v.rise + this.tiltBy, 1, 80) }, quick);
   }
-  /** Which way the body is turned, in degrees. */
-  private get facing(): number { const q = this.now?.turn.hips; if (!q) return 0; const f = new Vector3(0, 0, 1).applyQuaternion(q), l = new Vector3(1, 0, 0).applyQuaternion(q); return Math.abs(f.y) > 0.75 ? (Math.atan2(-l.z, l.x) * 180) / Math.PI : (Math.atan2(f.x, f.z) * 180) / Math.PI; }
+  /** Which way the body is turned, in degrees. In a replay that's the body in the film: the one on stage may still be getting there. */
+  private get facing(): number { const q = (this.act.kind === 'replay' ? this.act.moments[0].p : this.now)?.turn.hips; if (!q) return 0; const f = new Vector3(0, 0, 1).applyQuaternion(q), l = new Vector3(1, 0, 0).applyQuaternion(q); return Math.abs(f.y) > 0.75 ? (Math.atan2(-l.z, l.x) * 180) / Math.PI : (Math.atan2(f.x, f.z) * 180) / Math.PI; }
 
   resize(w: number, h: number) { this.stage.resize(w, h); }
   stop() { this.gone = true; }

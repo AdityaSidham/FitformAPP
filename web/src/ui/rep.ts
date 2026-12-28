@@ -31,7 +31,7 @@ export interface Beat {
   k: number;
   /** The points on the joints, the red marks, the blue body and the lines at hip and knee: 0 hidden, 1 there. */
   found: number; red: number; blue: number; levels: number;
-  count: 0 | 1; lights: 0 | 1 | 2 | 3; view: Omit<View, 'aside' | 'up'>;
+  count: 0 | 1; lights: 0 | 1 | 2 | 3; view: Omit<View, 'aside' | 'up' | 'x' | 'z'>;
 }
 /** Where you see each beat from. In between it glides. */
 const VIEWS: readonly (readonly [at: number, turn: number, rise: number, far: number, look: number])[] = [

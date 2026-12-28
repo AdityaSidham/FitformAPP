@@ -8,7 +8,7 @@
 import { createServer } from 'node:http';
 import { copyFileSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
-import { parseArgs } from 'node:util';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import { chromium } from 'playwright';
 import { build } from 'vite';
@@ -168,7 +168,9 @@ const tests = {
     check('rooms: each has its own light', !bad.length, bad.join(', ') || 'four changes, and one taken back halfway');
     clean('rooms', t); await t.browser.close();
   },
-  async demo() { await workout('demo on a computer', {}); },
+  async demo() { // after a lighter workout last week, so this one sets a new best
+    await workout('demo on a computer', { search: '?still&as-real', init: () => { localStorage.setItem('fitform.past', JSON.stringify([{ at: Date.now() - 6e8, kind: 'workout', room: 'hall', reps: 5, rows: [{ name: 'Squat, set 1', count: '5 of 5', more: '60 kg.' }], sets: [{ ex: 'squat', reps: 5, kg: 60, kit: 'bar', marks: 'ggggg' }] }])); } });
+  },
   async phone() { await workout('demo on a phone', { context: small }); },
   async calm() { await workout('demo with reduced motion', { context: { ...big, reducedMotion: 'reduce' }, search: '' }, true); },
   async flat() {
@@ -306,8 +308,8 @@ const tests = {
     const kept = await t.text('number'); await t.page.waitForTimeout(3500); check('ways: nothing counts while it is paused', (await t.text('number')) === kept, `${kept} reps`); await t.page.click('#resume');
     await t.page.goBack(); await t.until(() => document.getElementById('ask').open); check("ways: the browser's Back asks too", (await view()) === 'live'); await t.page.click('#ask-yes'); await t.until(() => document.body.dataset.view === 'hello');
     check('ways: what you did is kept', /Saved 1 set/.test(await t.text('alert')) && await t.page.isVisible('#repeat') && await t.page.isVisible('#to-past'), await t.text('alert'));
-    await t.page.click('#to-past'); const rows = await t.page.$$eval('#past li', l => l.map(x => x.textContent)); check('ways: past workouts lists it', rows.length === 1 && /Today/.test(rows[0]) && /Squat, set 1/.test(rows[0]), rows.join(' | '));
-    await t.page.click('#past li button:has-text("Delete")'); const gone = await t.page.isVisible('#none'); await t.page.click('#alert button'); check('ways: a deleted workout can come back', gone && (await t.page.$$('#past li')).length === 1);
+    await t.page.click('#to-past'); const rows = await t.page.$$eval('#day > li', l => l.map(x => x.textContent)); check('ways: past workouts lists it', rows.length === 1 && /Today/.test(rows[0]) && /Squat100 kg, \d reps?/.test(rows[0]) && (await t.page.$$('#days button')).length === 1, rows.join(' | '));
+    await t.page.click('#day button:has-text("Delete")'); const gone = await t.page.isVisible('#none'); await t.page.click('#alert button'); check('ways: a deleted workout can come back', gone && (await t.page.$$('#day > li')).length === 1);
     await t.page.reload(); await t.ready(); check('ways: it is still there after a reload', await t.page.isVisible('#repeat') && (await view()) === 'hello');
     await t.page.click('#to-past'); await t.page.click('#wipe'); await t.page.click('#ask-yes'); await t.page.waitForTimeout(200); check('ways: Delete all asks, then empties the list', await t.page.isVisible('#none') && await t.page.evaluate(() => localStorage.getItem('fitform.past') === '[]')); await t.page.click('#home'); await t.until(() => document.body.dataset.view === 'hello'); check('ways: and Home stops offering it', await t.page.isHidden('#repeat'));
     // Rest.
@@ -316,6 +318,55 @@ const tests = {
     await t.page.click('#more-kg'); const kg = await t.text('kg'); await t.page.click('#skip'); await t.until(() => document.body.dataset.view === 'live'); check('ways: more weight for the next set', kg === '102.5 kg' && /102.5 kg/.test(await t.text('what')), kg);
     await t.page.click('#end'); await t.page.click('#ask-yes'); await t.until(() => document.body.dataset.view === 'done'); check('ways: ending shows and saves the results', /Saved/.test(await t.text('kept')), await t.text('done-title'));
     check('ways: Back from the results never starts anything', await at('hello', t.page.goBack())); clean('ways', t); await t.browser.close();
+  },
+
+  /** Past workouts, on a computer and a phone: the calendar, the bests, and a copy that comes back whole. */
+  async past() {
+    const seeds = () => {
+      if (localStorage.getItem('fitform.past') !== null) return; const now = new Date(), at = (back, h) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - back, h, 5).getTime();
+      const squat = (kg, n, marks) => ({ ex: 'squat', kg, kit: 'bar', depth: 100, reps: n, marks }), one = (t, sets, names) => ({ at: t, kind: 'workout', room: 'hall', reps: sets.reduce((n, s) => n + (s.timed ? 0 : s.reps), 0), rows: names.map(name => ({ name, count: '', more: '' })), sets, plan: [{ exercise: 'squat', sets: 3, reps: 8, rest: 90, weight: 80, kit: 'bar', depth: 100 }] });
+      localStorage.setItem('fitform.past', JSON.stringify([
+        one(at(0, 0), [squat(80, 6, 'ggmggg'), squat(80, 5, 'gggggx')], ['Squat, set 1', 'Squat, set 2']), one(at(9, 18), [squat(75, 8, 'gggggggg'), { ex: 'pushup', reps: 14 }], ['Squat, set 1', 'Push-up, set 1']), one(at(9, 7), [{ ex: 'pushup', reps: 12 }], ['Push-up, set 1']), one(at(16, 18), [squat(70, 8, 'gggggggg'), { ex: 'plank', timed: true, reps: 45 }], ['Squat, set 1', 'Plank, set 1']),
+        { at: at(75, 18), kind: 'workout', room: 'hall', reps: 16, rows: [{ name: 'Deadlift, set 1', count: '8 of 8', more: '100 kg.' }, { name: 'Deadlift, set 2', count: '8 of 8', more: '100 kg.' }], plan: [{ exercise: 'deadlift', sets: 2, reps: 8, rest: 90 }] }, // saved by an older version
+      ])); };
+    for (const [name, context] of [['past on a computer', big], ['past on a phone', small]]) {
+      const t = await open({ context, search: '?still&test&as-real', init: seeds, quiet: /$^/ }); await t.ready(); await t.page.evaluate(() => document.getElementById('readout')?.remove()); await t.page.click('#to-past');
+      const lit = () => t.page.$$eval('#days button', l => l.length), day = () => t.page.$$eval('#day > li', l => l.map(x => x.textContent.replace(/RepeatDelete$|Delete$/, ''))), days = n => { const d = new Date(), months = new Set([0, 9, 9, 16, 75].map(b => new Date(d.getFullYear(), d.getMonth(), d.getDate() - b)).filter(x => x.getMonth() === new Date(d.getFullYear(), d.getMonth() - n, 1).getMonth()).map(x => x.getDate())); return months.size; };
+      check(`${name}: a light for every day you trained, and the last one open`, (await lit()) === days(0) && /^Today/.test((await day())[0]) && /Squat80 kg, 6 and 5 reps/.test((await day())[0]), (await day()).join(' | '));
+      check(`${name}: adds up the month`, /workouts? in /.test(await t.text('month-sum')) && /reps/.test(await t.text('month-more')), `${await t.text('month-sum')} ${await t.text('month-more')}`);
+      let back = 0; while ((await t.page.getAttribute('#month-back', 'aria-disabled')) !== 'true' && back < 9) { await t.page.click('#month-back'); back++; } const old = await day(), first = await t.text('month-name'); await t.page.click('#month-back', { force: true });
+      check(`${name}: goes back to the first workout, and reads what an older version saved`, back >= 2 && old.length === 1 && /Deadlift8 of 8 and 8 of 8/.test(old[0]) && (await t.text('month-name')) === first, `${back} months: ${old.join(' | ')}`);
+      let on = 0; while ((await t.page.getAttribute('#month-next', 'aria-disabled')) !== 'true' && on < 9) { await t.page.click('#month-next'); on++; } check(`${name}: and forward to this month`, on === back && (await lit()) === days(0));
+      const fold = t.page.locator('#bests .fold'), about = () => t.page.textContent('#bests [data-open] .about'), doing = () => t.page.evaluate(() => fitform().act.exercise), chosen = () => t.page.evaluate(() => { const c = [...document.querySelectorAll('#bests [data-open] [role=radio]')]; return { at: c.findIndex(x => x.getAttribute('aria-checked') === 'true'), of: c.length, focus: c.indexOf(document.activeElement) }; });
+      check(`${name}: opens your bests with the last exercise`, (await fold.allTextContents()).join() === 'Squat80 kgBest on ' + (await about()).split(':')[0] + ', for 6 reps.,' + (await fold.allTextContents()).slice(1).join() && (await chosen()).of === 3 && (await doing()) === 'squat' && /your best/.test(await about()) && /10 of 12 with nothing to fix/.test(await about()), `${(await fold.allTextContents()).join(' | ')}. ${await about()}`);
+      await t.page.locator('#bests [aria-checked=true]').focus(); await t.page.keyboard.press('ArrowLeft'); const left = await chosen(); check(`${name}: arrow keys go from day to day`, left.at === 1 && left.focus === 1 && /75 kg/.test(await about()), await about());
+      await fold.nth(1).click(); await t.page.waitForTimeout(300); check(`${name}: the athlete does the exercise you open`, (await doing()) === 'pushup' && (await t.page.$$('#bests > [data-open]')).length === 1 && /14 reps, your best/.test(await about()), await about());
+      const dark = () => t.page.evaluate(() => { const right = document.querySelector('.past .roll').getBoundingClientRect().right / innerWidth; return { dark: fitform().stage.places.hall.led.uQuiet.value - 0.08, right }; }), hush = await dark(); check(`${name}: the arena's sign stays dark behind the words`, context === small ? hush.dark < 0 : hush.dark >= hush.right - 0.04, JSON.stringify(hush));
+      // Where his joints are on the screen, over a whole rep. His head and feet stick out a little further than that.
+      const spread = () => t.page.evaluate(async () => { const s = fitform(), b = { left: 9, right: -9, top: 9, bottom: -9 }, end = performance.now() + 4200; while (performance.now() < end) { await new Promise(r => requestAnimationFrame(r)); for (const v of Object.values(s.now.at)) { const q = v.clone().project(s.stage.camera), x = (q.x + 1) / 2, y = (1 - q.y) / 2; b.left = Math.min(b.left, x); b.right = Math.max(b.right, x); b.top = Math.min(b.top, y); b.bottom = Math.max(b.bottom, y); } } return b; });
+      const say = b => Object.entries(b).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', '), free = await t.page.evaluate(() => { const r = document.querySelector('.past').getBoundingClientRect(); return innerWidth <= 760 ? { left: 0, right: 1, top: 48 / innerHeight, bottom: r.top / innerHeight } : { left: r.right / innerWidth, right: 1, top: 0, bottom: 1 }; });
+      const roomy = (b, m) => b.left > free.left + m && b.right < free.right - m && b.top > free.top && b.bottom < free.bottom; await t.page.waitForTimeout(2500); const lies = await spread(); check(`${name}: all of him is in view when he lies down`, roomy(lies, context === small ? 0.1 : 0.04), say(lies));
+      const film = await t.page.evaluate(async () => { const s = fitform(), side = s.now.turn.hips.clone().set(0, Math.SQRT1_2, 0, Math.SQRT1_2), copy = p => ({ at: Object.fromEntries(Object.entries(p.at).map(([k, v]) => [k, v.clone().applyQuaternion(side)])), turn: Object.fromEntries(Object.entries(p.turn).map(([k, v]) => [k, v.clone().premultiply(side)])), stretch: { ...p.stretch } }), /* across the picture, the way the camera sees you */ m = [], from = performance.now(); while (performance.now() - from < 2600) { await new Promise(r => requestAnimationFrame(r)); m.push({ t: (performance.now() - from) / 1000, p: copy(s.now) }); }
+        s.perform('squat', { how: 'none', kg: 0 }); await new Promise(r => setTimeout(r, 1500)); s.replay(m, 'pushup', { how: 'none', kg: 0 }, null); s.look('side'); return m.length; }); await t.page.waitForTimeout(2500); const again = await spread();
+      check(`${name}: a push-up replayed right after a squat is seen from the side, all of it`, film > 5 && again.right - again.left > (context === small ? 0.6 : 0.22) && roomy(again, context === small ? 0.1 : 0.04), say(again)); await t.page.evaluate(() => fitform().look('mirror')); await fold.nth(0).click(); await fold.nth(1).click(); await t.page.waitForTimeout(600);
+      const fits = await t.page.evaluate(() => { const box = document.querySelector('.past .roll'); box.scrollTop = 0; const r = document.getElementById('past-new').getBoundingClientRect(), hit = b => { const s = b.getBoundingClientRect(), a = getComputedStyle(b, '::after'), more = a.content === 'none' ? 0 : -parseFloat(a.top) * 2; return Math.round(Math.min(s.width + more, s.height + more)); }; return { below: r.bottom <= innerHeight, wide: document.documentElement.scrollWidth - innerWidth, inside: box.scrollWidth - box.clientWidth, day: Math.min(...[...document.querySelectorAll('#days button')].map(hit)), arrow: hit(document.getElementById('month-back')) }; });
+      check(`${name}: fits, with days and arrows big enough to hit`, fits.below && fits.wide <= 0 && fits.inside <= 0 && fits.day >= 40 && fits.arrow >= 44, JSON.stringify(fits)); await t.page.waitForTimeout(500); await t.shot(`${name.replaceAll(' ', '-')}`);
+      const poor = await contrast(t, 'arena, top'); await t.page.evaluate(() => { document.querySelector('.past .roll').scrollTop = 1e5; }); await t.page.waitForTimeout(300); poor.push(...await contrast(t, 'arena, end')); await t.shot(`${name.replaceAll(' ', '-')}-end`);
+      { const to = async room => { await t.page.click('#home'); await t.until(() => document.body.dataset.view === 'hello'); await t.page.click('#to-build'); await t.page.click(`[data-to=${room}]`); await t.page.click('#home'); await t.until(() => document.body.dataset.view === 'hello'); await t.page.click('#to-past'); }; await to('studio'); await t.pen(true); await t.page.waitForTimeout(5000); poor.push(...await contrast(t, 'gym, top')); await t.page.evaluate(() => { document.querySelector('.past .roll').scrollTop = 1e5; }); await t.page.waitForTimeout(300); poor.push(...await contrast(t, 'gym, end')); await t.shot(`${name.replaceAll(' ', '-')}-in-the-gym`); await to('hall'); } check(`${name}: words stand out`, !poor.length, poor.join('; '));
+      // A copy, everything deleted, and the copy loaded again.
+      const kept = () => t.page.evaluate(() => JSON.parse(localStorage.getItem('fitform.past'))), before = await kept(), [file] = await Promise.all([t.page.waitForEvent('download'), t.page.click('#copy')]), path = await file.path();
+      check(`${name}: saves a copy`, /^fitform-workouts-\d{4}-\d\d-\d\d\.json$/.test(file.suggestedFilename()) && JSON.parse(readFileSync(path)).workouts.length === 5 && /Saved 5 workouts/.test(await t.text('alert')), file.suggestedFilename());
+      await t.page.click('#wipe'); await t.page.click('#ask-yes'); await t.page.waitForTimeout(200); check(`${name}: with nothing left, it still offers to load one`, await t.page.isVisible('#none') && await t.page.isVisible('#load') && await t.page.isHidden('#copy') && await t.page.isHidden('#month') && !(await kept()).length);
+      const load = async f => { await t.page.setInputFiles('#load-file', f); await t.until(() => document.getElementById('alert').textContent !== ''); const says = await t.text('alert'); return says; }, json = x => ({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(x) });
+      check(`${name}: says when a file isn't a copy`, /isn’t a copy/.test(await load(json('{"hello": 1}'))) && !(await kept()).length); await t.page.click('#alert button:has-text("Close")');
+      check(`${name}: everything comes back from the copy`, /Added 5 workouts/.test(await load(path)) && isDeepStrictEqual(await kept(), before) && (await lit()) === days(0), `${(await kept()).length} workouts`); await t.page.click('#alert button:has-text("Close")');
+      check(`${name}: loading it twice adds nothing`, /already have/.test(await load(path)) && (await kept()).length === 5);
+      if (context === big) { // a heavier squat than ever
+        await t.page.click('#home'); await t.until(() => document.body.dataset.view === 'hello'); await t.page.click('#to-demo'); await t.until(() => heard.filter(e => e.type === 'rep').length > 1); await t.page.click('#end'); await t.page.click('#ask-yes'); await t.until(() => document.body.dataset.view === 'done');
+        check(`${name}: a new best says so`, await t.page.isVisible('#news') && /^New best: squat with 100 kg\. It was 80\.$/.test(await t.text('news')), await t.text('news')); await t.page.waitForTimeout(900); await t.shot('new-best');
+      }
+      clean(name, t); await t.browser.close();
+    }
   },
 
   /** How much the coach says. Every sound goes through one place, so counting what starts there is counting what you hear. */
@@ -406,7 +457,10 @@ const tests = {
     await t.page.focus('#next'); await t.page.keyboard.press('Enter'); const build = await path(30);
     check('keyboard: reaches everything in the builder', !build.some(x => !x.seen) && ['Weight', 'Rest', 'Silent', 'Start squat'].every(n => build.some(x => x.n === n)), build.map(x => x.n + (x.seen ? '' : ' (no outline)')).join(', '));
     const poor = [];
-    for (const [room, view] of [['hall', 'pick'], ['studio', 'pick'], ['hall', 'build'], ['studio', 'build']]) poor.push(...await contrast(t, room, view));
+    for (const [room, view] of [['hall', 'pick'], ['studio', 'pick'], ['hall', 'build'], ['studio', 'build']]) {
+      await t.page.evaluate(() => document.getElementById('home').click()); await t.until(() => document.body.dataset.view === 'hello'); await t.page.click('#to-build'); await t.page.click(`[data-to=${room}]`);
+      if (view === 'build') await t.page.click('#next'); await t.page.waitForTimeout(1600); poor.push(...await contrast(t, `${room} ${view}`));
+    }
     check('contrast: at least 4.5 to 1, or 3 to 1 for large text', !poor.length, poor.join('; ') || 'all text');
     clean('keyboard', t); await t.browser.close();
   },
@@ -465,16 +519,15 @@ async function workout(name, options, short = false, also) {
     check(`${name}: the buttons stay in view and are big enough to hit`, fits.below && fits.wide && !fits.small, JSON.stringify(fits));
     const said = await t.said(), keys = said.map(s => s.line), d = delays(said), lost = inOrder(keys, ['intro.squat', 'ready', 'count.1', 'cue.shallow', 'count.2', 'praise.fixed', 'count.3', 'cue.knees', 'last', 'count.6', 'set.done', 'talk.all.6', 'next.last', 'count.6', 'intro.curl', 'cue.swing', 'last', 'finish']);
     check(`${name}: says the right things in order`, !lost, lost ? `no ${lost} in ${keys.join(' ')}` : `${keys.length} lines`);
+    if (options.init) { const news = await t.page.isVisible('#news') && await t.text('news'); check(`${name}: the coach ends with the new best`, keys.slice(keys.indexOf('finish')).join() === 'finish,finish.best' && news === 'New best: squat with 100 kg. It was 60.', `${keys.slice(keys.indexOf('finish')).join(', ')}, ${news}`); }
     check(`${name}: cues start within 200 ms`, d.length > 10 && d.at(-1) <= 200, `median ${Math.round(d[d.length >> 1])} ms, slowest ${Math.round(d.at(-1))} ms, ${d.length} cues`);
   }
   clean(name, t); await t.browser.close();
 }
 
 /** Compares each piece of text with what is really behind it, from two pictures: one with the words and one without. */
-async function contrast(t, room, view) {
-  await t.page.evaluate(() => document.getElementById('home').click()); await t.until(() => document.body.dataset.view === 'hello'); await t.page.click('#to-build'); await t.page.click(`[data-to=${room}]`);
-  if (view === 'build') await t.page.click('#next'); await t.page.waitForTimeout(1600);
-  const spots = await t.page.evaluate(() => [...document.querySelectorAll('button, p, h1, h2, output, .dial > span:first-child')].filter(e => e.checkVisibility({ opacityProperty: true }) && e.textContent.trim() && !e.matches('.unseen') && e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return { text: e.textContent.trim().slice(0, 28), x: r.x, y: r.y, w: r.width, h: r.height, ink: s.color, size: parseFloat(s.fontSize), bold: Number(s.fontWeight) >= 700 }; }));
+async function contrast(t, where) {
+  const spots = await t.page.evaluate(() => [...document.querySelectorAll('button:not(:has(b, span)), p:not(:has(b, span)), h1, h2, h3, output, .dial > span:first-child, th, td > span, .fold > *, .about > *, .month-sum > *, .day ul > li > *, .course .names > span')].filter(e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && e.textContent.trim() && !e.matches('.unseen, .unseen *') && e.getClientRects().length && (r => { const box = e.closest('.roll')?.getBoundingClientRect(); return !box || r.top >= box.top && r.bottom <= box.bottom - 40; })(e.getBoundingClientRect())).map(e => { const all = document.createRange(); all.selectNodeContents(e); const r = all.getBoundingClientRect(), s = getComputedStyle(e); return { text: e.textContent.trim().slice(0, 28), x: r.x, y: r.y, w: r.width, h: r.height, ink: s.color, size: parseFloat(s.fontSize), bold: Number(s.fontWeight) >= 700 }; }));
   await t.pen(true); await t.page.addStyleTag({ content: '.gone * { color: transparent !important; text-decoration-color: transparent !important; }' }); await t.page.evaluate(() => document.body.classList.add('gone')); await t.page.waitForTimeout(700);
   const picture = (await t.page.screenshot()).toString('base64'); await t.page.evaluate(() => document.body.classList.remove('gone')); await t.pen(false);
   return t.page.evaluate(async ({ picture, spots, where }) => {
@@ -487,7 +540,7 @@ async function contrast(t, room, view) {
       const [r, gr, b, a = 1] = s.ink.match(/[\d.]+/g).map(Number), ink = lum([r, gr, b]), ratio = v => (Math.max(v, ink) + 0.05) / (Math.min(v, ink) + 0.05), worst = Math.min(ratio(all[Math.floor(all.length * 0.05)]), ratio(all[Math.floor(all.length * 0.95)])) * (a < 1 ? a : 1);
       return worst < (s.size >= 24 || (s.bold && s.size >= 18.6) ? 3 : 4.5) ? [`${where}: "${s.text}" ${worst.toFixed(1)}`] : [];
     });
-  }, { picture, spots, where: `${room} ${view}` });
+  }, { picture, spots, where });
 }
 
 /** For each piece of text inside `where`, its contrast with the most awkward pixel right behind it. */

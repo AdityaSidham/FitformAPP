@@ -12,8 +12,8 @@ import { BLOBS, fresh, type Place, type Room, type Shared } from './rooms';
 import { beam, panes } from './sun';
 
 export type { Room };
-/** Where to look from. Angles in degrees: `turn` 0 is the athlete's front and 90 their left side. `aside` slides the picture right, as a share of the screen. */
-export interface View { turn: number; rise: number; far: number; look: number; aside: number; up: number }
+/** Where to look from. Angles in degrees: `turn` 0 is the athlete's front and 90 their left side. It looks at a point `look` metres up, over `x` and `z` on the floor. `aside` slides the picture right, as a share of the screen. */
+export interface View { turn: number; rise: number; far: number; look: number; aside: number; up: number; x: number; z: number }
 export type Quality = 'high' | 'low';
 
 const WAVE = 0.95;
@@ -54,7 +54,7 @@ export class Stage {
   /** The room whose light is on. While the rooms change it follows a moment later, in the dark. */
   lamp: Room | null = null;
   get changing() { return this.wave < 1 || (this.next ?? this.room) !== this.room; }
-  private view: View = { turn: 24, rise: 7, far: 5.6, look: 0.98, aside: 0, up: 0 };
+  private view: View = { turn: 24, rise: 7, far: 5.6, look: 0.98, aside: 0, up: 0, x: 0, z: 0 };
   private goal: View = { ...this.view };
   private wave = 1; private from: Room = 'hall'; private clock = 0; private next: Room | null = null;
   private places: Partial<Record<Room, Place>> = {}; private arriving: Partial<Record<Room, Promise<void>>> = {};
@@ -175,7 +175,9 @@ export class Stage {
     if (this.env[room]) go(); else void this.prepare(room).then(go); // it's still on its way
   }
   /** Changes what the sign round the arena says. */
-  sign(text: string, quiet = 0) { this.hall.write(text); this.hall.quiet = quiet; }
+  sign(text: string, quiet?: number) { this.hall.write(text); if (quiet !== undefined) this.quiet = quiet; }
+  /** Keeps the sign dark on the left, where the words are, up to this share of the screen. */
+  set quiet(share: number) { this.hall.quiet = share; }
   /** The arena answers a rep: the sign lights up, and people get on their feet. */
   react(tone: Tone, cheer = 0) { this.hall.react(tone, cheer); }
   puff(at = new Vector3(), wide = 0.85) { const u = (this.dust.material as ShaderMaterial).uniforms; u.uPuff.value = 0; u.uAt.value.copy(at); u.uWide.value = wide; }
@@ -256,7 +258,7 @@ export class Stage {
     this.clock += dt; this.u.uTime.value = this.clock;
     let turn = (g.turn - v.turn) % 360; if (turn > 180) turn -= 360; if (turn < -180) turn += 360;
     v.turn += turn * (1 - Math.exp(-this.glide * k));
-    for (const key of ['rise', 'far', 'look', 'aside', 'up'] as const) v[key] = spring(v[key], g[key], this.glide, k);
+    for (const key of ['rise', 'far', 'look', 'aside', 'up', 'x', 'z'] as const) v[key] = spring(v[key], g[key], this.glide, k);
 
     if (this.wave < 1) {
       this.wave = Math.min(1, this.wave + k / WAVE);
@@ -268,8 +270,8 @@ export class Stage {
     (this.dust.material as ShaderMaterial).uniforms.uPuff.value += k;
 
     const a = (v.turn * Math.PI) / 180, r = (v.rise * Math.PI) / 180, size = this.renderer.getSize(new Vector2());
-    this.camera.position.set(Math.sin(a) * Math.cos(r) * v.far, v.look + Math.sin(r) * v.far, Math.cos(a) * Math.cos(r) * v.far);
-    this.camera.lookAt(0, v.look, 0);
+    this.camera.position.set(v.x + Math.sin(a) * Math.cos(r) * v.far, v.look + Math.sin(r) * v.far, v.z + Math.cos(a) * Math.cos(r) * v.far);
+    this.camera.lookAt(v.x, v.look, v.z);
     this.jolt *= Math.exp(-9 * k); this.camera.position.y += this.jolt * Math.sin(this.clock * 62); this.camera.updateMatrixWorld();
     this.board.position.set(-Math.sin(a) * 4.7, 2.5, -Math.cos(a) * 4.7); this.board.rotation.y = a;
     this.camera.near = closest(v.far); this.camera.setViewOffset(size.x, size.y, -v.aside * size.x, v.up * size.y, size.x, size.y);

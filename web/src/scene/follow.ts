@@ -19,5 +19,5 @@ export class Follow {
     if (b.lights !== this.lit) { stage.judge([0, 1, 2].map(n => (n < b.lights ? true : null))); if (b.lights === 3 && this.lit >= 0) stage.react('good', 1); else if (i === BANDS.length - 1) stage.react(b.lights ? 'good' : 'calm'); this.lit = b.lights; }
   }
   /** Hands the stage back. */
-  stop() { const { stage } = this.show; this.at = this.band = this.lit = -1; stage.glide = 3.4; this.show.direct(null); stage.judge(null); stage.react('calm'); stage.sign('FitForm'); }
+  stop() { const { stage } = this.show; this.at = this.band = this.lit = -1; stage.glide = 3.4; this.show.direct(null); stage.judge(null); stage.react('calm'); stage.sign('FitForm', 0); }
 }

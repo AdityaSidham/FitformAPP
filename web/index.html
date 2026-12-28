@@ -150,7 +150,7 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
       <li><img src="/home/step-3.webp" width="440" height="660" alt="" loading="lazy" decoding="async"><h3>Where are your joints?</h3><p>Google’s MediaPipe puts 33 points on your body. A second network follows your hands.</p></li>
       <li><img src="/home/step-4.webp" width="440" height="660" alt="" loading="lazy" decoding="async"><h3>How far down are you?</h3><p>A small network, trained on real workout videos, follows each rep 15 times a second.</p></li>
       <li><img src="/home/step-5.webp" width="440" height="660" alt="" loading="lazy" decoding="async"><h3>Your double moves</h3><p>It follows your joints but keeps its own bones, so it can’t fall apart when the picture is bad.</p></li>
-      <li><img src="/home/step-6.webp" width="440" height="660" alt="" loading="lazy" decoding="async"><h3>The coach speaks</h3><p>All 813 lines are recorded ahead of time, so help comes right away and not a rep too late.</p></li>
+      <li><img src="/home/step-6.webp" width="440" height="660" alt="" loading="lazy" decoding="async"><h3>The coach speaks</h3><p>All 814 lines are recorded ahead of time, so help comes right away and not a rep too late.</p></li>
     </ol>
   </section>
 
@@ -248,6 +248,7 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
     <div class="roll">
       <h2 id="done-title" tabindex="-1"></h2>
       <p class="lifted" id="lifted" hidden></p>
+      <ul class="news" id="news" hidden></ul>
       <div class="todo" id="todo"><b id="todo-what"></b><p><span id="todo-how"></span> <button class="plain" id="todo-show" type="button">Show me</button></p></div>
       <ol class="cards" id="sets"></ol>
       <p class="note" id="kept"></p>
@@ -256,11 +257,21 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
     <div class="go-row"><button class="go" id="again" type="button">Go again</button><button class="plain" id="change" type="button">Change the workout</button></div>
   </section>
 
-  <section class="done" data-in="past" aria-labelledby="past-title">
-    <h2 id="past-title" tabindex="-1">Past workouts</h2>
-    <ol id="past"></ol>
-    <p id="none" hidden>Nothing here yet. Finished workouts are saved on this device.</p>
-    <div class="go-row"><button class="go" id="past-new" type="button">Set up a workout</button><button class="plain" id="wipe" type="button">Delete all</button></div>
+  <section class="sheet past" data-in="past" aria-labelledby="past-title">
+    <div class="roll">
+      <h2 id="past-title" tabindex="-1">Past workouts</h2>
+      <p class="lifted" id="none" hidden>Nothing here yet. Finished workouts are saved on this device.</p>
+      <div class="month" id="month">
+        <div class="month-head"><h3 id="month-name" aria-live="polite"></h3><button class="nudge" id="month-back" type="button" aria-label="Month before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button class="nudge" id="month-next" type="button" aria-label="Month after"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+        <table class="days" id="days" aria-labelledby="month-name"></table>
+        <p class="month-sum"><b id="month-sum"></b> <span id="month-more"></span></p>
+      </div>
+      <ol class="day" id="day"></ol>
+      <h3 class="sub" id="bests-title">Your bests</h3>
+      <ol class="cards" id="bests"></ol>
+      <div class="backup"><p id="only-here">Your workouts are only kept on this device.</p><button class="plain" id="copy" type="button">Save a copy</button><button class="plain" id="load" type="button">Load a copy</button><button class="plain" id="wipe" type="button">Delete all</button><input class="unseen" id="load-file" type="file" accept=".json,application/json" tabindex="-1" aria-label="Copy of your workouts"></div>
+    </div>
+    <div class="go-row"><button class="go" id="past-new" type="button">Set up a workout</button></div>
   </section>
 </main>
 <footer class="foot" data-ground="dark">
