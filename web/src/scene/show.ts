@@ -71,10 +71,10 @@ class Weight {
 
 const BLUE = new MeshPhysicalMaterial({ color: '#2f74ea', roughness: 0.35, transparent: true, opacity: 0.55, depthWrite: false, side: DoubleSide });
 /** A see-through blue copy of the weight, for the body that shows the right way. */
-function blueprint(source: Weight): Group {
+export function blueprint(source: Pick<Weight, 'kind' | 'group' | 'bar'>): Group {
   const g = new Group();
-  const copies = paired(source.kind) ? source.group.children.filter(c => c !== source.bar.group) : [source.bar.group];
-  for (const c of copies) { const k = c.clone(true); k.position.set(0, 0, 0); k.quaternion.identity(); k.visible = true; k.traverse(o => { if (o instanceof Mesh) { o.material = o.material instanceof MeshBasicMaterial ? o.material : BLUE; o.castShadow = o.receiveShadow = false; o.renderOrder = 3; } }); g.add(k); }
+  const copies = paired(source.kind) ? source.group.children.filter(c => c !== source.bar.group).map(c => c.clone(true)) : [source.bar.copy()];
+  for (const k of copies) { k.position.set(0, 0, 0); k.quaternion.identity(); k.visible = true; k.traverse(o => { if (o instanceof Mesh) { o.material = o.material instanceof MeshBasicMaterial ? o.material : BLUE; o.castShadow = o.receiveShadow = false; o.renderOrder = 3; } }); g.add(k); }
   return g;
 }
 

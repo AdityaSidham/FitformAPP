@@ -1,5 +1,5 @@
 // The weight: a competition barbell that loads itself, or a pair of dumbbells.
-import { BoxGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, Group, LatheGeometry, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Vector2 } from 'three';
+import { BoxGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, Group, LatheGeometry, Mesh, MeshStandardMaterial, type Object3D, RepeatWrapping, SRGBColorSpace, Vector2 } from 'three';
 
 /** Kilograms, colour, radius and thickness in metres. These are the real competition sizes and colours. */
 export const PLATES = [
@@ -114,6 +114,16 @@ export class Barbell {
       if (atOnce) side.clip.position.x = side.sign * (edge + 0.02);
     }
     if (atOnce) this.tick(0);
+  }
+
+  /** A copy that's fully loaded, however far the plates on this one have come. */
+  copy(): Group {
+    const g = this.group.clone(true), twin = (o: Object3D) => g.children[this.group.children.indexOf(o)], off: Object3D[] = [];
+    for (const { sign, loaded, clip } of this.sides) {
+      twin(clip).position.x = sign * (clip.userData.home as number);
+      for (const l of loaded) { const p = twin(l.plate); if (l.leaving) off.push(p); p.position.x = sign * l.home; p.scale.setScalar(1); }
+    }
+    return g.remove(...off);
   }
 
   /** Moves the plates. True while anything is still sliding. */
