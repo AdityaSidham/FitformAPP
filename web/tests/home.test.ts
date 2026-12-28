@@ -1,6 +1,7 @@
 // The home page's rep: the words and the athlete as you scroll.
 import { describe, expect, test } from 'vitest';
 import { partway, pose } from '../src/engine/figure';
+import { drop, gatherIn, plates, punch, type Put } from '../src/ui/enter';
 import { BANDS, LONG, LOW, beat, clear, gather } from '../src/ui/rep';
 
 const HIGH = 900; // a common height for a laptop's page, in pixels
@@ -47,4 +48,25 @@ describe('the rep', () => {
   test('never jumps', () => {
     let was = beat(0); for (let p = 0.001; p <= 1; p += 0.001) { const now = beat(p); expect(Math.abs(now.k - was.k)).toBeLessThan(0.04); expect(Math.abs(now.view.turn - was.view.turn)).toBeLessThan(1.6); expect(Math.abs(now.found - was.found)).toBeLessThan(0.08); was = now; }
   });
+});
+
+describe('how the letters arrive', () => {
+  const ways: [string, (i: number, n: number, k: number) => Put][] = [['points', gatherIn], ['drop', drop], ['plates', plates]], N = 13, every = (f: (i: number) => void) => { for (let i = 0; i < N; i++) f(i); };
+  test.each(ways)('%s: starts out of sight and ends exactly in place', (_, way) => {
+    every(i => { expect(way(i, N, 0).clear).toBe(0); const at = way(i, N, 1); expect(at).toEqual({ x: 0, y: 0, size: 1, clear: 1 }); });
+  });
+  test.each(ways)('%s: never jumps, forwards or back', (_, way) => {
+    every(i => { let was = way(i, N, 0); for (let k = 0.005; k <= 1; k += 0.005) { const now = way(i, N, k); if (was.clear > 0.05) { expect(Math.hypot(now.x - was.x, now.y - was.y)).toBeLessThan(0.35); expect(Math.abs(now.size - was.size)).toBeLessThan(0.12); } was = now; } });
+  });
+  test('points: they start as small as the points on the joints, and far apart', () => {
+    const at = Array.from({ length: N }, (_, i) => gatherIn(i, N, 0.12)), wide = Math.max(...at.map(a => a.x)) - Math.min(...at.map(a => a.x));
+    expect(Math.max(...at.map(a => a.size))).toBeLessThan(0.3); expect(wide).toBeGreaterThan(3);
+  });
+  test('points: every visit looks the same', () => { expect(gatherIn(4, N, 0.3)).toEqual(gatherIn(4, N, 0.3)); });
+  test('drop: letters land on the line and never go through it', () => { every(i => { for (let k = 0; k <= 1; k += 0.01) expect(drop(i, N, k).y).toBeLessThanOrEqual(0); }); });
+  test('plates: go on one after the other, the inside one first', () => {
+    const lands = (i: number) => { for (let k = 0; k <= 1; k += 0.002) if (Math.abs(plates(i, N, k).x) < 0.01 && plates(i, N, k).clear > 0.5) return k; return 1; };
+    for (let i = 1; i < N; i++) expect(lands(i)).toBeGreaterThan(lands(i - 1));
+  });
+  test('punch: the number overshoots a little, then settles', () => { let top = 0; for (let k = 0; k <= 1; k += 0.01) top = Math.max(top, punch(k)); expect(top).toBeGreaterThan(1.04); expect(top).toBeLessThan(1.2); expect(punch(1)).toBe(1); expect(punch(0)).toBeLessThan(0.8); });
 });

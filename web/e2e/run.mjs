@@ -169,6 +169,80 @@ const tests = {
     clean('no camera', t); await t.browser.close();
   },
 
+  /** The home page: one rep that follows the scroll, then the rest of the page. */
+  async home() {
+    const HIGH = 760, beats = t => t.page.$$eval('.beat', l => l.map(b => Number(getComputedStyle(b).opacity)));
+    /** Scrolls to a point of the rep, from 0 to 1, and waits for the page to catch up. */
+    const scrollTo = async (t, p) => { await t.page.evaluate(p => { const r = document.getElementById('rep'); scrollTo({ top: r.offsetTop + p * (r.offsetHeight - innerHeight), behavior: 'instant' }); }, p); await t.until(p => Math.abs(home.at - p) < 0.002, p, 20000); };
+
+    // Words and picture, on an ordinary home connection.
+    const quick = async () => {
+      const t = await open({ search: '?still', before: async (page, c) => { const s = await c.newCDPSession(page); await s.send('Network.enable'); await s.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: 10e6 / 8, uploadThroughput: 5e6 / 8 }); await page.addInitScript(() => { window.paints = []; new PerformanceObserver(l => { for (const e of l.getEntries()) paints.push([Math.round(e.startTime), e.element?.tagName ?? e.name, Math.round(e.size ?? 0)]); }).observe({ type: 'largest-contentful-paint', buffered: true }); }); } });
+      await t.page.waitForTimeout(1200); const { paints, fonts } = await t.page.evaluate(() => ({ paints, fonts: performance.getEntriesByType('resource').filter(r => /woff2/.test(r.name)).map(r => Math.round(r.responseEnd)) }));
+      check('home: words and picture within a second', paints.length > 0 && paints.at(-1)[0] < 1000 && paints.some(p => p[1] === 'IMG') && Math.max(...fonts) < 1000, `${paints.map(p => `${p[1]} at ${p[0]} ms`).join(', ')}, letters at ${Math.max(...fonts)} ms`);
+      clean('home on an ordinary connection', t); await t.browser.close();
+    };
+
+    /** The words, for three speeds of scrolling. */
+    const words = async () => {
+      const t = await open({ search: '?still&test' }); await t.ready(); const long = await t.page.evaluate(() => { const r = document.getElementById('rep'); return r.offsetHeight - innerHeight; });
+      const flick = async step => { await t.page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await t.until(() => home.at < 0.001); await t.page.mouse.move(300, 300); const seen = []; for (let y = 0; y < long; y += step) { await t.page.mouse.wheel(0, step); await t.page.waitForTimeout(400); seen.push(await beats(t)); } return seen; };
+      const slow = await flick(120), run = i => slow.reduce(([now, best], b) => { const n = b[i] > 0.98 ? now + 1 : 0; return [n, Math.max(best, n)]; }, [0, 0])[1], runs = [0, 1, 2, 3, 4, 5].map(run);
+      check('home: every beat stays long enough to read', runs.length === 6 && runs.every(n => n >= 5), `${runs.join(', ')} turns of the wheel at full strength`);
+      const both = slow.filter(b => b.filter(o => o > 0.05).length > 1).length; check('home: one beat at a time', !both, `${both} moments with two`);
+      for (const step of [240, 360]) { const seen = await flick(step), lost = [0, 1, 2, 3, 4, 5].filter(i => !seen.some(b => b[i] > 0.98)); check(`home: scrolling ${step} pixels at a time skips nothing`, !lost.length, lost.length ? `lost ${lost}` : 'all six'); }
+      clean('home words', t); await t.browser.close();
+    };
+
+    /** What the athlete does, what the lines show, and what the page costs while it scrolls. */
+    const story = async () => {
+      const t = await open({ search: '?still&test' }); await t.ready(); const mid = i => t.page.evaluate(i => (home.bands[i][0] + home.bands[i][1]) / 2, i), lines = () => t.page.evaluate(() => { const y = id => document.getElementById(id).getBoundingClientRect().top, base = document.querySelector('[data-beat="2"] .base').getBoundingClientRect().bottom; return { hip: y('hip'), knee: y('knee'), base, tone: document.querySelector('.levels').dataset.tone, sign: fitform().stage.places.hall.words, reps: document.getElementById('reps').textContent, lamps: fitform().stage.lamps.map(l => l.material.emissiveIntensity > 0) }; });
+      await scrollTo(t, await mid(2)); await t.page.waitForTimeout(900); const high = await lines(); check('home: too high means the hip is over the knee, in red, and the words stand on that line', high.knee - high.hip > 40 && high.tone === 'red' && Math.abs(high.base - high.hip) < 4 && high.sign === 'Too high', JSON.stringify(high));
+      await scrollTo(t, await mid(3)); await t.page.waitForTimeout(900); const low = await lines(); check('home: at the blue the hip is as low as the knee', low.hip - low.knee > -3 && low.tone === 'blue' && low.sign === 'Go to the blue', JSON.stringify(low));
+      await scrollTo(t, 0.69); const before = await lines(); await scrollTo(t, await mid(4)); const after = await lines(); check('home: it counts once he stands', before.reps === '0' && after.reps === '1', `${before.reps}, then ${after.reps}`);
+      await scrollTo(t, await mid(5)); await t.page.waitForTimeout(300); const end = await lines(); check('home: three white lights at the end', end.lamps.every(Boolean) && end.sign === 'Good lift', JSON.stringify(end.lamps));
+      await scrollTo(t, 0); check('home: it all runs backwards', (await beats(t))[0] === 1 && (await lines()).lamps.every(l => !l));
+      // Something you can press is never hidden from the keyboard.
+      await t.page.focus('[data-beat="5"] [data-go]'); await t.until(() => Number(getComputedStyle(document.querySelector('[data-beat="5"]')).opacity) > 0.98, null, 8000).catch(() => {}); check('home: the keyboard brings its own words along', (await beats(t))[5] > 0.98);
+      // The cost: our own code, while the page scrolls from top to bottom. Drawing is left out, because there's no graphics card here.
+      await t.page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await t.page.waitForTimeout(1500); await t.page.evaluate(() => { freeze.ours = 0; freeze.on = true; }); const all = await t.page.evaluate(() => document.documentElement.scrollHeight);
+      for (let y = 0; y < all; y += 240) { await t.page.mouse.wheel(0, 240); await t.page.waitForTimeout(90); } const froze = await t.page.evaluate(() => { freeze.on = false; return freeze; });
+      check('home: nothing blocks for 50 ms while it scrolls', froze.ours < 50, `at most ${Math.round(froze.ours)} ms${froze.what && ` (${froze.what})`}`); clean('home story', t); await t.browser.close();
+    };
+
+    /** Every way on from the home page, and back to where you were. */
+    const ways = async () => {
+      const t = await open(); await t.ready(); const view = () => t.page.evaluate(() => document.body.dataset.view), back = async () => { await t.page.goBack(); await t.until(() => document.body.dataset.view === 'hello'); };
+      const all = await t.page.$$eval('[data-go]', l => l.map((b, i) => (b.dataset.i = i, [i, b.dataset.go, b.closest('[hidden]') !== null]))), bad = [];
+      for (const [i, to, hidden] of all) { if (hidden || to === 'free') continue; await t.page.evaluate(i => document.querySelector(`[data-i="${i}"]`).click(), i); await t.page.waitForTimeout(120); const now = await view(), [room, ex] = to.split(' '), got = await t.page.evaluate(() => [document.body.dataset.room, document.getElementById('build-title').textContent]);
+        if (ex ? now !== 'build' || got[0] !== room : now !== { build: 'pick', demo: 'live', past: 'past' }[to]) bad.push(`${to} went to ${now} in the ${got[0]}`); await back(); }
+      check('home: every button goes where it says', all.length > 16 && !bad.length, bad.join(', ') || `${all.length} buttons`);
+      const dead = await t.page.$$eval('.home a, .foot a, .top a', l => l.filter(a => !/^https:\/\//.test(a.getAttribute('href')) && !a.matches('.brand')).map(a => a.outerHTML)); check('home: every link leads somewhere', !dead.length, dead.join(' ') || 'all links');
+      await t.page.evaluate(() => document.getElementById('lineup').scrollIntoView({ behavior: 'instant' })); await t.page.waitForTimeout(200); const was = await t.page.evaluate(() => scrollY); await t.page.evaluate(() => document.querySelector('[data-go="hall deadlift"]').click()); await t.until(() => document.body.dataset.view === 'build'); check('home: picking an exercise opens its settings', /Deadlift/.test(await t.text('build-title')));
+      await back(); await t.page.waitForTimeout(150); const now = await t.page.evaluate(() => scrollY); check('home: Back returns to where you were', was > 1000 && Math.abs(now - was) < 4, `${Math.round(was)}, then ${Math.round(now)}`);
+      await t.page.evaluate(() => document.querySelector('[data-go="hall deadlift"]').click()); await t.page.click('#home'); await t.until(() => document.body.dataset.view === 'hello'); await t.page.waitForTimeout(150); check('home: Home returns to the top', (await t.page.evaluate(() => scrollY)) === 0);
+      clean('home ways', t); await t.browser.close();
+    };
+
+    /** The still version: small screens, less motion, no 3D. */
+    const still = async () => {
+      const t = await open(), wide = () => t.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), scrolls = () => t.page.evaluate(() => document.documentElement.dataset.scrolls !== undefined), clear = () => t.page.$$eval('.beat', l => l.every(b => getComputedStyle(b).opacity === '1' && b.checkVisibility())); await t.ready();
+      check('home: a computer gets the scrolled version', await scrolls()); const over = [];
+      await t.page.emulateMedia({ reducedMotion: 'reduce' }); await t.page.waitForTimeout(300); check('home: asking for less motion changes it at once', !(await scrolls()) && await clear()); await t.page.emulateMedia({ reducedMotion: 'no-preference' }); await t.page.waitForTimeout(300); check('home: and back', await scrolls());
+      for (const [width, height] of [[375, 812], [375, 667], [768, 1024], [1280, 800], [1920, 1080]]) { await t.page.setViewportSize({ width, height }); await t.page.waitForTimeout(250); if (await wide() > 0) over.push(`${width}: ${await wide()} px`); if (width < 1000 && (await scrolls() || !(await clear()))) over.push(`${width}: not the still version`); }
+      check('home: nothing sticks out sideways, and small screens get the still version', !over.length, over.join(', ') || '375, 768, 1280 and 1920 wide'); clean('home still', t); await t.browser.close();
+      const f = await open({ args: ['--disable-3d-apis'], quiet: /WebGL/ }); await f.ready(); check('home: without 3D you get the pictures', (await f.page.evaluate(() => document.documentElement.dataset.scrolls)) === undefined && await f.page.$$eval('.beat', l => l.every(b => b.checkVisibility({ opacityProperty: true }))) && await f.page.isVisible('#still')); await f.page.click('#to-build'); check('home: and it still leads on', (await f.page.evaluate(() => document.body.dataset.view)) === 'pick'); clean('home without 3D', f); await f.browser.close();
+    };
+
+    /** Compares the words with the brightest thing behind them, in the middle of every beat and halfway to its edges. */
+    const read = async () => {
+      const t = await open({ search: '?still&test' }); await t.ready(); const poor = [];
+      for (let i = 0; i < 6; i++) for (const at of [0.35, 0.5, 0.8]) { await scrollTo(t, await t.page.evaluate(([i, at]) => home.bands[i][0] + (home.bands[i][1] - home.bands[i][0]) * at, [i, at])); await t.page.waitForTimeout(600); for (const [text, ratio] of await legible(t, `[data-beat="${i}"], #cue`)) if (ratio < 3.5) poor.push(`beat ${i + 1} at ${at}: "${text}" ${ratio.toFixed(1)}`); }
+      check('home: words stand out from the worst pixel behind them, 3.5 to 1', !poor.length, poor.join('; ') || 'all six beats'); clean('home words over the arena', t); await t.browser.close();
+    };
+    await quick(); await Promise.all([words(), story()]); await Promise.all([ways(), still()]); await read(); void HIGH;
+  },
+
   /** Finding your way: Home, Back and the browser's own Back, and what happens when you leave in the middle of something. */
   async ways() {
     const t = await open({ search: '?still&as-real' }); await t.ready();
@@ -239,7 +313,7 @@ const tests = {
   /** The same person in a dim room, and in one that's as good as black. */
   async dark() {
     const { stands, squats, empty } = SCENES;
-    for (const [name, light, scenes] of [['a dim room', 0.05, [empty(3), stands(3), squats(4), stands(2)]], ['a dark room', 0.0015, [stands(4)]]]) {
+    for (const [name, light, scenes] of [['a dim room', 0.05, [empty(3), stands(3), squats(4), stands(2)]], ['a dark room', 0.0026, [stands(4)]]]) {
       const file = await film(chromium, root, `${opt.shots}/${name.replaceAll(' ', '-')}.mjpeg`, scenes, { light }), t = await open({ ...filmed(file), search: '?still&test' }); await t.ready();
       await t.page.click('#to-build'); await t.page.click('[data-to=studio]'); await t.page.click('[data-id=squat]'); await t.page.click('#next'); await t.page.locator('input[aria-label=Reps]').fill('12'); await t.page.click('#start');
       if (light > 0.01) { await t.until(() => heard.filter(e => e.type === 'rep').length > 2, null, 60000).catch(() => {}); check(`${name}: still finds somebody and counts`, (await t.page.evaluate(() => heard.filter(e => e.type === 'rep').length)) > 2, await t.text('readout').then(x => x.match(/(Sees you|Looking).*?(?=Save|$)/)?.[0])); }
@@ -328,6 +402,18 @@ async function contrast(t, room, view) {
       return worst < (s.size >= 24 || (s.bold && s.size >= 18.6) ? 3 : 4.5) ? [`${where}: "${s.text}" ${worst.toFixed(1)}`] : [];
     });
   }, { picture, spots, where: `${room} ${view}` });
+}
+
+/** For each piece of text inside `where`, its contrast with the most awkward pixel right behind it. */
+async function legible(t, where) {
+  const spots = await t.page.evaluate(where => [...document.querySelectorAll(where)].flatMap(b => [...b.querySelectorAll('h1, h2, p, button, output, .to-go'), ...(b.matches('p') ? [b] : [])]).filter(e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && Number(getComputedStyle(e.closest('.beat, #cue')).opacity) > 0.9 && e.textContent.trim() && !e.matches('.unseen, .go')).map(e => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(), s = getComputedStyle(e); return { text: e.textContent.trim().slice(0, 26), x: b.x, y: b.y, w: b.width, h: b.height, ink: s.color }; }), where);
+  await t.pen(true); await t.page.addStyleTag({ content: '.gone :is(.beat, #cue) * , .gone #cue { color: transparent !important; text-shadow: none !important; text-decoration-color: transparent !important; } .gone .go { visibility: hidden; }' }); await t.page.evaluate(() => document.body.classList.add('gone')); await t.page.waitForTimeout(500);
+  const picture = (await t.page.screenshot()).toString('base64'); await t.page.evaluate(() => document.body.classList.remove('gone')); await t.pen(false);
+  return t.page.evaluate(async ({ picture, spots }) => {
+    const im = new Image(); im.src = `data:image/png;base64,${picture}`; await im.decode(); const c = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height }), g = c.getContext('2d'); g.drawImage(im, 0, 0);
+    const lum = (r, gr, b) => { const [x, y, z] = [r, gr, b].map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * x + 0.7152 * y + 0.0722 * z; };
+    return spots.flatMap(s => { const x = Math.max(0, Math.round(s.x)), y = Math.max(0, Math.round(s.y)), w = Math.min(im.width - x, Math.round(s.w)), h = Math.min(im.height - y, Math.round(s.h)); if (w < 2 || h < 2) return []; const d = g.getImageData(x, y, w, h).data, [r, gr, b] = s.ink.match(/[\d.]+/g).map(Number), ink = lum(r, gr, b); let worst = 99; for (let i = 0; i < d.length; i += 4) { const v = lum(d[i], d[i + 1], d[i + 2]); worst = Math.min(worst, (Math.max(v, ink) + 0.05) / (Math.min(v, ink) + 0.05)); } return [[s.text, worst]]; });
+  }, { picture, spots });
 }
 
 /** A filmed set, played as the camera, through the real body tracker. */
