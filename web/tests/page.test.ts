@@ -43,6 +43,10 @@ describe('pictures', () => {
     expect(files).toEqual([['tall-man', 'man'], ['tall-woman', 'woman'], ['tall-man-bar', 'man-bar'], ['tall-woman-bar', 'woman-bar'], ['tall-man-bar', 'man-bar'], ['tall-man-bar', 'man-bar']].map(l => l.map(n => `/home/arena-${n}.webp`)));
     expect(files.flat().filter(f => !existsSync(`${root}public${f}`))).toEqual([]);
   });
+  test('are as big as the page says, so nothing jumps when they arrive', () => {
+    const size = (file: string) => { const b = readFileSync(file), kind = b.toString('latin1', 12, 16); if (kind === 'VP8X') return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1]; if (kind === 'VP8L') { const v = b.readUInt32LE(21); return [(v & 0x3fff) + 1, ((v >> 14) & 0x3fff) + 1]; } return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]; };
+    const wrong = tags('img', html).filter(a => a.src?.endsWith('.webp')).map(a => ({ src: a.src, says: `${a.width} x ${a.height}`, is: size(`${root}public${a.src}`).join(' x ') })).filter(x => x.says !== x.is); expect(wrong).toEqual([]);
+  });
   test('say what they show or that they show nothing new, and keep their place while they load', () => { for (const a of tags('img', html)) { expect(a, a.src).toHaveProperty('alt'); expect(Number(a.width), a.src).toBeGreaterThan(0); expect(Number(a.height), a.src).toBeGreaterThan(0); } });
 });
 

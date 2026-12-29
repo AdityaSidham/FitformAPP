@@ -8,40 +8,47 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
-const root = new URL('..', import.meta.url).pathname, wanted = process.argv.slice(2), does = name => !wanted.length || wanted.includes(name);
+const root = new URL('..', import.meta.url).pathname, wanted = process.argv.slice(2);
 mkdirSync(`${root}public/home`, { recursive: true });
 const server = await createServer({ root, logLevel: 'error', server: { port: 0, host: '127.0.0.1', hmr: false, watch: null } }); await server.listen();
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await browser.newPage();
-page.on('pageerror', e => { console.error(e); process.exitCode = 1; });
-await page.route('**/blank', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><canvas id="c"></canvas>' }));
-await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/blank`);
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), jobs = [];
+/** One group of pictures. Each gets a page of its own, so nothing is left over from the one before. */
+const part = (name, draw) => { if (!wanted.length || wanted.includes(name)) jobs.push(async () => { const page = await athlete(); await draw(page); await page.close(); }); };
+/** Draws what's waiting, three groups at a time. */
+const drawn = () => Promise.all([1, 2, 3].map(async () => { for (let job; (job = jobs.shift()); ) await job(); }));
 
-await page.evaluate(async () => {
+/** A page with the athlete on it, ready for pictures. */
+async function athlete() {
+  const page = await browser.newPage(); page.on('pageerror', e => { console.error(e); process.exitCode = 1; });
+  await page.route('**/blank', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><canvas id="c"></canvas>' })); await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/blank`);
+  await page.evaluate(ATHLETE); return page;
+}
+const ATHLETE = async () => {
+  Object.defineProperty(window, 'devicePixelRatio', { value: 2 }); // everything is drawn twice as big, which smooths the edges
   await import('/node_modules/@fontsource-variable/anybody/standard.css'); await document.fonts.load('800 40px "Anybody Variable"');
   const [{ Show }, { beat, LOW }, { gear }] = await Promise.all([import('/src/scene/show.ts'), import('/src/ui/rep.ts'), import('/src/engine/exercises.ts')]), show = await Show.make(document.querySelector('#c'), 'man', false, 'high', true, 'hall'), { stage } = show, draw = stage.draw.bind(stage);
   await show.prepare();
   Object.assign(window, { show, beat, LOW, gear,
-    size(w, h) { stage.renderer.setPixelRatio(2); stage.renderer.setSize(w, h, false); stage.camera.aspect = w / h; const m = (h * 2) / Math.tan((stage.camera.fov * Math.PI) / 360) / 2; stage.dust.material.uniforms.uSize.value = m; stage.places.hall.scale(m); },
+    size(w, h) { show.resize(w, h); },
     /** Lets everything come to rest without drawing it. */
     settle(n = 70) { stage.draw = () => {}; for (let i = 0; i < n; i++) show.tick(0.03); stage.draw = draw; },
-    /** The picture, at the size it was asked for. It's drawn twice as big, which smooths the edges. */
+    /** The picture, at the size it was asked for. */
     async take(quality, from) {
       const c = from ?? stage.renderer.domElement, out = Object.assign(document.createElement('canvas'), { width: Math.round(c.width / 2), height: Math.round(c.height / 2) }), x = out.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, out.width, out.height);
       const blob = await new Promise(r => out.toBlob(r, 'image/webp', quality)); return btoa(Array.from(new Uint8Array(await blob.arrayBuffer()), b => String.fromCharCode(b)).join(''));
     },
   });
-});
+};
 const save = (name, data) => { const b = Buffer.from(data, 'base64'); writeFileSync(`${root}public/home/${name}.webp`, b); console.log(`${name}.webp  ${Math.round(b.length / 1024)} KB`); };
 const file = `${root}src/ui/pictures.json`; let facts = {}; try { facts = JSON.parse(readFileSync(file, 'utf8')); } catch { /* the first time */ }
 
 /* The arena before the bar comes down. It's on screen while the 3D loads, so it has to line up with it. */
-if (does('arena')) for (const who of ['man', 'woman']) for (const bar of [false, true]) for (const [name, w, h, more] of [['arena', 2200, 1000, { aside: 0.225, up: 0 }], ['arena-tall', 800, 1067, { aside: 0, up: 0.2, far: 5.7 * 1.45, rise: 8 }]]) {
+part('arena', async page => { for (const who of ['man', 'woman']) for (const bar of [false, true]) for (const [name, w, h, more] of [['arena', 2200, 1000, { aside: 0.225, up: 0 }], ['arena-tall', 800, 1067, { aside: 0, up: 0.2, far: 5.7 * 1.45, rise: 8 }]]) {
   save(`${name}-${who}${bar ? '-bar' : ''}`, await page.evaluate(async ([who, bar, w, h, more]) => { await show.cast(who); size(w, h); const held = bar ? { how: 'back', kg: 100 } : { how: 'none', kg: 0 }; show.perform('squat', held, LOW); show.weight.set(held, true); show.weight.grip = bar ? 1 : 0; show.hold(0); show.view({ ...beat(0).view, ...more }, true); settle(); show.view({ ...beat(0).view, ...more }, true); show.tick(0.001); return take(0.74); }, [who, bar, w, h, more]));
-}
+} });
 
 /* The rep, one picture a beat, for phones and for people who don't want things to move. */
-if (does('beats')) await page.evaluate(async () => { await show.cast('man'); await show.prepare(); show.dots.size = 38; });
-if (does('beats')) for (const [i, p] of [[2, 0.25], [3, 0.42], [4, 0.6], [5, 0.77], [6, 0.95]]) {
+part('beats', async page => { await page.evaluate(async () => { await show.cast('man'); await show.prepare(); show.dots.size = 38; }); for (const [i, p] of [[2, 0.25], [3, 0.42], [4, 0.6], [5, 0.77], [6, 0.95]]) {
   const got = await page.evaluate(async p => {
     size(960, 1080); show.perform('squat', { how: 'back', kg: 100 }, LOW); show.weight.grip = 1; const b = beat(p), view = { ...b.view, far: b.view.far * (b.lights ? 0.92 : 1.02), look: b.view.look + (b.lights ? 0.1 : 0.08), aside: 0, up: 0 };
     show.direct(b); show.view(view, true); stage_(b); settle(); show.view(view, true); show.tick(0.001); const { hip, knee } = show.levels;
@@ -49,11 +56,11 @@ if (does('beats')) for (const [i, p] of [[2, 0.25], [3, 0.42], [4, 0.6], [5, 0.7
     function stage_(b) { const { stage } = show, hall = stage.places.hall; stage.sign(['Finding you', 'Too high', 'Go to the blue', '1 rep', 'Good lift'][[0.25, 0.42, 0.6, 0.77, 0.95].indexOf(p)]); stage.judge(b.lights ? [true, true, true] : null); stage.react(b.red > 0.5 ? 'bad' : b.lights ? 'good' : 'calm', b.lights ? 1 : 0); for (let i = 0; i < 40; i++) hall.tick(0.03); hall.back = 0; }
   }, p);
   save(`beat-${i}`, got.data); (facts.beats ??= {})[i] = { hip: +got.hip.toFixed(4), knee: +got.knee.toFixed(4) };
-}
+} });
 
 /* The line-up: every exercise cut out, at the start and at the end of the movement. All at the same scale. */
 const MOVES = [['man', 'squat', 'bar', 80, 42], ['woman', 'deadlift', 'bar', 70, 46], ['man', 'press', 'bar', 40, 40], ['woman', 'curl', 'pair', 10, 40], ['man', 'row', 'bar', 50, 54], ['woman', 'lunge', 'pair', 12, 56], ['man', 'raise', 'pair', 8, 16], ['woman', 'squat', null, 0, 44], ['man', 'lunge', null, 0, 60], ['woman', 'pushup', null, 0, 66], ['man', 'jack', null, 0, 12], ['woman', 'situp', null, 0, 66], ['man', 'bridge', null, 0, 66], ['woman', 'plank', null, 0, 66]];
-if (does('moves')) {
+part('moves', async page => {
   await page.evaluate(async () => {
     const { ShadowMaterial, PlaneGeometry, Mesh } = await import('/node_modules/.vite/deps/three.js'), { stage } = show; size(1400, 1000); show.room('hall', true); settle(2);
     for (const p of Object.values(stage.places)) p.group.visible = false; stage.dust.visible = false; stage.board.visible = false; stage.sky.intensity = 1.5; stage.scene.environmentIntensity = 0.7; stage.key.shadow.radius = 9;
@@ -83,9 +90,9 @@ if (does('moves')) {
     }, [who, ex, kit, kg, turn]);
     got.data.forEach((d, k) => save(`${key}-${k}`, d)); const n = v => +v.toFixed(3); facts.moves[key] = { w: n(got.w), h: n(got.h), foot: n(got.foot), left: n(got.left) };
   }
-}
+});
 /* One camera picture on its way through the app. The site's own athlete stands in for you, and every step is done by the app's real code. */
-if (does('steps')) {
+part('steps', async page => {
   const data = await page.evaluate(async () => {
     const W = 880, H = 1320, WHO = 'woman', [{ Light }, { loadPose }, { Eyes }, { Mirror }, { RepCounter }, { EXERCISES }, { film, perform, still }, { default: voice }] = await Promise.all([import('/src/light.ts'), import('/src/pose.ts'), import('/src/engine/person.ts'), import('/src/engine/track.ts'), import('/src/engine/reps.ts'), import('/src/engine/exercises.ts'), import('/src/engine/figure.ts'), fetch('/voice/manifest.json').then(async r => ({ default: await r.json() }))]);
     const canvas = (w = W, h = H) => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); return [c, c.getContext('2d', { willReadFrequently: true })]; }, { stage } = show, out = [];
@@ -136,25 +143,24 @@ if (does('steps')) {
     const box = { turn: 0, rise: 4, far: 5.7, look: 0.86, aside: 0, up: 0 }; show.view(box, true); settle(40); show.view(box, true); show.tick(0.001); { const [c, x] = canvas(); x.drawImage(stage.renderer.domElement, 0, 0, W, H); out.push(await take(0.72, c)); }
     {
       const clip = voice.clips['cue.shallow'].find(c => /Too high/.test(c.text)), ctx = new OfflineAudioContext(1, 1, 24000), sound = await ctx.decodeAudioData(await (await fetch(`/voice/${clip.file}`)).arrayBuffer()), d = sound.getChannelData(0), first = d.findIndex(v => Math.abs(v) > 0.02), last = d.length - [...d].reverse().findIndex(v => Math.abs(v) > 0.02);
-      const fix = { fault: 'shallow', exercise: 'squat', rep: { extreme: 100, home: 175 }, usual: 90 }; const { summon } = show; show.summon = async () => {}; show.correct(fix, false); show.pair = { apart: 0, aside: 0, far: 1 }; /* only the red: there's no room for the blue body beside them */ show.view(box, true); settle(80); show.view(box, true); show.tick(0.001); show.summon = summon; const [c, x] = canvas(); x.drawImage(stage.renderer.domElement, 0, 0, W, H);
+      const fix = { fault: 'shallow', exercise: 'squat', rep: { extreme: 100, home: 175 }, usual: 90 }; const { summon } = show; show.summon = async () => {}; show.correct(fix, false); show.pair = { apart: 0, aside: 0, far: 1, up: 0 }; /* only the red: there's no room for the blue body beside them */ show.view(box, true); settle(80); show.view(box, true); show.tick(0.001); show.summon = summon; const [c, x] = canvas(); x.drawImage(stage.renderer.domElement, 0, 0, W, H);
       const y = H * 0.82, bars = 44, step = W / bars; x.fillStyle = 'rgb(20 25 28 / 0.62)'; x.fillRect(0, y - H * 0.085 - 60 + 40, W, H * 0.17 + 40); x.fillStyle = chalk; const loud = Array.from({ length: bars }, (_, i) => { const a = Math.floor(first + ((last - first) * i) / bars), b = Math.floor(first + ((last - first) * (i + 1)) / bars); let s = 0; for (let j = a; j < b; j++) s += d[j] * d[j]; return Math.sqrt(s / (b - a)); }), most = Math.max(...loud);
       loud.forEach((v, i) => { const h = Math.max(8, (v / most) * H * 0.15); x.beginPath(); x.roundRect(i * step + step * 0.22, y - h / 2, step * 0.56, h, step * 0.28); x.fill(); }); out.push(await take(0.72, c));
     }
     return { out, track: window.track, sure: [11, 12, 23, 24].map(i => +raw.image[i].visibility.toFixed(3)) };
   });
   data.out.forEach((d, i) => save(`step-${i + 1}`, d)); console.log('how far into the rep:', data.track.join(' ')); console.log('sure of shoulders and hips:', data.sure.join(', '));
-}
+});
 
 /* The platform with nobody on it, for computers without 3D. */
-if (does('empty')) save('arena-empty', await page.evaluate(async () => { await show.cast('man'); size(2200, 1000); show.room('hall', true); show.perform('squat', { how: 'back', kg: 100 }, LOW); show.weight.set({ how: 'back', kg: 100 }, true); show.empty = true; const v = { turn: 24, rise: 8, far: 5.2, look: 0.5, aside: 0.2, up: 0 }; show.view(v, true); show.stage.sign('Your turn'); settle(); show.view(v, true); show.tick(0.001); const d = await take(0.74); show.empty = false; show.hero.group.visible = true; return d; }));
+part('empty', async page => { save('arena-empty', await page.evaluate(async () => { await show.cast('man'); size(2200, 1000); show.room('hall', true); show.perform('squat', { how: 'back', kg: 100 }, LOW); show.weight.set({ how: 'back', kg: 100 }, true); show.empty = true; const v = { turn: 24, rise: 8, far: 5.2, look: 0.5, aside: 0.2, up: 0 }; show.view(v, true); show.stage.sign('Your turn'); settle(); show.view(v, true); show.tick(0.001); const d = await take(0.74); show.empty = false; show.hero.group.visible = true; return d; })); });
 
 /* The first version, from the picture in the README. */
-if (does('first')) save('first', await page.evaluate(async src => { const im = new Image(); im.src = src; await im.decode(); const c = Object.assign(document.createElement('canvas'), { width: im.width * 2, height: im.height * 2 }); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return take(0.8, c); }, `data:image/jpeg;base64,${readFileSync(`${root}../.github/readme/gallery.jpg`).toString('base64')}`));
+part('first', async page => { save('first', await page.evaluate(async src => { const im = new Image(); im.src = src; await im.decode(); const c = Object.assign(document.createElement('canvas'), { width: im.width * 2, height: im.height * 2 }); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return take(0.8, c); }, `data:image/jpeg;base64,${readFileSync(`${root}../.github/readme/gallery.jpg`).toString('base64')}`)); });
 
-writeFileSync(file, `${JSON.stringify(facts, null, 1)}\n`);
 /* A rep that's too high, and the right way beside it, with words on top. */
 const FONTS = () => Promise.all([import('/node_modules/@fontsource-variable/atkinson-hyperlegible-next/index.css')]).then(() => Promise.all(['900 90px "Anybody Variable"', '400 28px "Atkinson Hyperlegible Next Variable"', '700 28px "Atkinson Hyperlegible Next Variable"'].map(f => document.fonts.load(f))));
-async function poster(to, w, h, view, html) {
+async function poster(page, to, w, h, view, html) {
   await page.setViewportSize({ width: w, height: h }); await page.evaluate(`(${FONTS})()`);
   await page.evaluate(async ([w, h, view, html]) => {
     await show.cast('man'); await show.prepare(); size(w, h); show.room('hall', true); show.perform('squat', { how: 'back', kg: 100 }, 128); show.weight.set({ how: 'back', kg: 100 }, true); show.weight.grip = 1; show.hold(1);
@@ -164,13 +170,16 @@ async function poster(to, w, h, view, html) {
   await page.evaluate(() => { show.tick(0.001); }); await page.screenshot({ path: `${root}${to}`, type: 'jpeg', quality: 88 }); console.log(to);
 }
 /* What other sites show with a link. */
-if (does('share')) for (const [to, w, h] of [['public/preview.jpg', 1200, 630], ['../.github/readme/social-preview.jpg', 1280, 640]]) await poster(to, w, h, { turn: 60, rise: 6, far: 5.15, look: 0.82, aside: 0.285, up: 0.02 }, '<style>div { position: fixed; left: 56px; bottom: 58px; } b { position: fixed; left: 56px; top: 44px; font: 800 30px "Anybody Variable"; font-stretch: 132%; } h1 { margin: 0 0 24px; font: 900 86px/0.94 "Anybody Variable"; font-stretch: 104%; letter-spacing: -0.03em; }</style><b>FitForm</b><div><h1>Train with<br>your double.</h1>A free form coach in your browser. It copies you,<br>counts your reps and shows you the right way.</div>');
+part('share', async page => { for (const [to, w, h] of [['public/preview.jpg', 1200, 630], ['../.github/readme/social-preview.jpg', 1280, 640]]) await poster(page, to, w, h, { turn: 60, rise: 6, far: 5.15, look: 0.82, aside: 0.285, up: 0.02 }, '<style>div { position: fixed; left: 56px; bottom: 58px; } b { position: fixed; left: 56px; top: 44px; font: 800 30px "Anybody Variable"; font-stretch: 132%; } h1 { margin: 0 0 24px; font: 900 86px/0.94 "Anybody Variable"; font-stretch: 104%; letter-spacing: -0.03em; }</style><b>FitForm</b><div><h1>Train with<br>your double.</h1>A free form coach in your browser. It copies you,<br>counts your reps and shows you the right way.</div>'); });
+await drawn();
+
 /* The README's banner, and the six steps in a row. */
-if (does('readme')) {
-  await poster('../.github/readme/banner.jpg', 1600, 600, { turn: 60, rise: 6, far: 4.9, look: 0.86, aside: 0.25, up: 0 }, '<style>div { position: fixed; left: 80px; } .me { top: 60px; display: flex; align-items: center; gap: 16px; font-size: 24px; font-weight: 600; } .me b { display: grid; place-items: center; width: 50px; height: 50px; border: 1.5px solid rgb(233 237 236 / 0.4); border-radius: 10px; background: rgb(32 38 42 / 0.8); font: 800 17px "Anybody Variable"; font-stretch: 125%; } h1 { margin: 0; font: 850 118px/0.94 "Anybody Variable"; font-stretch: 132%; letter-spacing: -0.02em; } .on { bottom: 62px; } p { margin: 26px 0 28px; font-size: 30px; line-height: 1.38; } span { display: inline-block; padding: 9px 16px 10px; border: 1.5px solid rgb(233 237 236 / 0.4); border-radius: 8px; background: rgb(20 25 28 / 0.6); font-size: 21px; line-height: 1.2; }</style><div class="me"><b>AS</b>Aditya Sidham</div><div class="on"><h1>FitForm</h1><p>A voice coach that sees every<br>rep and talks you through it.</p><span>Patent application 202421099595</span></div>');
+part('readme', async page => {
+  await poster(page, '../.github/readme/banner.jpg', 1600, 600, { turn: 60, rise: 6, far: 4.9, look: 0.86, aside: 0.25, up: 0 }, '<style>div { position: fixed; left: 80px; } .me { top: 60px; display: flex; align-items: center; gap: 16px; font-size: 24px; font-weight: 600; } .me b { display: grid; place-items: center; width: 50px; height: 50px; border: 1.5px solid rgb(233 237 236 / 0.4); border-radius: 10px; background: rgb(32 38 42 / 0.8); font: 800 17px "Anybody Variable"; font-stretch: 125%; } h1 { margin: 0; font: 850 118px/0.94 "Anybody Variable"; font-stretch: 132%; letter-spacing: -0.02em; } .on { bottom: 62px; } p { margin: 26px 0 28px; font-size: 30px; line-height: 1.38; } span { display: inline-block; padding: 9px 16px 10px; border: 1.5px solid rgb(233 237 236 / 0.4); border-radius: 8px; background: rgb(20 25 28 / 0.6); font-size: 21px; line-height: 1.2; }</style><div class="me"><b>AS</b>Aditya Sidham</div><div class="on"><h1>FitForm</h1><p>A voice coach that sees every<br>rep and talks you through it.</p><span>Patent application 202421099595</span></div>');
   const NAMES = ['It’s cleaned up', 'Is anyone there?', 'Where are your joints?', 'How far down are you?', 'Your double moves', 'The coach speaks'], shots = NAMES.map((_, i) => `data:image/webp;base64,${readFileSync(`${root}public/home/step-${i + 1}.webp`).toString('base64')}`);
   await page.setViewportSize({ width: 1600, height: 470 }); await page.evaluate(html => { document.body.innerHTML = html; return Promise.all([...document.images].map(i => i.decode())); }, `<style>body { margin: 0; background: #161b1e; color: #e9edec; font: 600 23px/1.25 "Atkinson Hyperlegible Next Variable"; } ol { list-style: none; margin: 0; padding: 26px 26px 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 18px; } img { display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: 6px; margin-bottom: 14px; }</style><ol>${NAMES.map((n, i) => `<li><img src="${shots[i]}">${n}</li>`).join('')}</ol>`);
   await page.screenshot({ path: `${root}../.github/readme/steps.jpg`, type: 'jpeg', quality: 86 }); console.log('../.github/readme/steps.jpg');
-}
+});
+await drawn();
 
-await browser.close(); await server.close(); process.exit();
+writeFileSync(file, `${JSON.stringify(facts, null, 1)}\n`); await browser.close(); await server.close(); process.exit();
