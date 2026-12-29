@@ -21,6 +21,10 @@ describe('free mode', () => {
     expect(said.filter(l => l.startsWith('count.'))).toEqual(['count.4', 'count.5', 'count.6', 'count.7', 'count.8']);
     expect(out.find(e => e.type === 'movement')).toMatchObject({ set: { name: 'Squat' } });
   });
+  it('takes a guess back when no third rep follows, and only then', () => {
+    const guesses = (n: number) => play(set('squat', Array(n).fill({})), 30).out.map(e => e.type).filter(t => t === 'maybe' || t === 'mistaken');
+    expect(guesses(2)).toEqual(['maybe', 'mistaken']); expect(guesses(5)).toEqual(['maybe']);
+  });
   it('says when a rep is shorter than your best', () => {
     const { p, said } = play(set('squat', [{}, {}, {}, {}, { peak: 118 }, {}, {}]), 20);
     expect(p.reps).toBe(7);

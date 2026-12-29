@@ -50,7 +50,7 @@ type Path = Vec[];
 interface Sample { t: number; x: Vec; seen: Vec; c: { x: number; y: number }; size: number }
 export interface FreeRep { start: number; far: number; end: number; /** The longest time between two frames. */ gap: number; /** The body at the start and at the far end, not averaged. */ ends: [Vec, Vec]; /** Against the learned rep. */ size: number; alike: number; path: Path }
 export interface Learned { way: Vec; middle: Vec; weight: Vec; rest: number; far: number; path: Path; reps: number; seconds: number; /** How closely the learned reps match each other. */ match: number }
-export type FreeEvent = { type: 'maybe'; reps: FreeRep[] } | { type: 'learned'; reps: FreeRep[]; same: boolean } | { type: 'rep'; rep: FreeRep } | { type: 'skipped'; why: 'different' | 'small' } | { type: 'lost' };
+export type FreeEvent = { type: 'maybe'; reps: FreeRep[] } | { type: 'mistaken' } | { type: 'learned'; reps: FreeRep[]; same: boolean } | { type: 'rep'; rep: FreeRep } | { type: 'skipped'; why: 'different' | 'small' } | { type: 'lost' };
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
@@ -254,7 +254,7 @@ export class FreeCounter {
       const middle = sum.map(v => v / n) as Vec, cov = cross.map((row, a) => row.map((v, b) => v / n - middle[a] * middle[b]));
       for (const [i, part] of PARTS.entries()) for (const f of this.pattern(first, last, part, middle, cov, i ? k.part : 1)) if (!best || f.score > best.score) best = f;
     }
-    if (!best) { if (this.maybe && t - this.guessed > 6) this.maybe = 0; return; }
+    if (!best) { if (this.maybe && t - this.guessed > 6) { this.maybe = 0; events.push({ type: 'mistaken' }); } return; }
     if (this.learned) {
       // Already counting something. Only change our mind for a clearly repeated movement the current one is missing.
       if (best.reps.length < 3 || this.lastRep > best.reps[0].start + 0.3) return;

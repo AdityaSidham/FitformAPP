@@ -524,17 +524,17 @@ function numbers(dt: number, real: number) {
 
 /* Free mode */
 
-const START = ['Do any exercise.', 'It learns your movement, then counts.'] as const;
+const START = ['Do any exercise.', 'It learns your movement, then counts.'] as const, MORE = ['Carry on.', 'Or start something new.'] as const;
 function played(events: PlayEvent[], since: number) {
   for (const e of events) {
     tell(e);
     if (e.type === 'say') say(e.line, e.urgent, since);
     if (e.type === 'view') { if (e.needs === 'still') bid(NEEDS.still[0], 'I can see you. One moment.'); else if (e.needs) bid(...NEEDS[e.needs]); else if (free!.set) bid(); else bid(...START); }
     if (e.type === 'legs') $('sight').hidden = e.seen;
-    if (e.type === 'maybe') bid('That looks like two.', 'One more and I have it.');
+    if (e.type === 'maybe') bid('That looks like two.', 'One more and I have it.'); if (e.type === 'mistaken') bid(...(free!.set ? MORE : START));
     if (e.type === 'movement') { body.dataset.phase = 'set'; $('what').textContent = e.set.name; if (mirror) show?.copy(mirror, e.set.exercise, { how: 'none', kg: 0 }); aim(); }
-    if (e.type === 'rep') { spring(); best(e.compared); keep(free!.set!); }
-    if (e.type === 'rest') { body.dataset.phase = 'ready'; bid('Carry on.', 'Or start something new.'); }
+    if (e.type === 'rep') { body.dataset.phase = 'set'; bid(); spring(); best(e.compared); keep(free!.set!); }
+    if (e.type === 'rest') { body.dataset.phase = 'ready'; bid(...MORE); }
   }
 }
 /** This rep against your best one. */

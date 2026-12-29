@@ -21,6 +21,8 @@ export type PlayEvent =
   | { type: 'say'; line: string; urgent?: boolean }
   /** Two alike: probably a rep, but not certain until the third. */
   | { type: 'maybe' }
+  /** No third one came, so they weren't reps after all. */
+  | { type: 'mistaken' }
   /** A new movement, or one that just got its name. */
   | { type: 'movement'; set: FreeSet }
   | { type: 'rep'; reps: number; compared: Compared }
@@ -80,7 +82,7 @@ export class FreePlay {
       if (legs) this.spoke = f.t;
     }
     for (const e of this.counter.update(f)) {
-      if (e.type === 'maybe') out.push({ type: 'maybe' });
+      if (e.type === 'maybe' || e.type === 'mistaken') out.push({ type: e.type });
       if (e.type === 'lost' && this.set) { out.push({ type: 'rest', set: this.set }); this.verdict(out); this.said = 0; }
       if (e.type === 'learned') this.learn(e.reps, e.same, out);
       if (e.type === 'rep') this.add(e.rep, out);
