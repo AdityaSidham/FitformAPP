@@ -432,6 +432,19 @@ const tests = {
     const f = await open({ args: ['--disable-3d-apis'], quiet: /WebGL/ }); await f.ready(); check('home: without 3D you get the pictures', (await f.page.evaluate(() => document.documentElement.dataset.scrolls)) === undefined && await f.page.$$eval('.beat', l => l.every(b => b.checkVisibility({ opacityProperty: true }))) && await f.page.isVisible('#still img')); await f.page.click('#to-build'); check('home: and it still leads on', (await f.page.evaluate(() => document.body.dataset.view)) === 'pick'); await clean('home without 3D', f); await f.browser.close();
   },
 
+  /** No window is too narrow for the home page, with a finger or with a mouse. */
+  async homeWide() {
+    await Promise.all([true, false].map(async hasTouch => {
+      const t = await open({ context: { viewport: { width: 1024, height: 768 }, hasTouch, reducedMotion: 'reduce' }, search: '?still' }), bad = [], widths = [320, 360, 430, 600, 680, 768, 834, 912, 1024, 1080, 1133, 1180, 1366]; await t.page.waitForTimeout(800);
+      for (const width of widths) {
+        await t.page.setViewportSize({ width, height: 800 }); await t.page.waitForTimeout(250);
+        const out = await t.page.evaluate(() => { const said = [], over = document.documentElement.scrollWidth - innerWidth; if (over > 0) said.push(`the page is ${over} px too wide`); for (const e of document.querySelectorAll('.home *, .foot *')) { if (!e.checkVisibility() || e.closest('.unseen, .skip') || ![...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())) continue; const g = document.createRange(); g.selectNodeContents(e); const r = g.getBoundingClientRect(); if (r.width > 1 && (r.left < 0 || r.right > innerWidth)) said.push(`“${e.textContent.trim().slice(0, 20)}” runs out by ${Math.round(Math.max(-r.left, r.right - innerWidth))} px`); } return said; });
+        if (out.length) bad.push(`${width}: ${out.slice(0, 3).join(', ')}`);
+      }
+      check(`home: nothing sticks out at the side, with a ${hasTouch ? 'finger' : 'mouse'}`, !bad.length, bad.join('; ') || `${widths.length} widths`); await t.browser.close();
+    }));
+  },
+
   /** Compares the words with the brightest thing behind them, in the middle of every beat and halfway to its edges. */
   async homeRead() {
     const t = await open({ search: '?still&test' }); await t.ready(); const poor = [];

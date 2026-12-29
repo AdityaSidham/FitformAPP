@@ -168,8 +168,8 @@ body:is([data-flat], :not([data-drawn])) .last { background: url('/home/arena-em
 }
 /* Too narrow for one floor, or no mouse to point with: a list that says it all at once. */
 @media (max-width: 900px), (hover: none) {
-  .watches { display: none; } .shelf ul { --m: clamp(38px, 11.6cqw, 58px); display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px 28px; margin-top: 14px; } .shelf .move { display: grid; width: 100%; grid-template-columns: calc(2.83 * var(--m)) 1fr; column-gap: 16px; align-items: end; min-height: calc(2 * var(--m)); }
-  .figure { grid-row: 1 / 3; justify-self: center; } .name { left: 0; transform: none; font: 750 21px/1.1 var(--show); letter-spacing: -0.01em; align-self: end; padding: 0; } .shelf .sees { position: static; width: auto; height: auto; clip-path: none; font-size: 16px; line-height: 1.35; color: var(--soft); align-self: start; padding: 5px 0 calc(0.3 * var(--m)); }
+  .watches { display: none; } .shelf ul { --m: clamp(38px, 11.6cqw, 58px); display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 10px 28px; margin-top: 14px; } .shelf .move { display: grid; width: 100%; grid-template-columns: calc(2.83 * var(--m)) minmax(0, 1fr); column-gap: 16px; align-items: end; min-height: calc(2 * var(--m)); }
+  .figure { grid-row: 1 / 3; justify-self: center; } .name { left: 0; width: auto; transform: none; font: 750 21px/1.1 var(--show); letter-spacing: -0.01em; align-self: end; padding: 0; } .shelf .sees { position: static; width: auto; height: auto; clip-path: none; font-size: 16px; line-height: 1.35; color: var(--soft); align-self: start; padding: 5px 0 calc(0.3 * var(--m)); }
   .other { padding: 20px 0 0; align-self: center; } .other p { max-width: 34ch; }
 }
 @media (max-height: 700px) { .last { padding-bottom: 36px; } .last .say { font-size: min(var(--say), 11vh); } .beat[data-beat='0'] { padding-top: 76px; } }
