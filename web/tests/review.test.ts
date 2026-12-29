@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { EXERCISES, type ExerciseId } from '../src/engine/exercises';
 import type { Frame } from '../src/engine/geometry';
-import { best, next, travel } from '../src/engine/review';
+import type { FreeSet } from '../src/engine/freeplay';
+import { beats, best, ideal, next, together, travel, worth } from '../src/engine/review';
 import type { Block } from '../src/engine/session';
 import { good, lift, train } from './lift';
 import { VIEW, WRONG } from './wrong';
@@ -42,6 +43,33 @@ describe('the rep worth looking at', () => {
     expect(best(lift('press', [...good('press', 2), ...good('press', 1, { peak: 176 }), ...good('press', 1, { peak: 160 })]).set)).toEqual({ rep: 2, why: null });
   });
   it('is none when there are no reps to look at', () => { expect(best(train([block('plank', 1, 3)], [[]]).set)).toBeNull(); });
+});
+
+describe('your best rep', () => {
+  it('is the one that went furthest, of those with nothing to fix', () => {
+    const { set } = lift('squat', [...good('squat', 1), ...good('squat', 1, { peak: 80 }), ...good('squat', 2, { peak: 72, cave: 0.45 }), ...good('squat', 1)], { yaw: 15 }); expect(set.list.map(r => r.why.length)).toEqual([0, 0, 1, 1, 0]); expect(ideal(set)).toBe(1);
+  });
+  it('is none when every rep had something to fix, or when they’re only counted', () => {
+    expect(ideal(lift('squat', good('squat', 3, { peak: 118 })).set)).toBeNull(); expect(ideal(lift('pushup', good('pushup', 4)).set)).toBeNull(); expect(ideal(train([block('plank', 1, 3)], [[]]).set)).toBeNull();
+  });
+});
+
+describe('what to watch while you rest', () => {
+  it('is the rep with the mistake, on its own', () => { expect(worth(lift('squat', [...good('squat', 2), ...good('squat', 1, { peak: 118 }), ...good('squat', 1)]).set)).toEqual({ rep: 2, why: 'shallow', next: null }); });
+  it('is your last rep next to your best, when nothing was wrong', () => { expect(worth(lift('squat', [...good('squat', 1), ...good('squat', 1, { peak: 76 }), ...good('squat', 2)]).set)).toEqual({ rep: 3, why: null, next: 1 }); });
+  it('is your best one alone when that was the last, or when nobody judges them', () => {
+    expect(worth(lift('squat', [...good('squat', 2), ...good('squat', 1, { peak: 76 })]).set)).toEqual({ rep: 2, why: null, next: null }); expect(worth(lift('pushup', good('pushup', 3)).set)).toMatchObject({ why: null, next: null }); expect(worth(train([block('plank', 1, 3)], [[]]).set)).toBeNull();
+  });
+  it('knows your fullest rep in free mode too', () => { const free = (...ranges: (number | null)[]): FreeSet => ({ exercise: 'row', name: 'x', reps: ranges.map(range => ({ range, seconds: 1, usual: 1, sides: null, start: 0, end: 1 })) }); expect(ideal(free(0.8, 1, 0.9))).toBe(1); expect(ideal(free(null, 0.7))).toBe(1); expect(ideal(free(null, null))).toBeNull(); });
+});
+
+describe('two reps side by side', () => {
+  const film = (long: number) => Array.from({ length: 31 }, (_, i) => ({ t: 5 + (long * i) / 30 })), slow = beats(film(4), { start: 5.25, peak: 7.5, end: 8.8 }), quick = beats(film(2), { start: 5.25, peak: 5.9, end: 6.8 });
+  it('start, turn and end together, however fast they were', () => {
+    expect(slow.map(b => b.toFixed(3))).toEqual(['0.063', '0.625', '0.950']); slow.forEach((at, i) => expect(together(at, slow, quick)).toBeCloseTo(quick[i], 6)); expect(together(0, slow, quick)).toBe(0); expect(together(1, slow, quick)).toBeCloseTo(1, 6);
+  });
+  it('never run backwards or jump', () => { for (const [a, b] of [[slow, quick], [quick, slow], [slow, slow]]) for (let k = 0, was = 0; k <= 1; k += 0.01) { const now = together(k, a, b); expect(now).toBeGreaterThanOrEqual(was); expect(now - was).toBeLessThan(0.05); was = now; } });
+  it('cope with a film that starts late or stops early', () => { const cut = beats(film(1), { start: 4.8, peak: 5.4, end: 6.3 }); expect(cut).toEqual([0, expect.closeTo(0.4, 6), 1]); expect(together(0.5, slow, cut)).toBeGreaterThan(0.2); expect(Number.isFinite(together(0, cut, slow)) && Number.isFinite(together(1, cut, slow))).toBe(true); });
 });
 
 describe('the one thing to work on', () => {

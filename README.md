@@ -41,7 +41,7 @@ Prop up a laptop or phone, step back, and train. A 3D athlete does what you do. 
 - **A camera check that helps.** A ring fills as it gets sure of you, and the coach says which way to move. If your legs go out of view later, a squat pauses and tells you, while a shoulder press keeps counting.
 - **A right way that fits you.** The blue body is built from your own pose and proportions, not a stock animation. The view swings to the angle that shows the mistake best.
 - **Three lights for every rep.** Depth, form and control, like the three referees at a lifting meet. White is good and red is a mistake. Dark means the camera couldn't tell, and FitForm says so instead of guessing.
-- **Replay while you rest.** The rep to fix plays in slow motion next to the right one. Drag through it, or look from the front, side or top.
+- **Replay while you rest.** The rep to fix plays in slow motion next to the right one. When there's nothing to fix, your last rep plays next to your best one, in step from start to end. The bar draws its path in the air, so you see where it drifts. Drag through it, or look from the front, side or top.
 - **A squat lab.** What if you held your knees back, stood wider or went deeper? Move a slider and see the load shift between knees, hips and lower back. It starts from your own last squat, needs no camera, and [was checked against six studies](#the-squat-lab-next-to-six-studies).
 - **With or without weight.** One switch changes the room, the exercises, the rest times and the coach's words. Lift a barbell with the right plates on it, or a pair of dumbbells.
 - **Free mode.** Do any exercise. It learns the movement from your first few reps, counts, names the ones it knows, and compares each rep with your best.
@@ -60,6 +60,12 @@ Prop up a laptop or phone, step back, and train. A 3D athlete does what you do. 
 </p>
 
 <p align="center"><sub>The squat lab. The further a joint is from the upright line, the harder it works.</sub></p>
+
+<p align="center">
+  <img src=".github/readme/best.jpg" alt="The rest screen. The last squat of a set plays next to the best one, a blue body that goes deeper. Two lines in the air show the way the bar went, white for this rep and blue for the best one" width="100%">
+</p>
+
+<p align="center"><sub>A rest with nothing to fix. White is the bar's path in this rep, blue is the path in your best one.</sub></p>
 
 | <img src=".github/readme/check.jpg" alt="The camera check in a sunlit gym. A 3D athlete stands where you stand, a ring around her is more than half full, and a small camera picture shows the points the tracker found" width="100%"><br><sub>The camera check. The ring fills while it gets sure of you.</sub> | <img src=".github/readme/rest.jpg" alt="The rest screen in the arena. A big number counts down the seconds. The athlete squats with red knees that cave in, next to a blue body whose knees stay out" width="100%"><br><sub>Your rest. The rep to fix, next to the right one.</sub> |
 |---|---|

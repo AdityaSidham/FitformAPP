@@ -197,6 +197,8 @@ export class Stage {
   shake(by: number) { this.jolt = by; }
   /** How quickly the view glides to where it should be. The home page raises it, so the view keeps up with the scroll. */
   glide = 3.4;
+  /** How many pixels are drawn for each of the page's. */
+  get fine() { return this.part.wide / this.box.x; }
   /** Where the view is now, in degrees around the body. */
   get heading() { return this.view.turn; }
   /** Moves the view. It glides there unless `quick`. */

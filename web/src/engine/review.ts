@@ -1,5 +1,6 @@
 // Looks back over a finished workout: which rep to watch again, and the one thing to work on.
 import { EXERCISES, gear, type ExerciseId } from './exercises';
+import type { FreeSet } from './freeplay';
 import type { SetSummary } from './session';
 import { isFault, lightsFor, reasons, type LightName, type Reason } from './verdict';
 
@@ -12,6 +13,29 @@ export function best(set: SetSummary): { rep: number; why: Reason | null } | nul
   const main = mainFault ? list.findIndex(r => r.why.includes(mainFault)) : -1; if (main >= 0) return { rep: main, why: mainFault };
   const red = list.map(r => r.why.length > 0).lastIndexOf(true); if (red >= 0) return { rep: red, why: list[red].why[0] };
   return { rep: list.reduce((top, r, i) => ((r.rep.extreme - list[top].rep.extreme) * dir > 0 ? i : top), 0), why: null };
+}
+
+/** Your best rep of a set, to stand next to another one: of those with nothing to fix, the one that went furthest. Null when there's none, or when nobody judges them. */
+export function ideal(set: SetSummary | FreeSet): number | null {
+  let top = -1; if (!('list' in set)) { set.reps.forEach((r, i) => { if (r.range !== null && (top < 0 || r.range > set.reps[top].range!)) top = i; }); return top < 0 ? null : top; }
+  const { dir, trust } = EXERCISES[set.exercise]; if (trust === 'counts') return null;
+  set.list.forEach((r, i) => { if (r.full && !r.why.length && r.far !== null && (top < 0 || (r.far - set.list[top].far!) * dir > 0)) top = i; }); return top < 0 ? null : top;
+}
+
+/** What to watch while you rest: the rep with the mistake to fix, and when there's none your last one, `next` to your best. */
+export function worth(set: SetSummary): { rep: number; why: Reason | null; next: number | null } | null {
+  const top = best(set), i = ideal(set), last = set.list.length - 1; return top && (top.why || i === null || i === last ? { ...top, next: null } : { rep: last, why: null, next: i });
+}
+
+/** When a rep starts, turns and ends, as shares of its film. */
+export type Beats = readonly [start: number, turn: number, end: number];
+export function beats(film: { t: number }[], rep: { start: number; peak: number; end: number }): Beats {
+  const from = film[0].t, long = Math.max(0.1, film[film.length - 1].t - from), at = (t: number) => Math.min(1, Math.max(0, (t - from) / long)); return [at(rep.start), at(rep.peak), at(rep.end)];
+}
+/** Where another rep's film is when this one is `at` a share of its own, so they start, turn and end together. */
+export function together(at: number, mine: Beats, other: Beats): number {
+  const from = [0, ...mine, 1], to = [0, ...other, 1], i = Math.max(1, from.findIndex((x, n) => n > 0 && at <= x)), long = from[i] - from[i - 1];
+  return to[i - 1] + (to[i] - to[i - 1]) * (long > 1e-6 ? (at - from[i - 1]) / long : 1);
 }
 
 /** What to do about it next time. */

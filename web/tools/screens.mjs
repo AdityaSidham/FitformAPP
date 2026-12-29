@@ -1,6 +1,6 @@
 // Takes the README's pictures of the running app, on a computer and on a phone, with the site's own athlete in front of the camera.
 //   node tools/screens.mjs              all of them, about ten minutes without a graphics card
-//   node tools/screens.mjs check past   just those: home, lab, check, results, past, phones
+//   node tools/screens.mjs check past   just those: home, lab, check, results, best, past, phones
 // The workouts in the past ones are made up.
 import { mkdirSync } from 'node:fs';
 import { app, launch, out, site, studio } from './clock.mjs';
@@ -58,6 +58,10 @@ if (does('check')) { const a = await check(COMPUTER, 'studio'); await save(a, 'c
 if (does('results')) {
   const a = await app(browser, server.url, { context: COMPUTER, saved: { 'fitform.past': LIGHTER } }); await a.page.click('#to-demo'); await a.freeze();
   await until(a, () => document.body.dataset.view === 'rest', { more: 5 }); await until(a, low); await save(a, 'rest'); await until(a, () => document.body.dataset.view === 'done', { more: 3 }); await until(a, low); await save(a, 'results'); await a.page.close();
+}
+if (does('best')) {
+  const a = await app(browser, server.url, { context: COMPUTER, saved: { 'fitform.past': LIGHTER } }), resting = () => document.body.dataset.view === 'rest'; await a.page.click('#to-demo'); await a.freeze();
+  await until(a, resting); await a.page.evaluate(() => document.getElementById('skip').click()); await until(a, () => document.body.dataset.view !== 'rest'); await until(a, resting, { more: 4 }); await until(a, () => document.getElementById('scrub').value > 990); await until(a, low); await save(a, 'best'); await a.page.close();
 }
 if (does('past')) { const a = await app(browser, server.url, { context: COMPUTER, saved: { 'fitform.past': weeks() } }); await a.page.click('[data-go=past]'); await a.freeze(); await until(a, () => document.body.dataset.view === 'past', { more: 4 }); await save(a, 'past'); await a.page.close(); }
 if (does('phones')) {

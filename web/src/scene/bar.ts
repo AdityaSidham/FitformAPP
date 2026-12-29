@@ -70,7 +70,7 @@ function makePlate(i: number): Group {
   return out;
 }
 
-const COLLAR = 0.655, LENGTH = 2.2; // half the space between the collars, and the whole bar
+const COLLAR = 0.655; export const LENGTH = 2.2; // half the space between the collars, and the whole bar
 const rod = (r: number, l: number, m: MeshStandardMaterial, x = 0) => { const o = new Mesh(new CylinderGeometry(r, r, l, 28), m); o.rotation.z = Math.PI / 2; o.position.x = x; o.castShadow = o.receiveShadow = true; return o; };
 
 interface Loaded { plate: Group; clip: boolean; home: number; x: number; v: number; leaving: boolean }

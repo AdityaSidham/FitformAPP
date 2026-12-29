@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { EXERCISES, measure, type ExerciseId } from '../src/engine/exercises';
 import { DEMO, DrawnLifter } from '../src/engine/demo';
+import { ideal, worth } from '../src/engine/review';
 import { PEAK, film, perform, pose, still, type Camera, type ScriptedRep } from '../src/engine/figure';
 import { angleAt, trunkLean, turnedAway, type Frame } from '../src/engine/geometry';
 import { CuePicker } from '../src/engine/cues';
@@ -211,6 +212,11 @@ describe('session', () => {
     expect(session.summaries.map(s => [s.reps, s.notCounted, s.mainFault])).toEqual([[6, 1, 'knees'], [6, 0, null], [5, 0, 'swing']]);
     expect(session.summaries.map(s => s.faults)).toEqual([{ shallow: 1, knees: 2 }, {}, { swing: 2 }]);
     for (const line of ['cue.shallow', 'cue.knees', 'praise.fixed', 'cue.swing', 'finish']) expect(said).toContain(line);
+    expect(worth(session.summaries[1])).toEqual({ rep: 5, why: null, next: 2 }); // while it rests, the tired last rep plays next to the best one
+  });
+  it('has one squat in every set of the demo that’s clearly the best, whatever the machine does to the timing', () => {
+    const { session } = run(DEMO.plan, DEMO.sets, cam(12)), lead = session.summaries.slice(0, 2).map(s => { const top = ideal(s)!, far = s.list.map(r => r.far!); return { top, by: Math.min(...far.flatMap((f, i) => (i === top || !s.list[i].full || s.list[i].why.length ? [] : [f - far[top]]))) }; });
+    expect(lead.map(l => l.top)).toEqual([6, 2]); for (const l of lead) expect(l.by).toBeGreaterThan(2.5);
   });
   it('ends the set when you stop early', () => {
     const { said, session } = run(one('squat', 10), [good(85, 4)]);

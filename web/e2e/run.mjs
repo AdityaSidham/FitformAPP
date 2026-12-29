@@ -576,6 +576,43 @@ const tests = {
     }
   },
 
+  /** Your last rep next to your best one: both bodies start, turn and end together, and the bar goes where its line says. */
+  async best() {
+    const t = await open({ context: big, search: '?still&test' }); await t.ready(); await t.page.click('#to-build'); await t.page.waitForTimeout(600);
+    const start = how => t.page.evaluate(how => {
+      const s = fitform(), ease = k => k * k * (3 - 2 * k), film = (depth, long, turn) => Array.from({ length: 41 }, (_, i) => { const k = i / 40; return { t: 3 + k * long, p: s.act_('squat', ease(k < turn ? k / turn : (1 - k) / (1 - turn)), depth, how) }; });
+      s.replay(film(98, 3, 0.6), 'squat', { how, kg: 40 }, null, { moments: film(78, 1.6, 0.4), mine: [0, 0.6, 1], other: [0, 0.4, 1] }); s.look('side');
+    }, how);
+    const there = () => t.until(() => { const s = fitform(); return s.trail.ends.length && s.ghostAt && s.out > 0.98 && s.weight.grip >= 1; }, null, 30000);
+    /** Both bodies at one point of the rep, once they've got there, and how far each weight is from its line. */
+    const at = k => t.page.evaluate(async k => {
+      const s = fitform(), V = s.now.at.hips, next = () => new Promise(f => requestAnimationFrame(f)); s.scrub(k); for (let i = 0, was = 9; i < 400; i++) { await next(); const now = s.now.at.hips.y + s.ghostAt.at.hips.y; if (i > 20 && Math.abs(now - was) < 2e-5) break; was = now; }
+      const { mine, aim } = s.trail.shown, i = Math.round(k * (mine[0].length - 1)), bar = s.trail.ends.length > 1, out = bar ? (s.trail.end ? -1.1 : 1.1) : 0, put = (o, by) => { o.updateWorldMatrix(true, false); return o.localToWorld(V.clone().set(out, 0, 0)).sub(by); }, zero = V.clone().set(0, 0, 0), kids = s.blue.children[0].children;
+      const off = [...mine.map((p, n) => put(bar ? s.weight.bar.group : s.weight.pair[n], zero).distanceTo(p[i])), ...aim.map((p, n) => put(kids[n], s.blue.position).distanceTo(p[i]))], foot = q => (q.at['foot.L'].y + q.at['foot.R'].y) / 2;
+      return { he: s.now.at.hips.y, best: s.ghostAt.at.hips.y, off: Math.max(...off), feet: Math.abs(foot(s.now) - foot(s.ghostAt)), apart: s.blue.position.length(), lines: s.trail.group.visible, drawn: s.trail.drawn };
+    }, k);
+    /** Whether a line is really in the picture, all the way: white for this rep, blue for the best one. */
+    const painted = async () => {
+      await t.page.evaluate(async () => { const eye = fitform().stage.camera.position, next = () => new Promise(f => requestAnimationFrame(f)); for (let i = 0; i < 40; i++) { const was = eye.clone(); for (let n = 0; n < 8; n++) await next(); if (was.distanceTo(eye) < 5e-4) return; } }); // the view has come to rest
+      await t.pen(true); const picture = (await t.page.screenshot()).toString('base64'), all = await t.page.evaluate(async picture => {
+        const im = new Image(); im.src = `data:image/png;base64,${picture}`; await im.decode(); const g = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height }).getContext('2d'); g.drawImage(im, 0, 0);
+        const s = fitform(), cam = s.stage.camera, { mine, aim } = s.trail.shown, on = (path, is) => { const spots = path.filter((_, i) => i % 5 === 2).map(p => { const q = p.clone().project(cam), d = g.getImageData(Math.round((q.x + 1) / 2 * innerWidth) - 3, Math.round((1 - q.y) / 2 * innerHeight) - 3, 7, 7).data; for (let i = 0; i < d.length; i += 4) if (is(d[i], d[i + 1], d[i + 2])) return 1; return 0; }); /* the page's shade behind the words lies over some of it */ return spots.reduce((a, b) => a + b, 0) / spots.length; };
+        return { white: Math.min(...mine.map(p => on(p, (r, g, b) => Math.min(r, g, b) > 150 && Math.max(r, g, b) - Math.min(r, g, b) < 24))), blue: Math.min(1, ...aim.map(p => on(p, (r, g, b) => b > 180 && b - r > 50 && g > 110 && r > 50))) };
+      }, picture); await t.pen(false); return all;
+    }, whole = p => p.white > 0.9 && p.blue > 0.6, told = p => `${Math.round(p.white * 100)}% of the white one and ${Math.round(p.blue * 100)}% of the blue one`; // where they cross, white is on top
+    const cm = v => `${Math.round(v * 1000) / 10} cm`;
+    await start('back'); await there(); const all = []; for (const k of [0, 0.3, 0.6, 0.8, 1]) all.push(await at(k)); const [up, half, low, , end] = all, gone = (a, who) => (up[who] - a[who]) / (up[who] - low[who]);
+    check('best rep: both start and end upright', [up, end].every(a => Math.abs(a.he - a.best) < 0.015), `${cm(up.he - up.best)} and ${cm(end.he - end.best)} apart in height`);
+    check('best rep: both are at the bottom together, and the best one goes deeper', low.best < low.he - 0.04 && all.every(a => a.he >= low.he - 1e-3 && a.best >= low.best - 1e-3), `hips ${cm(low.he - low.best)} lower`);
+    check('best rep: they’re in step on the way too', all.slice(1, 4).every(a => Math.abs(gone(a, 'he') - gone(a, 'best')) < 0.06), all.map(a => `${Math.round(gone(a, 'he') * 100)} and ${Math.round(gone(a, 'best') * 100)}%`).join(', '));
+    check('best rep: it stands beside you on the same floor', all.every(a => a.feet < 0.02 && Math.abs(a.apart - 0.98) < 0.05), `${cm(half.apart)} beside, feet within ${cm(Math.max(...all.map(a => a.feet)))}`);
+    check('best rep: the bars go along their lines', all.every(a => a.lines && a.off < 0.025), all.map(a => cm(a.off)).join(', ')); await t.shot('best-side'); const lines = await painted(); check('best rep: both lines are in the picture from end to end', whole(lines), told(lines));
+    const seen = async look => { await t.page.evaluate(look => fitform().look(look), look); await t.page.waitForTimeout(1600); return t.page.evaluate(() => fitform().trail.group.visible); }, front = await seen('front'), side = await seen('side'); check('best rep: the bar’s line is there from the side, not from the front', side && !front);
+    await start('each'); await there(); const pair = [await at(0.6), await at(1)], ahead = await seen('front'); check('best rep: dumbbells have a line each, from the front too', ahead && pair.every(a => a.off < 0.025), pair.map(a => cm(a.off)).join(', ')); await t.shot('best-pair'); const two = await painted(); check('best rep: the dumbbells’ lines are in the picture too', two.white > 0.9 && two.blue > 0, told(two)); // they lie on top of each other, and the blue ones go further down
+    await t.page.evaluate(() => fitform().perform('squat', { how: 'back', kg: 40 })); check('best rep: it leaves with the replay', await t.until(() => { const s = fitform(); return !s.trail.group.visible && !s.beside && !s.blue.visible && s.out < 0.02; }, null, 8000).then(() => true, () => false));
+    await clean('best rep', t); await t.browser.close();
+  },
+
   /** When the blue body steps out, you see all of both, in every window. Time stands still while the window changes, so it's the same moment in each. */
   async both() {
     const browser = await launch();
@@ -593,7 +630,11 @@ const tests = {
       const a = await app(browser, url.slice(0, -1), { context, high: false }); await a.page.click('#to-demo'); await a.freeze();
       const until = async (what, more = 0) => { for (let i = 0, left = null; i < 900; i++) { await a.step(66); if (left === null && await a.page.evaluate(what)) left = more; if (left !== null && left-- <= 0) return; } throw new Error(`${name}: it never came to that`); };
       const look = async (when, least) => { const said = [], share = []; let lit = 0; for (const [width, height] of sizes) { await a.page.setViewportSize({ width, height }); await a.page.waitForTimeout(120); await a.step(20); await a.page.evaluate(() => { for (const x of document.getAnimations()) if (x.timeline === document.timeline) x.finish(); }); const { tall, hid, lights } = await covered(a.page); share.push(tall); lit += lights; if (hid.length || tall < least) said.push(`${width}x${height}: ${[...hid, ...(tall < least ? [`only ${Math.round(tall * 100)}% of the height`] : [])].join(', ')}`); } check(`both bodies, ${when}, on ${name}: nothing hides them`, !said.length, said.join('; ') || `${sizes.length} sizes, from ${Math.round(Math.min(...share) * 100)} to ${Math.round(Math.max(...share) * 100)}% of the height, with the lights in ${lit}`); };
-      await until(() => document.getElementById('wrong-what').textContent === 'Too shallow', 20); await look('standing', 0.36); await until(() => fitform().ghostAt?.at.hips.y < 0.72); await look('at the bottom', 0.24); await a.page.close();
+      await until(() => document.getElementById('wrong-what').textContent === 'Too shallow', 20); await look('standing', 0.36); await until(() => fitform().ghostAt?.at.hips.y < 0.72); await look('at the bottom', 0.24);
+      // Two rests later there's nothing to fix, so your last rep plays next to your best one.
+      const skip = () => a.page.evaluate(() => document.getElementById('skip').click()); await until(() => document.body.dataset.view === 'rest'); await skip(); await until(() => document.body.dataset.view !== 'rest'); await until(() => document.body.dataset.view === 'rest', 60);
+      const title = await a.page.evaluate(() => document.getElementById('replay-title').textContent); check(`your last rep plays next to your best one while you rest, on ${name}`, title === 'Rep 6, next to your best in blue: rep\u00a03' && await a.page.evaluate(() => !!fitform().beside && fitform().out > 0.9), title);
+      await until(() => fitform().ghostAt.at.hips.y > 0.85); await look('next to your best rep', 0.2); await skip(); await until(() => document.body.dataset.phase === 'set', 20); check(`the best rep is gone when the next set starts, on ${name}`, await a.page.evaluate(() => { const s = fitform(); return !s.beside && !s.trail.group.visible && s.out < 0.02; })); await a.page.close();
     })); await browser.close();
   },
 
@@ -732,7 +773,7 @@ async function workout(name, options, short = false, also) {
   const skip = async () => { if (await t.page.evaluate(() => document.body.dataset.view) === 'rest') await t.page.click('#skip', { timeout: 5000 }).catch(() => {}); }; await skip();
   if (short) { await t.page.click('#end'); }
   else {
-    await t.until(() => heard.filter(e => e.type === 'summary').length > 1); await t.page.waitForTimeout(500); await skip();
+    await t.until(() => heard.filter(e => e.type === 'summary').length > 1); await t.page.waitForTimeout(500); if (!flat) check(`${name}: with nothing to fix, your last rep plays next to your best one`, (await t.text('replay-title')) === 'Rep 6, next to your best in blue: rep\u00a03', await t.text('replay-title')); await skip();
     await t.until(() => document.body.dataset.view === 'done');
   }
   const rows = await t.page.$$eval('#sets > li', l => l.map(x => x.textContent)), title = await t.text('done-title');
@@ -752,7 +793,8 @@ async function workout(name, options, short = false, also) {
     check(`${name}: the athlete does that rep again`, await t.page.isVisible('#replay') && moving !== 0, `moved by ${moving}`);
     const named = await t.text('replay-title'); check(`${name}: the replay says what went wrong`, named === 'Squat, set 1, rep 4: knees caving in', named); check(`${name}: Show me stays away while that rep is on`, !(await t.page.isVisible('#todo-show')));
     await t.page.locator('#sets [aria-checked=true]').focus(); await t.page.keyboard.press('ArrowRight'); await t.page.keyboard.press('ArrowRight'); const next = await at();
-    check(`${name}: arrow keys go through the reps`, next.rep === 5 && next.focus === 5 && /nothing to fix/.test(next.about), `rep ${next.rep + 1}: ${next.about}`);
+    check(`${name}: arrow keys go through the reps`, next.rep === 5 && next.focus === 5 && /nothing to fix/.test(next.about), `rep ${next.rep + 1}: ${next.about}`); check(`${name}: a rep with nothing to fix plays next to your best one`, /In blue, your best one: rep 7\.$/.test(next.about) && (await t.text('replay-title')) === 'Squat, set 1, rep 6, next to your best in blue: rep\u00a07', await t.text('replay-title'));
+    const view = () => t.page.evaluate(() => document.querySelector('[data-look][aria-pressed=true]')?.dataset.look), sides = [await view()]; await t.page.click('[data-look=top]'); await t.page.locator('#sets [aria-checked=true]').focus(); await t.page.keyboard.press('ArrowRight'); sides.push(await view()); await t.page.keyboard.press('ArrowLeft'); check(`${name}: it’s seen from the side, until you choose a view yourself`, sides.join() === 'side,top', sides.join(', '));
     await t.page.locator('#sets .fold').nth(2).click(); const third = await at(); check(`${name}: opening another set closes this one`, third.set === 2 && /swinging the weight/.test(third.about) && (await t.page.$$('#sets > [data-open]')).length === 1, `set ${third.set + 1}: ${third.about}`);
     await t.page.click('#todo-show'); const back = await at(); check(`${name}: Show me goes back to it`, back.set === 0 && back.rep === 3 && back.focus === 3, `set ${back.set + 1}, rep ${back.rep + 1}, the keys go on from rep ${back.focus + 1}`);
     const more = await t.page.evaluate(async () => { const r = document.querySelector('.roll'), next = () => new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f))), long = r.scrollHeight - r.clientHeight > 8; r.scrollTop = 0; await next(); const top = r.dataset.more !== undefined; r.scrollTop = 1e5; await next(); return { long, top, end: r.dataset.more !== undefined }; }); check(`${name}: shows when there's more below`, more.top === more.long && !more.end, JSON.stringify(more));
@@ -761,7 +803,7 @@ async function workout(name, options, short = false, also) {
     const said = await t.said(), keys = said.map(s => s.line), d = delays(said), lost = inOrder(keys, ['intro.squat', 'ready', 'count.1', 'cue.shallow', 'count.2', 'praise.fixed', 'count.3', 'cue.knees', 'last', 'count.6', 'set.done', 'talk.all.6', 'next.last', 'count.6', 'intro.curl', 'cue.swing', 'last', 'finish']);
     check(`${name}: says the right things in order`, !lost, lost ? `no ${lost} in ${keys.join(' ')}` : `${keys.length} lines`);
     if (options.init) { const news = await t.page.isVisible('#news') && await t.text('news'); check(`${name}: the coach ends with the new best`, keys.slice(keys.indexOf('finish')).join() === 'finish,finish.best' && news === 'New best: squat with 100 kg. It was 60.', `${keys.slice(keys.indexOf('finish')).join(', ')}, ${news}`); }
-    check(`${name}: cues start within 200 ms`, d.length > 10 && d.at(-1) <= 200, `median ${Math.round(d[d.length >> 1])} ms, slowest ${Math.round(d.at(-1))} ms, ${d.length} cues`);
+    check(`${name}: cues start within 200 ms`, d.length > 10 && d.at(-1) <= 200, `median ${Math.round(d[d.length >> 1])} ms, slowest ${Math.round(d.at(-1))} ms (${said.filter(s => !s.waited).sort((a, b) => b.delay - a.delay)[0]?.line}), ${d.length} cues`);
   }
   await clean(name, t); await t.browser.close();
 }

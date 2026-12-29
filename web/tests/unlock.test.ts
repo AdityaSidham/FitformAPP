@@ -23,6 +23,10 @@ describe('getting the coach ready', () => {
     const got = recordings(LINES), p = new Player(); await ready(p, 'intro.squat'); const was = got.length; await ready(p, 'intro.press'); expect(got.slice(was).sort()).toEqual(['intro.press-0.mp3', 'intro.press-1.mp3', 'intro.press.pair-0.mp3']);
     await p.load('intro.squat'); expect(got.length).toBe(was + 3);
   });
+  test('gets the other exercises’ introductions while you get into position, so none is late, and doesn’t wait for them', async () => {
+    const got = recordings(LINES), p = new Player(), done = vi.fn(); void p.load('intro.squat', ['intro.press']).then(done); await vi.advanceTimersByTimeAsync(110); expect(done).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(500); expect(got.filter(f => f.startsWith('intro.press')).sort()).toEqual(['intro.press-0.mp3', 'intro.press-1.mp3', 'intro.press.pair-0.mp3']); expect(got).not.toContain('talk.got.8-0.mp3');
+  });
 });
 describe('turning the sound on', () => {
   test('is done at once after a click', async () => { works = true; await new Player().unlock(); expect(asked).toBe(1); expect(waiting.pointerdown).toBeUndefined(); });

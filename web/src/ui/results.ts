@@ -1,7 +1,7 @@
 // The results: a card for every set, and in it a column for every rep, from its lights down to its seconds.
 import { EXERCISES } from '../engine/exercises';
 import type { FreeSet } from '../engine/freeplay';
-import { best, travel } from '../engine/review';
+import { best, ideal, travel } from '../engine/review';
 import type { SetSummary } from '../engine/session';
 import { lightsFor, reasons, type LightName, type Lights, type Reason } from '../engine/verdict';
 import { Choice, make, type By, type Call } from './pieces';
@@ -28,13 +28,13 @@ const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times
 
 export function cards(sets: SetSummary[]): Card[] {
   return sets.map(s => {
-    const ex = EXERCISES[s.exercise], lights = lightsFor(ex).map(light => ({ light, name: lightName(light, ex) })), counted = ex.trust === 'counts';
+    const ex = EXERCISES[s.exercise], lights = lightsFor(ex).map(light => ({ light, name: lightName(light, ex) })), counted = ex.trust === 'counts', top = ideal(s);
     const made = reasons(ex).map(w => [w, w !== 'drop' && ex.timed ? s.faults[w] ?? 0 : s.list.filter(r => r.why.includes(w)).length] as const).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
     /** What the camera didn't show, in words. Without the depth nobody can tell the speed either, so that isn't said twice. */
     const unseen = (l: Lights) => lights.filter(x => x.light !== 'control' && l[x.light] === null).map(x => low(x.name)), blind = [...new Set(s.list.flatMap(r => unseen(r.lights)))].filter(n => s.list.filter(r => unseen(r.lights).includes(n)).length > s.list.length / 2);
     const reps = s.list.map((r, i): Column => {
       const far = r.far === null ? null : travel(s, r.far), why = r.why[0], dark = unseen(r.lights);
-      const title = `Rep ${i + 1}${why ? `: ${low(REASONS[why][0])}` : counted ? '' : dark.length ? ': nothing wrong that I could see' : ': nothing to fix'}`, text = why ? REASONS[why][1] : dark.length ? `I couldn’t judge your ${dark.join(' and ')} on this one.` : '';
+      const title = `Rep ${i + 1}${why ? `: ${low(REASONS[why][0])}` : counted ? '' : i === top ? ': your best one' : dark.length ? ': nothing wrong that I could see' : ': nothing to fix'}`, text = why ? REASONS[why][1] : dark.length ? `I couldn’t judge your ${dark.join(' and ')} on this one.` : '';
       const pace = [r.down !== null && `${r.down.toFixed(1)} s down`, r.up !== null && `${r.up.toFixed(1)} s up`].filter(Boolean).join(', '), numbers = sentence(pace && `${pace}.`, !r.full && far !== null ? `It got ${Math.round(far * 100)}% of the way.` : '');
       return {
         full: r.full, lights: Object.fromEntries(lights.map(l => [l.light, r.lights[l.light]])), why: r.why, far, down: r.down, up: r.up, both: null, title, text, numbers,
@@ -51,7 +51,7 @@ export function cards(sets: SetSummary[]): Card[] {
 
 export function freeCards(sets: FreeSet[]): Card[] {
   return sets.map(s => {
-    const top = s.reps.reduce((t, r, i) => ((r.range ?? 0) > (s.reps[t].range ?? 0) ? i : t), 0), near = (r: number | null) => (r ?? 0) > 0.9, seen = s.reps.filter(r => r.range !== null);
+    const top = ideal(s) ?? 0, near = (r: number | null) => (r ?? 0) > 0.9, seen = s.reps.filter(r => r.range !== null);
     const reps = s.reps.map((r, i): Column => {
       const title = `Rep ${i + 1}${r.range === null ? '' : i === top ? ': your fullest one' : near(r.range) ? ': as far as your best' : `: ${Math.round(r.range * 100)}% as far as your best`}`, numbers = `${r.seconds.toFixed(1)} s.`;
       return { full: true, lights: {}, why: [], far: r.range, down: null, up: null, both: r.seconds, title, text: '', numbers, label: `${title}. ${numbers}` };
@@ -74,7 +74,7 @@ const lamp = (on: boolean | null | undefined): Call => (on === undefined || on =
 export class Results {
   set = -1; rep = -1;
   private list: Card[] = []; private choices: Choice[] = [];
-  constructor(private box: HTMLElement, /** Somebody chose a rep. */ private onPick: (set: number, rep: number, about: Column) => void) {}
+  constructor(private box: HTMLElement, /** Somebody chose a rep. What it gives back is said about that rep as well. */ private onPick: (set: number, rep: number, about: Column) => string | void) {}
 
   draw(list: Card[]) {
     this.list = list; this.set = this.rep = -1; this.choices = [];
@@ -93,15 +93,16 @@ export class Results {
     if (set !== this.set) { this.close(); this.set = set; li.dataset.open = ''; li.querySelector('.fold')!.setAttribute('aria-expanded', 'true'); li.querySelector<HTMLElement>('.tally')!.hidden = false; }
     this.rep = Math.min(c.reps.length - 1, Math.max(0, rep));
     this.choices[set].show(this.rep, by); if (by === 'button') li.scrollIntoView({ block: 'nearest' });
-    this.about(li, c.reps[this.rep]); this.onPick(set, this.rep, c.reps[this.rep]);
+    this.more = ''; this.more = this.onPick(set, this.rep, c.reps[this.rep]) ?? ''; this.about(li, c.reps[this.rep], this.more);
   }
   close() {
     const li = this.box.children[this.set] as HTMLElement | undefined; this.set = this.rep = -1; if (!li) return;
     delete li.dataset.open; li.querySelector('.fold')!.setAttribute('aria-expanded', 'false'); li.querySelector<HTMLElement>('.tally')!.hidden = true;
   }
 
-  private about(li: HTMLElement, r: Column) {
-    li.querySelector('.about')!.replaceChildren(make('b', { className: r.why.length ? 'off' : '' }, r.title), ...(r.text ? [make('span', {}, r.text)] : []), ...(r.numbers ? [make('span', { className: 'nums' }, r.numbers)] : []));
+  private more = '';
+  private about(li: HTMLElement, r: Column, more = '') {
+    li.querySelector('.about')!.replaceChildren(make('b', { className: r.why.length ? 'off' : '' }, r.title), ...(r.text ? [make('span', {}, r.text)] : []), ...(r.numbers ? [make('span', { className: 'nums' }, r.numbers)] : []), ...(more ? [make('span', {}, more)] : []));
   }
 
   private reps(c: Card, i: number): HTMLElement {

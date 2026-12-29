@@ -126,7 +126,7 @@ body[data-view='pick'] [data-in~='pick'], body[data-view='past'] [data-in~='past
 
 .live { position: fixed; left: var(--pad); bottom: var(--pad); width: min(470px, 100% - 2 * var(--pad)); }
 .what { font: 750 clamp(24px, 2.6vw, 36px) / 1.1 var(--show); font-stretch: 108%; letter-spacing: -0.015em; }
-.what small { display: block; font: 400 18px/1.4 var(--read); color: var(--soft); letter-spacing: 0; }
+.what small { display: block; font: 400 18px/1.4 var(--read); color: var(--soft); letter-spacing: 0; text-wrap: balance; }
 .count { font: 900 clamp(130px, min(27vw, 46vh, 100svh - 390px), 400px) / 0.78 var(--show); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; margin: 0.09em 0 0.06em -0.05em; }
 .count span { display: inline-block; font-stretch: calc(108% + var(--squash, 0) * 42%); transform: scaleY(calc(1 - var(--squash, 0) * 0.42)); transform-origin: 0 100%; }
 .count.unsure { opacity: 0.45; }
@@ -287,7 +287,7 @@ dialog h2 { font: 850 32px/1.05 var(--show); letter-spacing: -0.02em; } dialog p
   .sheet { --top: 44vh; left: 0; top: var(--top); right: 0; bottom: 0; width: auto; padding: 0 var(--pad) calc(12px + env(safe-area-inset-bottom)); background: rgb(var(--veil) / 0.95); } .sheet h2 { font-size: 42px; padding-top: 12px; } .sheet .go-row { margin-top: 10px; }
   body[data-flat] .sheet { --top: 56px; } .todo { margin-top: 12px; } .todo b { font-size: 21px; } .todo p { font-size: 17px; } .fold { gap: 1px 12px; } .col { flex-basis: 24px; }
   body[data-view='done'] .replay { left: 0; right: 0; bottom: 56vh; padding: 2px var(--pad); border-radius: 0; } body[data-view='done'] .replay p { display: none; } body:is([data-view='rest'], [data-view='done']) .replay { gap: 0 12px; } #play { min-width: 0; } .views > span { gap: 0; } .views span button { padding: 0 6px; }
-  body[data-view='rest'] .live { display: flex; flex-direction: column; background: linear-gradient(rgb(var(--veil) / 0), rgb(var(--veil) / 0.92) 64px); } body[data-view='rest'] #live-replay { order: -1; margin-bottom: 10px; } body[data-view='rest'] .replay { position: static; padding: 0; background: none; }
+  body[data-view='rest'] .live { display: grid; grid-template-columns: max-content 1fr; column-gap: 18px; background: linear-gradient(rgb(var(--veil) / 0), rgb(var(--veil) / 0.92) 64px); > * { grid-column: 1 / -1; } #live-replay { grid-row: 1; margin-bottom: 14px; } .count { grid-area: 2 / 1; } .what { grid-area: 2 / 2; align-self: center; } } body[data-view='rest'] .replay { position: static; padding: 0; background: none; }
   .build, .live { left: 0; right: 0; bottom: 0; width: auto; padding: 56px var(--pad) calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(rgb(var(--veil) / 0), rgb(var(--veil) / 0.88) 24%); pointer-events: none; }
   :is(.build, .live) > * { pointer-events: auto; }
   .go-row { margin-top: 14px; gap: 6px 22px; }
@@ -310,7 +310,7 @@ dialog h2 { font: 850 32px/1.05 var(--show); letter-spacing: -0.02em; } dialog p
   /* While the blue body is out, the small picture makes way for it. */
   body[data-view='live'][data-big='athlete']:not([data-held], :has(#sight:not([hidden]))):has(.wrong[data-blue]:not([hidden])) :is(#camera-box, #swap) { visibility: hidden; opacity: 0; } @media (prefers-reduced-motion: no-preference) { body[data-big='athlete'] :is(#camera-box, #swap) { transition: opacity 0.3s, visibility 0.3s; } }
   body[data-view='rest'] .count { font-size: 92px; }
-  .after .go-row { margin-top: 6px; }
+  .after .go-row { margin-top: 6px; gap: 6px 14px; } .after .go { padding-inline: clamp(12px, 4vw, 20px); }
   .hint { font-size: 30px; }
   .calls { font-size: 17px; gap: 6px 18px; margin: 0 0 12px; } .calls li { gap: 7px; } .calls li::before { width: 26px; height: 26px; }
   .lamps { min-height: 20px; } .lamps li { height: 20px; } .lamps li[data-call='bad'] { height: 11px; }

@@ -44,15 +44,16 @@ export class Player {
   has(line: string) { return this.clips.has(line); }
   get talking() { return this.busy || this.queue.length > 0; }
 
-  /** Gets every line you'd hear mid-set ready to play, and `soon`, the one you hear first. */
-  async load(soon: string): Promise<void> {
+  /** Gets every line you'd hear mid-set ready to play, `soon`, the one you hear first, and after those the ones in `then`. */
+  async load(soon: string, then: string[] = []): Promise<void> {
     if (!this.clips.size) {
       const r = await fetch(`${HOME}manifest.json`);
       if (!r.ok) throw new Error(`voice list: ${r.status}`);
       this.clips = new Map(Object.entries(((await r.json()) as { clips: Record<string, Clip[]> }).clips));
     }
     // Wait only for what's needed first. The rest arrives while you get into position.
-    const all = [...this.clips].flatMap(([line, list]) => list.map(c => ({ line, c }))), now = (line: string) => FIRST.test(line) || line === soon || line.startsWith(`${soon}.`), later = all.filter(x => !now(x.line) && !LATE.test(x.line));
+    const all = [...this.clips].flatMap(([line, list]) => list.map(c => ({ line, c }))), is = (line: string, one: string) => line === one || line.startsWith(`${one}.`), now = (line: string) => FIRST.test(line) || is(line, soon);
+    const later = [...all.filter(x => !now(x.line) && !LATE.test(x.line)), ...all.filter(x => !now(x.line) && then.some(l => is(x.line, l)))];
     await Promise.all(all.filter(x => now(x.line)).map(x => this.fetch(x.c)));
     void Promise.all(Array.from({ length: 6 }, async () => { for (let x; (x = later.shift()); ) await this.fetch(x.c); }));
   }

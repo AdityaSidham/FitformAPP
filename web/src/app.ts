@@ -9,7 +9,7 @@ import { J, type Frame } from './engine/geometry';
 import { Eyes } from './engine/person';
 import { RaisedHand } from './engine/raise';
 import { MIN_CONFIDENCE } from './engine/reps';
-import { best as worth, next } from './engine/review';
+import { beats, ideal, next, worth } from './engine/review';
 import { Session, type Block, type SessionEvent, type SetSummary, type Why } from './engine/session';
 import { Shelf } from './engine/shelf';
 import { seen } from './engine/sight';
@@ -26,7 +26,7 @@ import { lastSquat } from './ui/ifs';
 import { WhatIf } from './ui/whatif';
 import { paired } from './scene/hold';
 import { opening } from './scene/opening';
-import { lying, Show, type Angle, type Fix, type Moment } from './scene/show';
+import { furthest, lying, Show, type Angle, type Beside, type Fix, type Moment } from './scene/show';
 import { lightsAt, type Room, type View } from './scene/stage';
 import type { FreeSet } from './engine/freeplay';
 import { ask, asking } from './ui/ask';
@@ -250,7 +250,7 @@ async function begin(what: Kind, demo: boolean) {
       bid('Loading the body tracker.', 'It only takes this long the first time.');
       tracker = tracking = await loadPose(); hands.reset(); if (show) hands.start(); if (readout) { readout.tracker = tracker; readout.hands = hands; } // the hands can join late
     }
-    await Promise.all([ready, player.load(what === 'free' ? 'free.intro' : `intro.${plan[0].exercise}`), up.then(() => show?.prepare())]);
+    await Promise.all([ready, player.load(what === 'free' ? 'free.intro' : `intro.${plan[0].exercise}`, plan.slice(1).map(b => `intro.${b.exercise}`)), up.then(() => show?.prepare())]);
     if (mine !== attempt) return; if (late) act();
     eyes = new Eyes(); mirror = show ? new Mirror(cast) : null; moments = []; shelf.clear(); finished = picked = null; bid(); $('words').textContent = '';
     const start = performance.now() / 1000;
@@ -549,19 +549,23 @@ function rest() {
   body.dataset.phase = 'rest'; body.dataset.big = 'athlete'; wrong(null); fix = null; bid();
   $('what').replaceChildren('Rest', Object.assign(document.createElement('small'), { textContent: `${set.timed ? `Held for ${set.reps} seconds` : `${plural(set.reps, 'rep')} counted${set.notCounted ? `, ${set.notCounted} didn’t` : ''}`}. ${next}.` }));
   show?.stage.judge(null); $('check').hidden = true; raised.reset(); hint('Or hold one hand up for two seconds.'); heavier();
-  const top = worth(set), has = !!top && again(set, top.rep); replayed = has && !!top.why && isFault(top.why); $('live-replay').append($('replay'));
-  if (has) $('replay-title').replaceChildren(`Rep ${top.rep + 1} in slow motion: `, top.why ? Object.assign(document.createElement('em'), { textContent: REASONS[top.why][0].toLowerCase() }) : 'your fullest one');
+  const top = worth(set), has = top && again(set, top.rep); replayed = !!has && !!top!.why && isFault(top!.why); $('live-replay').append($('replay'));
+  if (has) $('replay-title').replaceChildren(...(top!.why ? [`Rep ${top!.rep + 1} in slow motion: `, Object.assign(document.createElement('em'), { textContent: REASONS[top!.why][0].toLowerCase() })] : has.next !== null ? [`Rep ${top!.rep + 1}, next to your best in blue: rep\u00a0${has.next + 1}`] : [`Rep ${top!.rep + 1} in slow motion${top!.next === null ? ': your fullest one' : ''}`]));
   else show?.perform(set.exercise, load(s.current), s.current.depth);
-  go('rest'); if (has) face(set, top.rep, true); playing(!calm);
+  go('rest'); if (has) face(set, top!.rep, true); playing(!calm);
 }
-/** Has the athlete do a rep again, with a mistake in red and the blue body beside it. False when there's no film of it. */
-function again(set: SetSummary | FreeSet, i: number): boolean {
-  const r = 'list' in set ? set.list[i] : null, clip = shelf.get(r ?? (set as FreeSet).reps[i]), fault = r?.why.find(isFault), ok = !!show && !!clip; $('replay').hidden = !ok;
-  if (ok) show!.replay(clip!, set.exercise ?? 'squat', 'list' in set ? load(set) : { how: 'none', kg: 0 }, r && fault ? { fault, exercise: (set as SetSummary).exercise, rep: r.rep, usual: r.usual } : null);
-  return ok;
+/** The film of a rep, if there is one. */
+const filmOf = (set: SetSummary | FreeSet, i: number) => shelf.get('list' in set ? set.list[i] : set.reps[i]);
+/** Has the athlete do a rep again. The blue body beside it shows what to aim for: the same rep with its mistake fixed, or your best one of the set, which is `next`. Null when there's no film of it. */
+function again(set: SetSummary | FreeSet, i: number): { next: number | null } | null {
+  const r = 'list' in set ? set.list[i] : null, clip = filmOf(set, i), fault = r?.why.find(isFault); $('replay').hidden = !show || !clip; if (!show || !clip) return null;
+  const top = r?.why.length ? null : ideal(set), other = top === null || top === i ? null : filmOf(set, top), when = (n: number, film: Moment[]) => beats(film, 'list' in set ? set.list[n].rep : { ...set.reps[n], peak: furthest(film) }), beside: Beside | null = other && { moments: other, mine: when(i, clip), other: when(top!, other) };
+  show.replay(clip, set.exercise ?? 'squat', 'list' in set ? load(set) : { how: 'none', kg: 0 }, r && fault ? { fault, exercise: (set as SetSummary).exercise, rep: r.rep, usual: r.usual } : null, beside); return { next: beside && top };
 }
-/** Looks from the side that shows the mistake best. Without one it stays where it is, or starts from the side. */
-function face(set: SetSummary | FreeSet, i: number, fresh: boolean) { const fault = 'list' in set ? set.list[i].why.find(isFault) : undefined; if (fault) look(sideFor(fault)); else if (fresh) look('side'); }
+/** The angle you chose yourself. It counts for reps with nothing to fix, until another set comes on. */
+let chosen: Angle | null = null;
+/** Looks from where the mistake shows best. Without one that's your own choice, or the side, where the bar's path shows. */
+function face(set: SetSummary | FreeSet, i: number, fresh: boolean) { const fault = 'list' in set ? set.list[i].why.find(isFault) : undefined; if (fresh) chosen = null; look(fault ? sideFor(fault) : chosen ?? 'side'); }
 const sideFor = (f: FaultId): Angle => SHOW[f].view;
 function look(angle: Angle) { show?.look(angle); for (const b of all('[data-look]')) b.setAttribute('aria-pressed', String(b.dataset.look === angle)); }
 const scrub = $<HTMLInputElement>('scrub'), track = (k: number) => scrub.parentElement!.style.setProperty('--at', k.toFixed(3));
@@ -581,7 +585,7 @@ const results = new Results($('sets'), (set, rep, about) => {
   const f = finished, s = f && ('sets' in f ? f.sets : f.frees)[set]; if (!s) return;
   const fresh = !picked; picked = { set, rep }; if (body.dataset.view !== 'done') return;
   $('todo-show').hidden = !work || work.set === set && work.rep === rep; sign('list' in s ? s : null);
-  if (again(s, rep)) { const off = about.why.length ? about.title.slice(about.title.indexOf(': ')) : ''; $('replay-title').replaceChildren(`${s.name}${'list' in s ? `, set ${s.set}` : ''}, rep ${rep + 1}`, ...(off ? [Object.assign(document.createElement('em'), { textContent: off })] : [])); aim(); face(s, rep, fresh); playing(!calm); }
+  const shown = again(s, rep); if (shown) { const off = about.why.length ? about.title.slice(about.title.indexOf(': ')) : ''; $('replay-title').replaceChildren(`${s.name}${'list' in s ? `, set ${s.set}` : ''}, rep ${rep + 1}`, ...(off ? [Object.assign(document.createElement('em'), { textContent: off })] : shown.next !== null ? [`, next to your best in blue: rep\u00a0${shown.next + 1}`] : [])); aim(); face(s, rep, fresh); playing(!calm); return shown.next === null ? '' : `In blue, your best one: rep ${shown.next + 1}.`; }
   else { look('mirror'); show?.perform(s.exercise ?? 'squat', 'list' in s ? load(s) : { how: 'none', kg: 0 }); aim(); } // nobody filmed it
 });
 /** The same in numbers, as it's kept. */
@@ -681,7 +685,7 @@ click('play', () => playing(!show?.playing));
 click('swap', () => { swapped = true; enlarge(body.dataset.big === 'camera' ? 'athlete' : 'camera'); });
 $<HTMLSelectElement>('coach').onchange = e => coach((e.target as HTMLSelectElement).value as Mode);
 for (const b of all('[data-coach]')) b.onclick = () => coach(b.dataset.coach as Mode);
-for (const b of all('[data-look]')) b.onclick = () => look(b.dataset.look as Angle);
+for (const b of all('[data-look]')) b.onclick = () => look((chosen = b.dataset.look as Angle));
 /** The other room has other exercises, so going there starts a new list. Call what this gives you afterwards: it offers the old one back. */
 function switching(to: Room): () => void {
   const was = builder.room, plan = builder.plan.map(x => ({ ...x })), chosen = builder.block;

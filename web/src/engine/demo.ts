@@ -6,8 +6,8 @@ import type { Block, Session } from './session';
 export const DEMO: { plan: Block[]; sets: ScriptedRep[][] } = {
   plan: [{ exercise: 'squat', sets: 2, reps: 6, rest: 20, weight: 100 }, { exercise: 'curl', sets: 1, reps: 5, rest: 10, weight: 30 }],
   sets: [
-    [{ peak: 88, down: 1.4, up: 1.1 }, { peak: 116, down: 1.2, up: 1, pause: 2.4 }, { peak: 86, down: 1.5, up: 1.2, pause: 1 }, { peak: 86, down: 1.5, up: 1.2, cave: 0.45, pause: 1 }, { peak: 86, down: 1.5, up: 1.2, cave: 0.45, pause: 2.4 }, { peak: 84, down: 1.5, up: 1.2 }, { peak: 84, down: 1.5, up: 1.4 }],
-    [{ peak: 86, down: 1.4, up: 1 }, { peak: 84, down: 1.4, up: 1 }, { peak: 84, down: 1.4, up: 1 }, { peak: 84, down: 1.4, up: 1 }, { peak: 83, down: 1.4, up: 1.1 }, { peak: 82, down: 1.4, up: 1.4 }],
+    [{ peak: 88, down: 1.4, up: 1.1 }, { peak: 116, down: 1.2, up: 1, pause: 2.4 }, { peak: 86, down: 1.5, up: 1.2, pause: 1 }, { peak: 86, down: 1.5, up: 1.2, cave: 0.45, pause: 1 }, { peak: 86, down: 1.5, up: 1.2, cave: 0.45, pause: 2.4 }, { peak: 84, down: 1.5, up: 1.2 }, { peak: 79, down: 1.5, up: 1.4 }], // the last one is the best
+    [{ peak: 85, down: 1.4, up: 1 }, { peak: 82, down: 1.4, up: 1 }, { peak: 78, down: 1.4, up: 1 }, { peak: 82, down: 1.4, up: 1 }, { peak: 85, down: 1.4, up: 1.1 }, { peak: 90, down: 1.4, up: 1.4, lean: 9 }], // the third is the best, and the last one is a tired one
     [{ peak: 38, down: 0.9, up: 1.1 }, { peak: 38, down: 0.9, up: 1.1, swing: 26, pause: 1 }, { peak: 38, down: 0.9, up: 1.1, swing: 26, pause: 1.6 }, { peak: 37, down: 1, up: 1.2 }, { peak: 37, down: 1, up: 1.2 }],
   ],
 };

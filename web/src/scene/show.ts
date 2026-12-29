@@ -4,6 +4,7 @@ import { EXERCISES, type ExerciseId, type FaultId, type Rep } from '../engine/ex
 import { PEAK, partway, pose } from '../engine/figure';
 import { LOW, type Joints } from '../engine/loads';
 import { right, SHOW } from '../engine/correct';
+import { together, type Beats } from '../engine/review';
 import { fingers, Skeleton, type BoneName, type Build, type Points, type Posture } from '../engine/skeleton';
 import type { Mirror } from '../engine/track';
 import { Athlete, type Mark } from './athlete';
@@ -11,6 +12,7 @@ import type { Surface } from '../engine/contact';
 import { Barbell, makeDumbbell, rimOf, sizeOf } from './bar';
 import { Steady, carries, hold, paired, spread, type Around, type Held, type Hold } from './hold';
 import { Marks } from './points';
+import { Trail } from './trail';
 import { Stage, type Quality, type Room, type View, frame } from './stage';
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), smooth = (k: number) => { const x = clamp(k, 0, 1); return x * x * (3 - 2 * x); };
@@ -26,8 +28,26 @@ export interface Levels { hip: number; knee: number; left: number }
 /** One moment of a rep that has been kept for the replay. */
 export interface Moment { t: number; p: Posture }
 export interface Fix { fault: FaultId; exercise: ExerciseId; rep: Rep; usual: number }
+/** Another rep to do alongside, usually your best, and how the two films line up. */
+export interface Beside { moments: Moment[]; mine: Beats; other: Beats; /** How far to turn it so both face the same way. */ turn?: number }
 export type Angle = 'front' | 'side' | 'top' | 'mirror';
 interface Load { how: Hold; kg: number }
+
+/** The posture a share of the way through a film, from 0 to 1. */
+export function during(film: Moment[], at: number): Posture {
+  const first = film[0].t, t = first + clamp(at, 0, 1) * (film[film.length - 1].t - first), next = film.findIndex(m => m.t >= t), i = Math.max(1, next < 0 ? film.length - 1 : next), [a, b] = [film[i - 1], film[i]], k = clamp((t - a.t) / Math.max(1e-3, b.t - a.t), 0, 1), p = copyPosture(a.p);
+  for (const n of Object.keys(p.turn) as BoneName[]) { p.turn[n].slerp(b.p.turn[n], k); p.at[n].lerp(b.p.at[n], k); } return p;
+}
+/** Which way a body faces, in degrees around the room. */
+export function facing(p: Posture): number { const q = p.turn.hips, f = new Vector3(0, 0, 1).applyQuaternion(q), l = new Vector3(1, 0, 0).applyQuaternion(q); return Math.abs(f.y) > 0.75 ? (Math.atan2(-l.z, l.x) * 180) / Math.PI : (Math.atan2(f.x, f.z) * 180) / Math.PI; }
+/** Turns a whole body around the room, on the spot. */
+export function turnedBy(p: Posture, deg: number): Posture { const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (deg * Math.PI) / 180); for (const b of Object.keys(p.turn) as BoneName[]) { p.turn[b].premultiply(q); p.at[b].applyQuaternion(q); } return p; }
+/** How far a body is from how it started at every moment of a rep, where 1 is the furthest it gets. */
+export function bends(film: Moment[]): number[] { const from = film[0].p.turn, off = film.map(m => (Object.keys(from) as BoneName[]).reduce((n, b) => n + m.p.turn[b].angleTo(from[b]), 0)), most = Math.max(1e-6, ...off); return off.map(o => o / most); }
+/** When that was, for reps nobody timed the turn of. */
+export function furthest(film: Moment[]): number { const all = bends(film); return film[all.indexOf(Math.max(...all))].t; }
+/** The lines a weight draws in the air have this many places, and the first. */
+const MOMENTS = 56;
 
 export const copyPosture = (p: Posture): Posture => ({
   at: Object.fromEntries(Object.entries(p.at).map(([b, v]) => [b, v.clone()])) as Posture['at'], turn: Object.fromEntries(Object.entries(p.turn).map(([b, q]) => [b, q.clone()])) as Posture['turn'], stretch: { ...p.stretch },
@@ -84,7 +104,7 @@ type Act = { kind: 'perform'; exercise: ExerciseId; depth?: number; load: Load; 
 export class Show {
   readonly stage: Stage;
   private hero!: Athlete; private ghost: Athlete | null = null; private sk!: Skeleton; private ghostSk!: Skeleton;
-  readonly weight = new Weight(); private blue = new Group(); private dots = new Marks();
+  readonly weight = new Weight(); private blue = new Group(); private dots = new Marks(); private trail = new Trail();
   private scene: Scene | null = null; private guided: { key: string; at: Posture; held: Held[] } | null = null;
   private act: Act = { kind: 'perform', exercise: 'squat', load: { how: 'none', kg: 0 }, t: 0 };
   private now: Posture | null = null;
@@ -93,7 +113,7 @@ export class Show {
   /** Where on the bar your hands are. It's learned while you get ready and kept for the whole set. */
   private grip: { seen: number[]; wide: number | null } = { seen: [], wide: null };
   /** The correction being shown, how far the blue body has stepped out, and which way. */
-  private fix: Fix | null = null; private out = 0; private ghostAt: Posture | null = null; private ghostGoal: Posture | null = null; private from: Posture | null = null;
+  private fix: Fix | null = null; private beside: Beside | null = null; private out = 0; private ghostAt: Posture | null = null; private ghostGoal: Posture | null = null; private from: Posture | null = null;
   private red = 0; private marks: BoneName[] = [];
   private spin = 0; private tiltBy = 0; private base: Partial<View> = {}; private angle: Angle = 'mirror'; private squeeze = 0;
   /** Holds the athlete at the bottom while you drag the depth slider. */
@@ -117,7 +137,7 @@ export class Show {
     return show;
   }
   private constructor(stage: Stage) {
-    this.stage = stage; stage.floor.add(this.weight.group, this.blue, this.dots.group);
+    this.stage = stage; stage.floor.add(this.weight.group, this.blue, this.dots.group, this.trail.group);
     this.weight.landed = (at, wide) => stage.puff(at, wide);
   }
 
@@ -176,10 +196,12 @@ export class Show {
   }
   /** Sinks to the bottom and waits there a moment, so you can see how deep that is. */
   linger() { this.dwell = 1.4; }
-  copy(mirror: Mirror, exercise: ExerciseId | null, load: Load) { this.steady.reset(); this.grip = { seen: [], wide: null }; this.act = { kind: 'mirror', mirror, exercise, load }; this.lies = null; this.weight.set(load, this.calm); }
-  /** Plays one rep slowly, over and over. With `fix`, the blue body does it right alongside. */
-  replay(moments: Moment[], exercise: ExerciseId, load: Load, fix: Fix | null) {
+  copy(mirror: Mirror, exercise: ExerciseId | null, load: Load) { this.steady.reset(); this.grip = { seen: [], wide: null }; if (this.act.kind === 'replay') this.correct(null); this.act = { kind: 'mirror', mirror, exercise, load }; this.lies = null; this.weight.set(load, this.calm); }
+  /** Plays one rep slowly, over and over. With `fix`, the blue body does it right alongside. With `beside`, it does that other rep. */
+  replay(moments: Moment[], exercise: ExerciseId, load: Load, fix: Fix | null, beside: Beside | null = null) {
     this.act = { kind: 'replay', moments, exercise, load, at: 0, playing: !this.calm }; this.weight.set(load, this.calm); this.lies = LYING.has(exercise) ? middle(moments.map(m => m.p)) : null; this.fix = null; this.correct(fix, false);
+    if (beside && !fix) { this.beside = { ...beside, turn: facing(moments[0].p) - facing(beside.moments[0].p) }; this.partner(); }
+    this.tracing = load.how === 'none' ? null : { mine: [], aim: [], at: 0 };
   }
   /** Moves the replay to a point from 0 to 1 and stops it there. */
   scrub(at: number) { if (this.act.kind === 'replay') { this.act.at = clamp(at, 0, 1); this.act.playing = false; } }
@@ -188,11 +210,12 @@ export class Show {
 
   /** Marks what's wrong in red and brings out the blue body. Null puts it away. */
   correct(fix: Fix | null, swing = true) {
-    if (fix) void this.summon().catch(e => { console.warn('blue body:', e); });
-    if (fix) { this.marks = SHOW[fix.fault].marks; this.blue.clear(); this.blue.add(blueprint(this.weight)); if (!this.fix) { this.ghostAt = null; this.out = 0; } }
+    this.beside = this.tracing = null; this.trail.clear(); if (fix) { this.marks = SHOW[fix.fault].marks; this.partner(!this.fix); }
     this.fix = fix;
     if (swing) this.look(fix ? SHOW[fix.fault].view : 'mirror');
   }
+  /** Gets the blue body and its weight ready. A new one starts in the athlete's place and steps out from there. */
+  private partner(fresh = true) { void this.summon().catch(e => { console.warn('blue body:', e); }); this.blue.clear(); this.blue.add(blueprint(this.weight)); if (fresh) { this.ghostAt = null; this.out = 0; } }
   /** How the two bodies share the picture: metres apart, and how the view makes room for both. */
   pair = { apart: 0.98, aside: -0.1, far: 1.16, up: 0 };
   private loading: Promise<void> | null = null;
@@ -232,11 +255,11 @@ export class Show {
       // Of the two sides, take the one closer to where the camera already is.
       v.turn = options.sort((a, b) => Math.abs(wrap(a - v.turn)) - Math.abs(wrap(b - v.turn)))[0]; if (this.angle === 'top') { v.rise = 62; v.far *= 1.08; }
     }
-    if (this.fix) { v.far *= this.pair.far; v.aside += this.pair.aside; v.up += this.pair.up; }
+    if (this.fix || this.beside) { v.far *= this.pair.far; v.aside += this.pair.aside; v.up += this.pair.up; }
     this.stage.see({ ...v, turn: v.turn - this.spin, rise: clamp(v.rise + this.tiltBy, 1, 80) }, quick);
   }
   /** Which way the body is turned, in degrees. In a replay that's the body in the film: the one on stage may still be getting there. */
-  private get facing(): number { const q = (this.act.kind === 'replay' ? this.act.moments[0].p : this.now)?.turn.hips; if (!q) return 0; const f = new Vector3(0, 0, 1).applyQuaternion(q), l = new Vector3(1, 0, 0).applyQuaternion(q); return Math.abs(f.y) > 0.75 ? (Math.atan2(-l.z, l.x) * 180) / Math.PI : (Math.atan2(f.x, f.z) * 180) / Math.PI; }
+  private get facing(): number { const p = this.act.kind === 'replay' ? this.act.moments[0].p : this.now; return p ? facing(p) : 0; }
 
   resize(w: number, h: number) { this.stage.resize(w, h); }
   stop() { this.gone = true; }
@@ -265,7 +288,7 @@ export class Show {
   /** The bar lies on the platform, waiting for somebody. */
   private vacate(dt: number) {
     const { bar, size } = this.weight, tall = rimOf(size), z = 0.12; bar.tick(dt); bar.group.visible = true; bar.group.position.set(0, tall, z); bar.group.quaternion.identity(); bar.group.scale.setScalar(1);
-    this.hero.group.visible = this.blue.visible = this.dots.group.visible = false; if (this.ghost) this.ghost.show = 0;
+    this.hero.group.visible = this.blue.visible = this.dots.group.visible = this.trail.group.visible = false; if (this.ghost) this.ghost.show = 0;
     this.stage.ground([-0.78, 0.78].map(x => [new Vector3(x, 0.03, z), 0.12]));
   }
   /** The skeleton with the proportions of whoever is on stage now. */
@@ -275,11 +298,8 @@ export class Show {
     const a = this.act;
     if (a.kind === 'mirror') return a.mirror.step(dt) ?? this.now;
     if (a.kind === 'replay') {
-      const m = a.moments, first = m[0].t, long = Math.max(0.1, m[m.length - 1].t - first);
-      if (a.playing) { a.at += (dt * 0.4) / long; if (a.at > 1.18) a.at = -0.12; this.onReplay(clamp(a.at, 0, 1)); }
-      const t = first + clamp(a.at, 0, 1) * long, i = Math.max(1, m.findIndex(x => x.t >= t)), k = clamp((t - m[i - 1].t) / Math.max(1e-3, m[i].t - m[i - 1].t), 0, 1), p = copyPosture(m[i - 1].p);
-      for (const b of Object.keys(p.turn) as BoneName[]) { p.turn[b].slerp(m[i].p.turn[b], k); p.at[b].lerp(m[i].p.at[b], k); }
-      return p;
+      const m = a.moments; if (a.playing) { a.at += (dt * 0.4) / Math.max(0.1, m[m.length - 1].t - m[0].t); if (a.at > 1.18) a.at = -0.12; this.onReplay(clamp(a.at, 0, 1)); }
+      this.trace(); this.trail.reach(a.at); return during(m, a.at);
     }
     if (a.like) return this.level(a.like);
     const down = 1.5, up = 1.15, pause = 0.9, all = down + up + pause;
@@ -324,6 +344,24 @@ export class Show {
   /** The middle of a body that's lying down. It doesn't depend on the rep, so the body stays put. */
   private along(p: Posture): Vector3 { const feet = p.at['foot.L'].clone().add(p.at['foot.R']).multiplyScalar(0.5), head = feet.z > p.at.hips.z ? -1 : 1; return feet.add(new Vector3(0, 0, head * 0.62)); }
 
+  /** Where the weight goes in a replay, worked out a few moments a frame, until the lines can be drawn. */
+  private tracing: { mine: Held[][]; aim: Held[][]; at: number } | null = null;
+  private trace() {
+    const a = this.act, job = this.tracing; if (!job || a.kind !== 'replay' || !this.now) return; const until = performance.now() + 3;
+    do {
+      const at = job.at++ / MOMENTS, p = during(a.moments, at), goal = this.aimed(p, at);
+      job.mine.push(hold(this.sk, p, a.load.how, { ...this.around(0, p, this.sk), close: false, bent: true })); if (goal) job.aim.push(hold(this.ghostSk, goal, a.load.how, this.around(0, goal, this.ghostSk)));
+    } while (job.at <= MOMENTS && performance.now() < until);
+    if (job.at > MOMENTS) { this.trail.draw(job.mine, job.aim, !paired(a.load.how)); this.tracing = null; }
+  }
+  /** Where the blue body should be next to this posture: the same with the mistake fixed, or the other rep at the same point. Its feet are where yours are. */
+  private aimed(p: Posture, at: number, stands = p): Posture | null {
+    const sk = this.ghostSk, { fix, beside } = this, ex = fix?.exercise ?? this.act.exercise ?? 'squat'; let goal: Posture; if (!fix && !beside) return null; Object.assign(sk.shape, this.body.shape);
+    if (fix) { goal = sk.solve(right(this.body.points(p) as Points, fix.fault, { ex: EXERCISES[fix.exercise], rep: fix.rep, usual: fix.usual })); goal.at.hips.y -= sk.lowest(goal); sk.place(goal.at, goal.turn, goal.stretch, sk.shape, goal.at.hips.clone()); if (LYING.has(ex)) sk.lie(goal); }
+    else goal = turnedBy(during(beside!.moments, together(clamp(at, 0, 1), beside!.mine, beside!.other)), beside!.turn ?? 0);
+    const mid = (q: Posture) => q.at['foot.L'].clone().add(q.at['foot.R']).multiplyScalar(0.5); goal.at.hips.add(mid(stands).sub(mid(goal)).setY(0)); sk.place(goal.at, goal.turn, goal.stretch, sk.shape, goal.at.hips.clone()); return goal;
+  }
+
   private lids = { next: 2, t: 9 };
   /** Everybody blinks every few seconds, now and then twice. */
   private blink(dt: number): number {
@@ -351,7 +389,7 @@ export class Show {
     const scene = a.kind === 'perform' ? this.scene : null; this.dots.update(p, scene?.found ?? 0);
     this.red += ((scene ? scene.red : this.fix ? 1 : 0) - this.red) * near(7, dt);
     this.hero.marks = this.red > 0.02 ? this.marks.flatMap((b): Mark[] => { const spot = MARK[b.split('.')[0]] ?? { bone: b, size: 0.15 }, bone = (b.includes('.') ? `${spot.bone}.${b.split('.')[1]}` : spot.bone) as BoneName; return sk.rest[bone] ? [{ at: spot.off ? this.hero_(bone).clone().add(spot.off) : this.hero_(bone), size: spot.size * this.red }] : []; }) : [];
-    if (scene) this.guide(scene.blue); else this.shadow(dt, p, held);
+    if (scene) this.guide(scene.blue); else this.shadow(dt, p, held); this.trail.tick(dt, this.stage.camera.position, this.stage.fine, this.calm);
 
     const spots: [Vector3, number][] = (['foot.L', 'foot.R', 'toes.L', 'toes.R', 'hips', 'chest', 'hand.L', 'hand.R'] as BoneName[]).filter(b => p.at[b].y < (b === 'hips' || b === 'chest' ? 0.6 : 0.3)).sort((x, y) => p.at[x].y - p.at[y].y).slice(0, 5).map(b => [p.at[b].clone().setY(0.03), b === 'hips' || b === 'chest' ? 0.2 : b.startsWith('toes') ? 0.07 : 0.09]);
     this.stage.ground(spots);
@@ -374,20 +412,14 @@ export class Show {
     g.group.position.set(0, 0, 0); this.blue.position.set(0, 0, 0); g.pose(this.guided.at);
     const kids = this.blue.children[0]?.children ?? []; this.guided.held.forEach((h, i) => { kids[i]?.position.copy(h.at); kids[i]?.quaternion.copy(h.turn); });
   }
-  /** The blue body: your own posture with only the mistake fixed. It steps out of yours and moves with you. */
+  /** The blue body: your own posture with only the mistake fixed, or your best rep. It steps out of yours and moves with you. */
   private shadow(dt: number, p: Posture, held: Held[]) {
-    const g = this.ghost, sk = this.ghostSk, a = this.act;
-    this.out += ((this.fix && g ? 1 : 0) - this.out) * near(this.calm ? 60 : 3.6, dt);
+    const g = this.ghost, sk = this.ghostSk, a = this.act, two = !!this.fix || !!this.beside;
+    this.out += ((two && g ? 1 : 0) - this.out) * near(this.calm ? 60 : 3.6, dt);
     if (!g) { this.blue.visible = false; return; } // it's still on its way
-    if (this.out < 0.02 && !this.fix) { g.show = 0; this.blue.visible = false; return; }
+    if (this.out < 0.02 && !two) { g.show = 0; this.blue.visible = false; return; }
     const source = a.kind === 'mirror' ? a.mirror.target : this.now;
-    if (this.fix && source && (a.kind !== 'mirror' || source !== this.from)) {
-      this.from = source; Object.assign(sk.shape, this.body.shape);
-      const goal = sk.solve(right(this.body.points(source) as Points, this.fix.fault, { ex: EXERCISES[this.fix.exercise], rep: this.fix.rep, usual: this.fix.usual }));
-      goal.at.hips.y -= sk.lowest(goal); sk.place(goal.at, goal.turn, goal.stretch, sk.shape, goal.at.hips.clone()); if (LYING.has(this.fix.exercise)) sk.lie(goal);
-      const mid = (q: Posture) => q.at['foot.L'].clone().add(q.at['foot.R']).multiplyScalar(0.5), by = mid(p).sub(mid(goal)).setY(0);
-      goal.at.hips.add(by); sk.place(goal.at, goal.turn, goal.stretch, sk.shape, goal.at.hips.clone()); this.ghostGoal = goal;
-    }
+    if (two && source && (a.kind !== 'mirror' || source !== this.from)) { this.from = source; this.ghostGoal = this.aimed(source, a.kind === 'replay' ? a.at : 0, p); }
     if (!this.ghostGoal) return;
     if (!this.ghostAt) this.ghostAt = copyPosture(p);
     const q = this.ghostAt, k = near(20, dt);
@@ -395,7 +427,7 @@ export class Show {
     sk.place(q.at, q.turn, q.stretch, sk.shape, q.at.hips.clone().lerp(this.ghostGoal.at.hips, k));
     const shown = copyPosture(q), how = held.length ? a.load.how : 'none', mine = hold(sk, shown, how, this.around(0, shown, sk));
     // It steps out to the side as you see it. A body on the floor is too long for that, so it goes behind instead.
-    const turn = (this.turned * Math.PI) / 180, flat = LYING.has(this.fix?.exercise ?? 'squat'), far = smooth(this.out) * (flat ? 0.8 : this.pair.apart), way = flat ? new Vector3(-Math.sin(turn), 0, -Math.cos(turn)) : new Vector3(Math.cos(turn), 0, -Math.sin(turn));
+    const turn = (this.turned * Math.PI) / 180, flat = LYING.has(this.fix?.exercise ?? a.exercise ?? 'squat'), far = smooth(this.out) * (flat ? 0.8 : this.pair.apart), way = flat ? new Vector3(-Math.sin(turn), 0, -Math.cos(turn)) : new Vector3(Math.cos(turn), 0, -Math.sin(turn));
     g.group.position.copy(way.multiplyScalar(far)); g.show = smooth(this.out * 1.6); g.pose(shown);
     this.blue.visible = mine.length > 0 && this.weight.grip > 0.9 && this.out > 0.3; this.blue.position.copy(g.group.position);
     const kids = this.blue.children[0]?.children ?? []; mine.forEach((h, i) => { kids[i]?.position.copy(h.at); kids[i]?.quaternion.copy(h.turn); });
