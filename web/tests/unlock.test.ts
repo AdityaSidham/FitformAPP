@@ -28,6 +28,13 @@ describe('getting the coach ready', () => {
     await vi.advanceTimersByTimeAsync(500); expect(got.filter(f => f.startsWith('intro.press')).sort()).toEqual(['intro.press-0.mp3', 'intro.press-1.mp3', 'intro.press.pair-0.mp3']); expect(got).not.toContain('talk.got.8-0.mp3');
   });
 });
+describe('lending its voice to a video', () => {
+  test('gives the recording that was asked for, or none when the coach is silent or never recorded it', async () => {
+    const got = recordings({ 'count.1': 1, 'set.done': 3 }), p = new Player(), ask = async (line: string, take?: number) => { const s = p.sound(line, take); await vi.advanceTimersByTimeAsync(120); return s; }; void p.load('count.1'); await vi.advanceTimersByTimeAsync(400); got.length = 0;
+    expect(await ask('count.1')).toMatchObject({ from: 0 }); expect(await ask('set.done', 1)).not.toBeNull(); expect(await ask('count.99')).toBeNull(); expect(got).toEqual([]); // it had them already
+    p.mode = 'silent'; expect(await ask('count.1')).toBeNull();
+  });
+});
 describe('turning the sound on', () => {
   test('is done at once after a click', async () => { works = true; await new Player().unlock(); expect(asked).toBe(1); expect(waiting.pointerdown).toBeUndefined(); });
   test('never holds up the start, and tries again on the next press', async () => {

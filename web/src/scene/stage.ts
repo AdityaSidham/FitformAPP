@@ -201,6 +201,8 @@ export class Stage {
   get fine() { return this.part.wide / this.box.x; }
   /** Where the view is now, in degrees around the body. */
   get heading() { return this.view.turn; }
+  /** The spot on the floor it's looking at. */
+  get spot() { const { x, z } = this.view; return { x, z }; }
   /** Moves the view. It glides there unless `quick`. */
   see(view: Partial<View>, quick = false) { Object.assign(this.goal, view); if (quick) Object.assign(this.view, this.goal); }
   /** Dark spots where the body and the weight touch the floor. */
@@ -225,12 +227,23 @@ export class Stage {
 
   /** Fits the picture to its place on the page. */
   resize(w: number, h: number) {
+    if (this.page) { this.page = { x: w, y: h }; return; }
     const moved = this.box.x !== w || this.box.y !== h; this.top = this.sharp ? devicePixelRatio : Math.min(devicePixelRatio, 2, Math.sqrt(MOST / (w * h))); this.box.set(w, h); this.camera.aspect = w / h;
     this.ratio = this.most = this.sharp ? this.top : this.pace.fit(Math.min(this.top, Math.sqrt(FIRST / (w * h))), this.top);
     if (!this.clock || this.sharp) this.grow(); else this.fit();
     if (this.clock && moved) this.draw(0);
     void this.refit();
   }
+  /** How big the picture on the page was before a video took over. */
+  private page: Size | null = null;
+  /** For a video: from now on every picture has exactly this many pixels, and the page shouldn't show them. Null goes back to the page's own. */
+  film(size: Size | null) {
+    if (!size) { const was = this.page; this.page = null; if (was) this.resize(was.x, was.y); return; }
+    const { has, box } = this, x = Math.max(has.x, size.x), y = Math.max(has.y, size.y); this.page ??= this.size; box.set(size.x, size.y); this.camera.aspect = size.x / size.y; this.ratio = 1;
+    if (x !== has.x || y !== has.y) { has.set(x, y); this.renderer.setSize(x, y, false); } this.fit();
+  }
+  /** Where on the canvas the last picture is. It's only there until the browser shows it. */
+  get picture() { const { wide, tall } = this.part; return { canvas: this.renderer.domElement, x: 0, y: this.has.y - tall, wide, tall }; }
   /** Draws on as much of the canvas as the picture should have. */
   private fit() {
     const { renderer, has } = this, p = (this.part = part(this.box, this.ratio, has)), { style } = renderer.domElement, whole = p.wide === has.x && p.tall === has.y;
@@ -302,7 +315,7 @@ export class Stage {
     this.pulled = spring(this.pulled, this.hung ? 0 : 1, 4, k); this.board.visible = this.lit && this.room === 'hall' && this.pulled < 0.9;
     this.board.position.set(-Math.sin(a) * BACK, HANG + this.pulled * 2.5, -Math.cos(a) * BACK); this.board.rotation.y = a;
     this.camera.near = closest(v.far); this.camera.setViewOffset(size.x, size.y, -v.aside * size.x, v.up * size.y, size.x, size.y);
-    const next = this.sharp ? null : this.pace.beat(took); if (next !== null && Math.abs(next - this.ratio) > 0.01) { if (next > this.ratio) this.most = this.top; this.ratio = next; this.fit(); void this.refit(); }
+    const next = this.sharp || this.page ? null : this.pace.beat(took); if (next !== null && Math.abs(next - this.ratio) > 0.01) { if (next > this.ratio) this.most = this.top; this.ratio = next; this.fit(); void this.refit(); }
     this.renderer.render(this.scene, this.camera);
   }
   /** How many pixels each picture has. */

@@ -310,6 +310,10 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
   <p class="fine">Bodies are tracked by MediaPipe and hands by RTMPose. The voice is Kokoro, and the people come from Microsoft Rocketbox. FitForm isn’t medical advice.</p>
 </footer>
 <dialog id="ask" aria-labelledby="ask-title"><h2 id="ask-title"></h2><p id="ask-text"></p><div class="go-row"><button class="go" id="ask-no" type="button"></button><button class="plain" id="ask-yes" type="button"></button></div></dialog>
+<dialog id="clip" aria-labelledby="clip-title" data-state="making">
+  <div class="shown"><canvas id="clip-canvas" width="864" height="1080" aria-hidden="true"></canvas><video id="clip-video" playsinline loop controls aria-label="Your set as a video"></video></div>
+  <div><h2 id="clip-title"></h2><p id="clip-text" role="status"></p><progress id="clip-done" max="1" value="0" aria-label="Made so far"></progress><div class="go-row"><button class="go" id="clip-share" type="button" hidden>Share it</button><a class="go" id="clip-save">Save it</a><button class="plain" id="clip-close" type="button">Cancel</button></div></div>
+</dialog>
 <div id="alert" role="alert"></div>
 <script type="module" src="/src/main.ts"></script>
 </body>

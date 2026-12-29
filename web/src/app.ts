@@ -38,6 +38,8 @@ import { picture } from './ui/picture';
 import { around, contain, covered, filled, fitting, Halo, place, points, type Box, type Spot } from './ui/spot';
 import type { Readout } from './ui/readout';
 import { make, softEnd } from './ui/pieces';
+import { canFilm, offer } from './ui/share';
+import { story } from './ui/story';
 import { keepFree, keepSet, newBests, type Lift } from './ui/progress';
 import { Results, cards, freeCards, lifted, type Card } from './ui/results';
 import { beat, LOW } from './ui/rep';
@@ -590,7 +592,20 @@ const results = new Results($('sets'), (set, rep, about) => {
   $('todo-show').hidden = !work || work.set === set && work.rep === rep; sign('list' in s ? s : null);
   const shown = again(s, rep); if (shown) { const off = about.why.length ? about.title.slice(about.title.indexOf(': ')) : ''; $('replay-title').replaceChildren(`${s.name}${'list' in s ? `, set ${s.set}` : ''}, rep ${rep + 1}`, ...(off ? [Object.assign(document.createElement('em'), { textContent: off })] : shown.next !== null ? [`, next to your best in blue: rep\u00a0${shown.next + 1}`] : [])); aim(); face(s, rep, fresh); playing(!calm); return shown.next === null ? '' : `In blue, your best one: rep ${shown.next + 1}.`; }
   else { look('mirror'); show?.perform(s.exercise ?? 'squat', 'list' in s ? load(s) : { how: 'none', kg: 0 }); aim(); } // nobody filmed it
-});
+}, { able: i => { const s = setAt(i); return !!show && !!s && canFilm() && story(s).reps.some((_, n) => filmOf(s, n)); }, make: record });
+/** One of the sets on the results screen. */
+function setAt(i: number): SetSummary | FreeSet | undefined { const f = finished; return f ? ('sets' in f ? f.sets : f.frees)[i] : undefined; }
+/** While a video is being made, the stage belongs to it. */
+let filming = false;
+/** Has a video of a set made, and offers it. */
+function record(i: number) {
+  const s = setAt(i), stage = show; if (!s || !stage) return; const css = getComputedStyle(body), of = (name: string) => css.getPropertyValue(name).trim(), told = story(s), site = document.querySelector<HTMLMetaElement>('meta[property="og:url"]')!.content.replace(/^https:\/\/|\/$/g, '');
+  offer(async (to, on, signal) => {
+    const { makeClip } = await import('./clip'); signal.throwIfAborted(); filming = true; body.dataset.clip = '';
+    try { return await makeClip(stage, { ...told, site, exercise: s.exercise ?? 'squat', load: 'list' in s ? load(s) : { how: 'none', kg: 0 }, reps: told.reps.map((r, n) => ({ ...r, film: filmOf(s, n) ?? [] })), voice: async (line, take) => (await player?.sound(line, take)) ?? null }, { ink: of('--ink'), soft: of('--soft'), veil: of('--veil'), lamp: of('--lamp'), bad: of('--red'), show: of('--show'), read: of('--read') }, to, quality === 'high' ? 1080 : 720, on, signal); }
+    finally { filming = false; delete body.dataset.clip; if (body.dataset.view === 'done') { fit(); aim(true); results.open(results.set, results.rep); } }
+  }, calm);
+}
 /** The same in numbers, as it's kept. */
 const numbered = () => (free ? free.sets.map(keepFree) : (session?.summaries ?? []).map(s => keepSet(s, s.exercise === 'squat' ? low(s) : null)));
 /** How you stood at the bottom of a set's squats. */
@@ -717,7 +732,7 @@ async function raise() {
   show.onReplay = k => { scrub.value = String(Math.round(k * 1000)); track(k); }; follow = new Follow(show);
   show.room(body.dataset.room as Room, true); fit(); aim(true);
   if (body.dataset.view === 'hello') show.perform('squat', SQUAT, LOW); else if (!running()) pose(); // somebody was quicker than the athlete
-  home.drive(); running60((dt, took) => { readout?.drawn(performance.now()); if (body.dataset.view === 'hello') onHome(dt, took); else show!.tick(dt, took); });
+  home.drive(); running60((dt, took) => { readout?.drawn(performance.now()); if (filming) return; if (body.dataset.view === 'hello') onHome(dt, took); else show!.tick(dt, took); });
 }
 /** The first visit's opening: the bar drops onto the headline. Scrolling hurries it along, and Escape ends it. */
 async function open() {

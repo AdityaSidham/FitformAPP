@@ -203,6 +203,8 @@ export class Show {
     if (beside && !fix) { this.beside = { ...beside, turn: facing(moments[0].p) - facing(beside.moments[0].p) }; this.partner(); }
     this.tracing = load.how === 'none' ? null : { mine: [], aim: [], at: 0 };
   }
+  /** Has the athlete do a whole set for a video, alone and without lines in the air. Somebody else moves it along with `scrub`. */
+  film(moments: Moment[], exercise: ExerciseId, load: Load) { this.replay(moments, exercise, load, null); this.tracing = null; this.play(false); }
   /** Moves the replay to a point from 0 to 1 and stops it there. */
   scrub(at: number) { if (this.act.kind === 'replay') { this.act.at = clamp(at, 0, 1); this.act.playing = false; } }
   play(on: boolean) { if (this.act.kind === 'replay') this.act.playing = on; }

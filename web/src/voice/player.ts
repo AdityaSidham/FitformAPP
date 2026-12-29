@@ -57,6 +57,8 @@ export class Player {
     await Promise.all(all.filter(x => now(x.line)).map(x => this.fetch(x.c)));
     void Promise.all(Array.from({ length: 6 }, async () => { for (let x; (x = later.shift()); ) await this.fetch(x.c); }));
   }
+  /** A line's recording, and where in it the first sound is, for a video. Null when there's none, or when the coach is silent. */
+  async sound(line: string, take = 0) { const c = this.mode === 'silent' ? undefined : this.clips.get(line)?.[take]; return c ? this.fetch(c) : null; }
   /** Null when a clip won't load. Its words still show on screen. */
   private fetch(c: Clip) {
     return (c.sound ??= fetch(HOME + c.file).then(async r => {

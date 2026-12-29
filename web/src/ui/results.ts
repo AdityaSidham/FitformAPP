@@ -74,7 +74,7 @@ const lamp = (on: boolean | null | undefined): Call => (on === undefined || on =
 export class Results {
   set = -1; rep = -1;
   private list: Card[] = []; private choices: Choice[] = [];
-  constructor(private box: HTMLElement, /** Somebody chose a rep. What it gives back is said about that rep as well. */ private onPick: (set: number, rep: number, about: Column) => string | void) {}
+  constructor(private box: HTMLElement, /** Somebody chose a rep. What it gives back is said about that rep as well. */ private onPick: (set: number, rep: number, about: Column) => string | void, /** Makes a video of a set, for those there's a film of. */ private film: { able: (set: number) => boolean; make: (set: number) => void }) {}
 
   draw(list: Card[]) {
     this.list = list; this.set = this.rep = -1; this.choices = [];
@@ -90,7 +90,7 @@ export class Results {
   /** Opens a card and chooses a rep in it. Its lights come on one after the other. `by` is how somebody asked for it: with the keys, or with a button that's somewhere else. */
   open(set: number, rep = this.list[set]?.first ?? -1, by: By = '') {
     const c = this.list[set], li = this.box.children[set] as HTMLElement | undefined; if (!c || !li || !c.reps.length) return;
-    if (set !== this.set) { this.close(); this.set = set; li.dataset.open = ''; li.querySelector('.fold')!.setAttribute('aria-expanded', 'true'); li.querySelector<HTMLElement>('.tally')!.hidden = false; }
+    if (set !== this.set) { this.close(); this.set = set; li.querySelector<HTMLElement>('.film')!.hidden = !this.film.able(set); li.dataset.open = ''; li.querySelector('.fold')!.setAttribute('aria-expanded', 'true'); li.querySelector<HTMLElement>('.tally')!.hidden = false; }
     this.rep = Math.min(c.reps.length - 1, Math.max(0, rep));
     this.choices[set].show(this.rep, by); if (by === 'button') li.scrollIntoView({ block: 'nearest' });
     this.more = ''; this.more = this.onPick(set, this.rep, c.reps[this.rep]) ?? ''; this.about(li, c.reps[this.rep], this.more);
@@ -115,7 +115,7 @@ export class Results {
       if (c.timed) b.append(make('span', { className: 'pace' }, ...(split ? [make('i', { css: { '--s': (r.up ?? 0) / long } }), make('i', { call: r.why.includes('drop') ? 'bad' : undefined, css: { '--s': (r.down ?? 0) / long } })] : [make('i', { css: { '--s': (r.both ?? 0) / long } })])));
       return b;
     }), choice = this.choices[i] = new Choice(make('div', { className: 'cols' }, ...cols), cols, `Reps of ${c.name}`, (n, by) => this.open(i, n, by), n => this.about(this.box.children[i] as HTMLElement, c.reps[n]));
-    const dark = c.reps.some(r => c.lights.some(l => r.lights[l.light] === null)); box.append(names, choice.box, make('p', { className: 'about' })); if (dark) box.append(make('p', { className: 'dark' }, 'A dark light means the camera couldn’t tell.'));
+    const dark = c.reps.some(r => c.lights.some(l => r.lights[l.light] === null)); box.append(names, choice.box, make('p', { className: 'about' }), make('button', { type: 'button', className: 'plain film', onclick: () => this.film.make(i) }, 'Make a video of this set')); if (dark) box.append(make('p', { className: 'dark' }, 'A dark light means the camera couldn’t tell.'));
     return box;
   }
 }
