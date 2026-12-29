@@ -6,6 +6,9 @@ export interface Kept { at: 'none' | 'part' | 'going' | 'whole' | 'failed' | 'fu
 const AT_ONCE = 4, add = (files: Files['all']) => files.reduce((n, [, size]) => n + size, 0);
 const pause = (ms: number, stop: AbortSignal) => new Promise<void>(done => { const t = setTimeout(done, ms); stop.addEventListener('abort', () => { clearTimeout(t); done(); }, { once: true }); });
 
+/** A file isn't there any more. Every file's address changes with what's in it, so that means a newer version is out. */
+class Gone extends Error {}
+
 export class Keeper {
   private stopper: AbortController | null = null; private files: Files['all'] = [];
   now: Kept = { at: 'none', have: 0, all: 0 };
@@ -29,19 +32,19 @@ export class Keeper {
       const bring = async (path: string) => {
         const url = this.url(path);
         for (let n = 0; ; n++) {
-          let got = 0, gone = false;
+          let got = 0;
           try {
-            const r = await fetch(url, { signal: stop.signal }); gone = r.status === 404; if (!r.ok || !r.body) throw new Error(`${path}: ${r.status}`);
+            const r = await fetch(url, { signal: stop.signal }); if (r.status === 404) throw new Gone(path); if (!r.ok || !r.body) throw new Error(`${path}: ${r.status}`);
             const count = new TransformStream<Uint8Array, Uint8Array>({ transform: (part, out) => { got += part.length; have += part.length; if (!stop.signal.aborted) this.say('going', have); out.enqueue(part); } });
             await cache.put(url, new Response(r.body.pipeThrough(count), { headers: { 'content-type': r.headers.get('content-type') ?? 'application/octet-stream' } })); return;
-          } catch (e) { have -= got; if (gone || stop.signal.aborted || n >= this.pauses.length || (e as Error).name === 'QuotaExceededError') throw e; }
+          } catch (e) { have -= got; if (e instanceof Gone || stop.signal.aborted || n >= this.pauses.length || (e as Error).name === 'QuotaExceededError') throw e; }
           await pause(this.pauses[n], stop.signal);
         }
       };
       const work = async () => { for (let next; (next = missing.shift()); ) await bring(next[0]); };
       await Promise.all(Array.from({ length: AT_ONCE }, () => work().catch(e => { failed ??= e; missing.length = 0; }))); // no new ones after that, but the ones on their way may still get here
     } catch (e) { failed = e; }
-    const asked = stop.signal.aborted; stop.abort(); this.stopper = null; await this.look().catch(() => {}); if (failed && !asked && this.now.at !== 'old') { console.warn('keeping it:', failed); this.say((failed as Error).name === 'QuotaExceededError' ? 'full' : 'failed'); }
+    const asked = stop.signal.aborted; stop.abort(); this.stopper = null; await this.look().catch(() => {}); if (failed && !asked && this.now.at !== 'old') { console.warn('keeping it:', failed); this.say(failed instanceof Gone ? 'old' : (failed as Error).name === 'QuotaExceededError' ? 'full' : 'failed'); }
   }
   stop() { this.stopper?.abort(); }
   /** Throws it all away again. */
