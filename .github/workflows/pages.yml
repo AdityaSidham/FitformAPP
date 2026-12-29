@@ -5,6 +5,7 @@ on:
     branches: [master]
   workflow_dispatch:
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -34,5 +35,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web/dist
+      - name: Let GitHub's own build of the README finish first, so the site always comes last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 60); do
+            busy=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA" --jq '[.workflow_runs[] | select(.event == "dynamic" and .status != "completed")] | length') || busy=1
+            [ "$busy" = 0 ] && break
+            sleep 5
+          done
       - id: deploy
         uses: actions/deploy-pages@v5
