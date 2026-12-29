@@ -82,7 +82,8 @@ async function open({ args = [], context = big, search = '?still', quiet = /$^/,
   const pen = on => page.evaluate(v => { window.pen = v; }, on);
   return {
     browser, page, errors, missing, asked: world.asked, until, pen,
-    ready: async () => { await until(() => heard.some(e => e.type === 'open') || document.body.dataset.flat !== undefined); await pen(false); },
+    // Without a graphics card the browser stands still for a second or two until the first whole picture is out, so that has to be over too.
+    ready: async () => { await until(() => heard.some(e => e.type === 'open') || document.body.dataset.flat !== undefined); await pen(false); await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done))))); },
     shot: async name => { await pen(true); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await page.screenshot({ path: `${opt.shots}/${name}.png` }); await pen(false); },
     said: () => page.evaluate(() => heard.filter(e => e.type === 'said')),
     text: id => page.textContent(`#${id}`),
