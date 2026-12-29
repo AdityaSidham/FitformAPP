@@ -434,8 +434,8 @@ function onFrame(raw: Frame | null, now: number, shot?: Shot, took = 0, light: R
   if (session) handle(session.tick(t, f, why), now); else if (free && !freeHeld) played(free.tick(t, f, why), now);
   if (shot) hand(f); const check = !!session && !isDemo && (session.phase === 'framing' || closing); if (check) checking(raw, light, now / 1000); else if (goal) { goal = null; halo.clear(haloEl); }
   if (body.dataset.view === 'live') picture(ctx, f ?? (person.sure > 0.15 ? raw : null), shot, fix?.fault ?? null, clear);
-  // How far into the rep you are squashes the number.
-  if (session && ex && f && clear && !ex.timed) bent = Math.min(1, Math.max(0, (measure(f.world)[ex.drive] - ex.rest) / (ex.full - ex.rest))); else bent = free ? Math.min(1, Math.max(0, free.progress)) : 0;
+  // How far into the rep you are squashes the number. While you rest it's a clock, and that keeps its shape.
+  if (session && session.phase !== 'rest' && ex && f && clear && !ex.timed) bent = Math.min(1, Math.max(0, (measure(f.world)[ex.drive] - ex.rest) / (ex.full - ex.rest))); else bent = free ? Math.min(1, Math.max(0, free.progress)) : 0;
   if (fix && session && fix.exercise === session.current.exercise && session.counter?.moving && (session.counter.extreme - fix.rep.extreme) * EXERCISES[fix.exercise].dir > 0) fix.rep.extreme = session.counter.extreme;
 }
 /** Pictures reach the coach a moment after they were taken, so other clocks can be ahead. Time never runs backwards for the coach. */

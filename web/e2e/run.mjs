@@ -687,7 +687,9 @@ const tests = {
     await Promise.all([(async () => {
       const { t, tap, set, look } = await start('rest', [empty(9), comes, stands(3), squats(9)]);
       await tap('#to-build'); await look('picking an exercise'); await tap('[data-to=studio]'); await look('exercises without weight'); await tap('[data-to=hall]'); await tap('[data-id=squat]'); await tap('#next'); await look('setting it up'); await set({ Reps: 1, Sets: 2 });
-      await tap('#start'); await t.until(() => /can’t see you/.test(document.getElementById('hint').textContent), null, 40000); await look('the camera check'); await t.until(() => document.body.dataset.view === 'rest', null, 45000); await t.page.waitForTimeout(900); await look('the rest');
+      await tap('#start'); await t.until(() => /can’t see you/.test(document.getElementById('hint').textContent), null, 40000); await look('the camera check'); await t.until(() => document.body.dataset.view === 'rest', null, 45000); await t.page.waitForTimeout(900);
+      await t.page.evaluate(() => { window.flattest = 0; const see = () => { if (document.body.dataset.view !== 'rest') return; flattest = Math.max(flattest, Math.abs(Number(document.getElementById('count').style.getPropertyValue('--squash')))); requestAnimationFrame(see); }; see(); }); await look('the rest');
+      const flattest = await t.page.evaluate(() => window.flattest); check('fits: the clock keeps its shape while you rest, even if you bend down', flattest < 0.05, `${Math.round(flattest * 100)}% flatter`);
       await tap('#end'); await t.page.waitForTimeout(600); await look('the question before it ends'); await t.page.evaluate(() => [...document.querySelectorAll('dialog[open] button')].at(-1).click()); await t.until(() => document.body.dataset.view === 'done', null, 20000); await t.page.waitForTimeout(700); await look('the results');
       await tap('#home'); await t.page.waitForTimeout(600); await tap('#to-past'); await t.until(() => document.body.dataset.view === 'past'); await look('past workouts'); await clean('fits', t); await t.browser.close();
     })(), (async () => {
