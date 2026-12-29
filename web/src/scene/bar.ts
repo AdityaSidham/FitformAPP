@@ -111,7 +111,11 @@ export class Barbell {
         side.loaded.push({ plate, clip: false, home, x: atOnce ? home : LENGTH / 2 + 0.3 + k * 0.06, v: 0, leaving: false });
       });
       side.clip.userData.home = edge + 0.02;
-      if (atOnce) side.clip.position.x = side.sign * (edge + 0.02);
+      if (atOnce) {
+        side.clip.position.x = side.sign * (edge + 0.02);
+        for (const l of side.loaded) if (l.leaving) this.group.remove(l.plate); else { l.x = l.home; l.v = 0; }
+        side.loaded = side.loaded.filter(l => !l.leaving);
+      }
     }
     if (atOnce) this.tick(0);
   }

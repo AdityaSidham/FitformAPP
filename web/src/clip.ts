@@ -27,11 +27,11 @@ export async function makeClip(show: Show, order: Order, paint: Paint, to: HTMLC
   const x = Object.assign(to, { width: wide, height: high }).getContext('2d', { alpha: false })!, output = new Output({ format: mp4 ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new WebMOutputFormat(), target: new BufferTarget() }), source = new CanvasSource(to, { codec, quality: QUALITY_HIGH });
   const long = LEAD + set.long + TAIL, counts = set.counts.map(c => c + LEAD), spoken = await count(order, counts, long, mp4); if (spoken) output.addAudioTrack(spoken.source);
   output.addVideoTrack(source, { frameRate: RATE }); output.setMetadataTags({ title: `${order.title}. ${order.sum}`, comment: order.site });
-  const { stage } = show, digits = new Digits(paint.ink, paint.show), bend = new Map(order.reps.filter(r => r.film.length).flatMap(r => { const b = bends(r.film); return r.film.map((m, i) => [m.p, b[i]] as const); }));
-  const pictures = Math.round(long * RATE), flat = lying(order.exercise), tall = order.exercise === 'press' || order.exercise === 'jack', mid = facing(set.moments[0].p) + (flat ? 84 : 0), swing = flat ? 22 : 46;
+  const { stage } = show, bend = new Map(order.reps.filter(r => r.film.length).flatMap(r => { const b = bends(r.film); return r.film.map((m, i) => [m.p, b[i]] as const); }));
+  const pictures = Math.round(long * RATE), flat = lying(order.exercise), tall = order.exercise === 'press' || order.exercise === 'jack', mid = facing(set.moments[0].p) + (flat ? 84 : 0), swing = flat ? 22 : 46, digits = new Digits(paint.ink, paint.show, flat ? { tall: 1.7, wide: 2.1 } : tall ? { tall: 2.3, wide: 2.7 } : { tall: 1.95, wide: 2.35 });
   let squash = 0, speed = 0, counted = 0, at = 0;
   try {
-    await output.start(); const voice = spoken?.source.add(spoken.audio).then(() => spoken.source.close()); voice?.catch(() => {}); show.film(set.moments, order.exercise, order.load); show.weight.set(order.load, true); stage.film({ x: wide, y: high }); stage.quiet = 0; stage.judge(null); show.look('mirror'); digits.write('0'); stage.scene.add(digits.mesh); await stage.warm();
+    await output.start(); const voice = spoken?.source.add(spoken.audio).then(() => spoken.source.close()); voice?.catch(() => {}); show.film(set.moments, order.exercise, order.load); show.weight.set(order.load, true); show.catchBar(); stage.film({ x: wide, y: high }); stage.quiet = 0; stage.judge(null); show.look('mirror'); digits.write('0'); stage.scene.add(digits.mesh); await stage.warm();
     show.scrub(0); see(0); show.tick(1); // everybody's in place before it starts
     for (let i = 0; i < pictures; ) {
       for (const from = performance.now(); i < pictures && performance.now() - from < 12; i++) {
@@ -48,7 +48,7 @@ export async function makeClip(show: Show, order: Order, paint: Paint, to: HTMLC
   /** Where it's seen from: it swings slowly past the athlete, and comes a little closer at the end. The count follows most of the way, so it slides along behind them. */
   function see(t: number) {
     const turn = swing * (2 * smooth(t / long) - 1), near = 1 - 0.05 * smooth((t - long + TAIL) / TAIL);
-    show.view(flat ? { turn: mid + turn, rise: 9, far: 5.9 * near, look: 0.62, aside: 0, up: 0 } : { turn: mid + turn, rise: 5, far: (tall ? 8 : 7) * near, look: tall ? 1.16 : 1, aside: 0, up: 0 }, true); digits.stand(stage.spot, mid + turn * 0.75, squash);
+    show.view(flat ? { turn: mid + turn, rise: 9, far: 5.9 * near, look: 0.66, aside: 0, up: 0 } : { turn: mid + turn, rise: 5, far: (tall ? 8.8 : 7.2) * near, look: tall ? 1.16 : 0.92, aside: 0, up: 0 }, true); digits.stand(stage.spot, mid + turn * 0.75, squash);
   }
   function draw(t: number) {
     while (counted < counts.length && counts[counted] <= t) { const r = order.reps[counted++]; stage.react(r.good === false ? 'bad' : 'good', counted === counts.length ? 1 : 0.25); digits.write(String(r.count)); }
@@ -60,17 +60,17 @@ export async function makeClip(show: Show, order: Order, paint: Paint, to: HTMLC
   }
   /** What's written over the picture: the exercise at the top, and a light for every rep below. */
   function words(t: number) {
-    const u = wide / 1080, left = 64 * u, over = smooth((t - LEAD - set!.long - 0.15) / 0.3), shade = (y0: number, y1: number, most: number) => { const g = x.createLinearGradient(0, y0 * u, 0, y1 * u); g.addColorStop(0, `rgb(${paint.veil} / ${most})`); g.addColorStop(1, `rgb(${paint.veil} / 0)`); x.fillStyle = g; x.fillRect(0, Math.min(y0, y1) * u, wide, Math.abs(y1 - y0) * u); };
+    const u = wide / 1080, left = 64 * u, over = smooth((t - LEAD - set!.long - 0.15) / 0.3), shade = (y0: number, y1: number, most: number) => { const g = x.createLinearGradient(0, y0 * u, 0, y1 * u); g.addColorStop(0, `rgb(${paint.veil} / ${most})`); g.addColorStop(0.5, `rgb(${paint.veil} / ${most * 0.76})`); g.addColorStop(1, `rgb(${paint.veil} / 0)`); x.fillStyle = g; x.fillRect(0, Math.min(y0, y1) * u, wide, Math.abs(y1 - y0) * u); };
     const line = (text: string, y: number, font: string, colour = paint.ink, most = 952) => { x.font = font; x.fillStyle = colour; const w = x.measureText(text).width, k = Math.min(1, (most * u) / w); x.save(); x.translate(left, y * u); x.scale(k, k); x.fillText(text, 0, 0); x.restore(); return w * k; };
-    x.save(); x.textBaseline = 'alphabetic'; shade(0, 330, 0.86); shade(1350, 960, 0.94);
+    x.save(); x.textBaseline = 'alphabetic'; shade(0, 300, 0.92); shade(1350, 1010, 0.94);
     line(order.title, 142, `850 semi-expanded ${112 * u}px ${paint.show}`); if (order.weight) line(order.weight, 214, `650 ${54 * u}px ${paint.show}`, paint.soft);
     const n = order.reps.length, gap = Math.min(66, 952 / n), r = Math.min(24, gap * 0.36);
     order.reps.forEach(({ good }, i) => {
-      const age = t - counts[i], cx = (64 + r + i * gap) * u, cy = 1196 * u; x.lineWidth = 3 * u; x.strokeStyle = paint.soft; x.beginPath(); x.arc(cx, cy, r * u, 0, 7); x.globalAlpha = 0.55; x.stroke(); x.globalAlpha = 1; if (age < 0) return;
+      const age = t - counts[i], cx = (64 + r + i * gap) * u, cy = 1202 * u; x.lineWidth = 3 * u; x.strokeStyle = paint.soft; x.beginPath(); x.arc(cx, cy, r * u, 0, 7); x.globalAlpha = 0.55; x.stroke(); x.globalAlpha = 1; if (age < 0) return;
       const k = r * pop(age / 0.36) * u; x.fillStyle = good === false ? paint.bad : paint.lamp; x.beginPath(); x.arc(cx, cy, Math.max(0, k), 0, 7); x.fill();
       if (good === false) { x.strokeStyle = '#fff'; x.lineWidth = 5 * u; const d = k * 0.4; x.beginPath(); x.moveTo(cx - d, cy - d); x.lineTo(cx + d, cy + d); x.moveTo(cx + d, cy - d); x.lineTo(cx - d, cy + d); x.stroke(); }
     });
-    x.globalAlpha = over; line(order.sum, 1148, `850 semi-expanded ${62 * u}px ${paint.show}`); x.globalAlpha = 1;
+    x.globalAlpha = over; line(order.sum, 1154, `850 semi-expanded ${60 * u}px ${paint.show}`); x.globalAlpha = 1;
     const brand = line('FitForm', 1290, `850 semi-expanded ${40 * u}px ${paint.show}`); x.save(); x.translate(brand + 26 * u, 0); line(order.site, 1290, `400 ${32 * u}px ${paint.read}`, paint.soft, 700); x.restore(); x.restore();
   }
 }

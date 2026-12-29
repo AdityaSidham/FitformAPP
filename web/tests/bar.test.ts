@@ -18,3 +18,9 @@ describe('the blue copy of the bar', () => {
   test('leaves out plates that are on their way off', () => { expect(copy(loaded(100, 60))).toEqual(copy(loaded(60))); });
   test('leaves the real bar as it is', () => { const bar = loaded(60, 100), was = parts(bar.group); copy(bar); expect(parts(bar.group)).toEqual(was); });
 });
+
+describe('loading the bar at once', () => {
+  const atOnce = (...totals: number[]) => { const bar = loaded(...totals); bar.load(totals[totals.length - 1], true); return parts(bar.group); };
+  test('puts every plate in its place, even when they were already on their way', () => { expect(atOnce(60, 100)).toEqual(parts(loaded(100).group)); });
+  test('takes the old plates off, even when they were already leaving', () => { expect(atOnce(100, 60)).toEqual(parts(loaded(60).group)); });
+});

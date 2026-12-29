@@ -44,6 +44,7 @@ Prop up a laptop or phone, step back, and train. A 3D athlete does what you do. 
 - **Replay while you rest.** The rep to fix plays in slow motion next to the right one. When there's nothing to fix, your last rep plays next to your best one, in step from start to end. The bar draws its path in the air, so you see where it drifts. Drag through it, or look from the front, side or top.
 - **A squat lab.** What if you held your knees back, stood wider or went deeper? Move a slider and see the load shift between knees, hips and lower back. It starts from your own last squat, needs no camera, and [was checked against six studies](#the-squat-lab-next-to-six-studies).
 - **With or without weight.** One switch changes the room, the exercises, the rest times and the coach's words. Lift a barbell with the right plates on it, or a pair of dumbbells.
+- **A video of your set to share.** The 3D athlete does your set again in front of a giant count, with a light for every rep and the coach counting along. It's made on your device, and your camera picture isn't in it.
 - **Free mode.** Do any exercise. It learns the movement from your first few reps, counts, names the ones it knows, and compares each rep with your best.
 - **As much coaching as you want.** Full coaching, numbers only, or silent with the count and corrections on screen.
 - **Hands-free between sets.** Hold one hand up for two seconds to start, resume or end your rest.
@@ -66,6 +67,15 @@ Prop up a laptop or phone, step back, and train. A 3D athlete does what you do. 
 </p>
 
 <p align="center"><sub>A rest with nothing to fix. White is the bar's path in this rep, blue is the path in your best one.</sub></p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset=".github/readme/clip.jpg">
+    <img src=".github/readme/clip.webp" alt="A video of a set of squats with 100 kilos. The athlete squats in front of a number as tall as he is, which goes up with every good rep. Below, a white light goes on for a good rep and a red one for a mistake" width="44%">
+  </picture>
+</p>
+
+<p align="center"><sub>The video FitForm made of this set, ready to share.</sub></p>
 
 | <img src=".github/readme/check.jpg" alt="The camera check in a sunlit gym. A 3D athlete stands where you stand, a ring around her is more than half full, and a small camera picture shows the points the tracker found" width="100%"><br><sub>The camera check. The ring fills while it gets sure of you.</sub> | <img src=".github/readme/rest.jpg" alt="The rest screen in the arena. A big number counts down the seconds. The athlete squats with red knees that cave in, next to a blue body whose knees stay out" width="100%"><br><sub>Your rest. The rep to fix, next to the right one.</sub> |
 |---|---|
@@ -154,6 +164,8 @@ Everything runs in your browser. There is no server. The trackers work in the ba
 **No waiting for speech.** A cue is useless if it arrives a rep late. So every line is recorded ahead of time, and the ones you hear mid-set are loaded before you start.
 
 **It can't make numbers up.** The talk between sets is put together from recorded sentences, and the numbers come straight from the set. A test checks that every line the coach can say has a recording.
+
+**The video isn't a screen recording.** Each picture of your set is drawn by itself and stamped with the time it belongs to. So the video is smooth on a slow phone too, and the coach's counting lands on the right picture. Your browser writes the file, as MP4 where it can and WebM where it can't. If it can't write sound, the video is silent.
 
 **A second model checks the voice.** Speech models can garble very short lines: one take of "Six." came out as a different word. So a speech recogniser listens to each take while recording, and picks one it hears as written.
 
@@ -305,7 +317,7 @@ FitformAPP/
 
 ## Credits
 
-Pose tracking is [MediaPipe](https://github.com/google-ai-edge/mediapipe), hands are tracked by RTMPose from [MMPose](https://github.com/open-mmlab/mmpose), shrunk with `web/tools/hands/small.py` and run by [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT), and the voice is [Kokoro](https://github.com/hexgrad/kokoro) (all three models Apache 2.0). The recordings are checked with NVIDIA's [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) (CC BY 4.0), run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0). The test landmarks come from a squat clip in [phone2humanoid](https://github.com/samuelogundipe/phone2humanoid) (MIT). The 3D is drawn with [three.js](https://github.com/mrdoob/three.js) (MIT), and the athletes and the crowd are characters from Microsoft's [Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) library (MIT, [licence](web/public/body/LICENSE.txt)), the athletes in FitForm's kit. The rep network was trained with [JAX](https://github.com/jax-ml/jax) (Apache 2.0) on videos from [RepCount](https://arxiv.org/abs/2204.01018), and counting was tested on others from the same set. The videos themselves aren't in this repository. Type is [Anybody](https://github.com/Etcetera-Type-Co/Anybody) and [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) (OFL).
+Pose tracking is [MediaPipe](https://github.com/google-ai-edge/mediapipe), hands are tracked by RTMPose from [MMPose](https://github.com/open-mmlab/mmpose), shrunk with `web/tools/hands/small.py` and run by [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT), and the voice is [Kokoro](https://github.com/hexgrad/kokoro) (all three models Apache 2.0). The recordings are checked with NVIDIA's [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) (CC BY 4.0), run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0). The test landmarks come from a squat clip in [phone2humanoid](https://github.com/samuelogundipe/phone2humanoid) (MIT). The 3D is drawn with [three.js](https://github.com/mrdoob/three.js) (MIT), videos are written with [Mediabunny](https://github.com/Vanilagy/mediabunny) (MPL 2.0), and the athletes and the crowd are characters from Microsoft's [Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) library (MIT, [licence](web/public/body/LICENSE.txt)), the athletes in FitForm's kit. The rep network was trained with [JAX](https://github.com/jax-ml/jax) (Apache 2.0) on videos from [RepCount](https://arxiv.org/abs/2204.01018), and counting was tested on others from the same set. The videos themselves aren't in this repository. Type is [Anybody](https://github.com/Etcetera-Type-Co/Anybody) and [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) (OFL).
 
 ## Author
 
