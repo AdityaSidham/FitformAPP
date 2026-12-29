@@ -95,14 +95,18 @@ export class See {
 
   /** Call for every picture. */
   tell(now: number, n: News) {
-    const { pictures } = this; pictures.push({ at: now, body: n.body, reps: n.reps }); while (pictures[0].at < now - 1500) pictures.shift();
-    if (n.ex !== this.ex) { this.ex = n.ex; this.told = -Infinity; } if (now - this.told < EVERY) return; this.told = now;
-    const { ex, person: p, light } = n, drawn = ex === undefined ? '' : title(ex), known = !!ex && !!doing(ex);
+    this.pictures.push({ at: now, body: n.body, reps: n.reps });
+    if (n.ex === this.ex && now - this.told < EVERY) return; this.told = now; this.write(now, n);
+  }
+  /** Call when it opens or the exercise changes, so it has its full size at once and doesn't wait for the next picture to grow. */
+  turn(now: number, n: News) { if (n.ex !== this.ex || this.told === -Infinity) this.write(now, n); }
+  private write(now: number, n: News) {
+    const { pictures } = this; while (pictures.length && pictures[0].at < now - 1500) pictures.shift(); this.ex = n.ex; const { ex, person: p, light } = n, drawn = ex === undefined ? '' : title(ex), known = !!ex && !!doing(ex);
     this.person.tell('It’s a person', p.certain, p.needs, aboutPerson(p));
     this.rep.el.hidden = !known; if (known) this.rep.tell(doing(ex), n.on ?? 0, n.needs, `A rep needs ${percent(n.needs)} on average to count.`);
     this.chart.hidden = !drawn; put(this.name, drawn); this.plot.ariaLabel = inWords(drawn, this.strip.span, this.strip.marks(now / 1000).map(m => m.n)); this.dips = !!ex && EXERCISES[ex].lowersFirst; this.chart.toggleAttribute('data-dips', this.dips); put(this.near, 'Start'); put(this.far, 'Full');
     put(this.light, aboutLight(light)); this.light.hidden = !light; this.halves.hidden = !n.halves;
-    const mean = (k: 'body' | 'reps') => pictures.reduce((s, x) => s + (x[k] ?? 0), 0) / pictures.length, for_ = now - pictures[0].at; put(this.pace, aboutSpeed({ rate: for_ > 900 ? ((pictures.length - 1) / for_) * 1000 : 0, body: n.body === null ? null : mean('body'), reps: mean('reps'), chip: n.chip }));
+    const mean = (k: 'body' | 'reps') => pictures.reduce((s, x) => s + (x[k] ?? 0), 0) / pictures.length, for_ = pictures.length ? now - pictures[0].at : 0; put(this.pace, aboutSpeed({ rate: for_ > 900 ? ((pictures.length - 1) / for_) * 1000 : 0, body: n.body === null ? null : mean('body'), reps: mean('reps'), chip: n.chip }));
   }
 
   /** Draws the chart. With `still`, for people who asked for less movement, the line stays where it is and the newest part writes over the oldest. */

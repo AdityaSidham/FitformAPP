@@ -41,7 +41,7 @@ import { around, contain, covered, filled, fitting, Halo, place, points, sideway
 import type { Readout } from './ui/readout';
 import { make, softEnd } from './ui/pieces';
 import { canFilm, offer } from './ui/share';
-import type { See } from './ui/see';
+import type { News, See } from './ui/see';
 import { story } from './ui/story';
 import { keepFree, keepSet, newBests, type Lift } from './ui/progress';
 import { Results, cards, freeCards, lifted, type Card } from './ui/results';
@@ -156,6 +156,12 @@ function fit() {
 const strip = new Strip(); let see: See | null = null, seeing = false, fine = 1, spare = { at: '', top: 0 }; // how many of the camera's pixels go into one of the window's, and on a phone the least room the words left it in this set
 /** The panel with what the tracker finds and what the coach makes of it, while it's open. */
 const panel = () => (body.hasAttribute('data-see') ? see!.el : null);
+/** What came with the last picture. */
+const NOTHING: Pick<News, 'light' | 'body' | 'reps' | 'halves'> = { light: null, body: null, reps: 0, halves: false }; let glance = NOTHING;
+/** Whether you're still getting into place. The ring closing around you belongs to that. */
+const placing = () => !!session && !isDemo && (session.phase === 'framing' || (closing && session.phase === 'ready'));
+/** Everything the panel shows, as it is right now. */
+const report = (): News => ({ ...glance, person: eyes.person, ex: placing() ? undefined : session?.current.exercise ?? null, on: session?.counter.said?.on ?? null, needs: session?.counter.needs ?? 0, chip: tracking?.chip });
 /** Opens or closes it. Its code only loads once somebody wants it. */
 async function sees(on: boolean) {
   seeing = on;
@@ -169,7 +175,7 @@ async function sees(on: boolean) {
 }
 /** Opens the panel where there's a place for it, and puts the camera's picture into it, all of the picture and as big as it goes. */
 function lay() {
-  const { view: at, phase, big } = body.dataset, camera = big === 'camera'; body.toggleAttribute('data-see', seeing && !!see && at === 'live' && phase !== 'loading' && !(phone() && camera)); if (!panel()) { spare.at = ''; return; }
+  const { view: at, phase, big } = body.dataset, camera = big === 'camera'; body.toggleAttribute('data-see', seeing && !!see && at === 'live' && phase !== 'loading' && !(phone() && camera)); if (!panel()) { spare.at = ''; return; } see!.turn(performance.now(), report());
   const words = document.querySelector('.live')!.getBoundingClientRect(), win = `${innerWidth} ${innerHeight}`; spare = { at: win, top: win === spare.at ? Math.min(spare.top, words.top) : words.top }; // it doesn't grow again when the words get fewer, or it would go up and down all the time
   body.style.setProperty('--see-b', `${Math.round(spare.top + 46)}px`); body.style.setProperty('--see-l', `${Math.round(words.right + 18)}px`); // on phones, down to the words or next to them
   const r = (camera ? $('camera-box') : see!.slot).getBoundingClientRect(), p = contain(r.width, r.height, canvas.width / canvas.height, 50, 50); fine = canvas.width / (p.r - p.l || 1);
@@ -273,7 +279,7 @@ const CAMERA: Camera = { yaw: 12, width: 640, height: 480 };
 async function begin(what: Kind, demo: boolean) {
   const from = at.s === 'live' ? 'build' : at.s;
   const mine = ++attempt;
-  stopAll(); strip.clear(); note(''); kind = what; isDemo = demo;
+  stopAll(); strip.clear(); glance = NOTHING; note(''); kind = what; isDemo = demo;
   player = speaker(); player.mode = mode; swapped = freeHeld = false; raised.reset();
   const ready = player.unlock(), plan = demo ? DEMO.plan.map(b => ({ ...b })) : builder.workout, cut = body.dataset.view === 'hello' && home.scene !== 'rep', late = !show;
   offHome(); room(demo ? (what === 'workout' ? 'hall' : 'studio') : builder.room, cut || calm);
@@ -473,9 +479,9 @@ function onFrame(raw: Frame | null, now: number, shot?: Shot, took = 0, light: R
   if (copy) missed = now; else if (mirror && now - missed > 1500 && mirror.frame) mirror.idle();
   if (copy && mirror) { mirror.update(f!); const m = Show.moment(mirror, f!.t); /* reps are timed by their pictures, so the film is too */ if (m && (free || session?.phase === 'set')) { moments.push(m); if (moments.length > 5400) moments.shift(); } }
   const began = performance.now(), set = session?.tick(t, f, why), loose = !session && free && !freeHeld ? free.tick(t, f, why) : null, reps = performance.now() - began; if (set) handle(set, now); else if (loose) played(loose, now);
-  if (shot) hand(f); const check = !!session && !isDemo && (session.phase === 'framing' || closing); if (check) checking(raw, light, now / 1000); else if (goal) { goal = null; halo.clear(haloEl); }
+  if (shot) hand(f); if (placing()) checking(raw, light, now / 1000); else if (goal) { goal = null; halo.clear(haloEl); }
   const said = session?.counter?.said, all = panel() ? { fine, clean } : undefined; if (said) strip.add(said.t, said.far); else if (free?.set && f) strip.add(f.t, free.progress);
-  if (all) see!.tell(now, { person, light, ex: check ? undefined : ex?.id ?? null, on: said?.on ?? null, needs: session?.counter?.needs ?? 0, body: shot ? took : null, reps, chip: tracking?.chip, halves: !!clean });
+  glance = { light, body: shot ? took : null, reps, halves: !!clean }; if (all) see!.tell(now, report());
   if (body.dataset.view === 'live') picture(ctx, f ?? (all || person.sure > 0.15 ? raw : null), shot, fix?.fault ?? null, clear, all);
   // How far into the rep you are squashes the number. While you rest it's a clock, and that keeps its shape.
   if (session && session.phase !== 'rest' && ex && f && clear && !ex.timed) bent = Math.min(1, Math.max(0, (measure(f.world)[ex.drive] - ex.rest) / (ex.full - ex.rest))); else bent = free ? Math.min(1, Math.max(0, free.progress)) : 0;
