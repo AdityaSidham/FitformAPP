@@ -17,14 +17,14 @@ describe('which files are kept', () => {
 /** A browser's store of files, as far as it's used here. */
 class Store { files = new Map<string, Response>(); room = Infinity; keys = async () => [...this.files.keys()].map(url => ({ url })); put = async (url: string, r: Response) => { const b = await r.arrayBuffer(); if (b.byteLength > this.room) throw Object.assign(new Error('no room'), { name: 'QuotaExceededError' }); this.files.set(url, new Response(b, { headers: r.headers })); }; }
 const HOME = 'https://x.test/app/', LIST = `${HOME}files.1.json`, sizes: Record<string, number> = { 'pose/a.task': 5000, 'pose/b.wasm': 3000, 'voice/c.mp3': 200, 'voice/d.mp3': 300, 'voice/e.mp3': 400 };
-let stores: Map<string, Store>, asked: string[], listed: boolean, page: () => Promise<unknown>, down: (path: string) => boolean, heard: Kept[];
+let stores: Map<string, Store>, asked: string[], listed: boolean, page: () => Promise<unknown>, down: (path: string) => boolean | 'halfway' | number, heard: Kept[];
 beforeEach(() => {
   stores = new Map(); asked = []; listed = true; page = async () => {}; down = () => false; heard = [];
   vi.stubGlobal('caches', { has: async (n: string) => stores.has(n), open: async (n: string) => stores.get(n) ?? stores.set(n, new Store()).get(n)!, delete: async (n: string) => stores.delete(n) }); vi.stubGlobal('navigator', {}); vi.spyOn(console, 'warn').mockImplementation(() => {});
-  vi.stubGlobal('fetch', async (url: string, how?: { signal?: AbortSignal }) => { how?.signal?.throwIfAborted(); const path = url.slice(HOME.length); if (url === LIST) return !listed ? new Response('not here', { status: 404 }) : Response.json({ start: [], all: Object.entries(sizes) }); asked.push(path); if (down(path)) throw new TypeError('Failed to fetch'); return new Response(new Uint8Array(sizes[path]), { headers: { 'content-type': `x/${path.split('.')[1]}` } }); });
+  vi.stubGlobal('fetch', async (url: string, how?: { signal?: AbortSignal }) => { how?.signal?.throwIfAborted(); const path = url.slice(HOME.length); if (url === LIST) return !listed ? new Response('not here', { status: 404 }) : Response.json({ start: [], all: Object.entries(sizes) }); asked.push(path); const off = down(path); if (off === true) throw new TypeError('Failed to fetch'); if (off === 'halfway') return new Response(new ReadableStream({ start: c => c.enqueue(new Uint8Array(sizes[path] / 2)), pull: c => c.error(new TypeError('network error')) }, { highWaterMark: 0 })); if (off) return new Response('', { status: off }); return new Response(new Uint8Array(sizes[path]), { headers: { 'content-type': `x/${path.split('.')[1]}` } }); });
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
-const keeper = () => new Keeper(LIST, HOME, () => page(), now => heard.push(now));
+const keeper = (pauses = [0, 0, 0]) => new Keeper(LIST, HOME, () => page(), now => heard.push(now), pauses), times = (path: string) => asked.filter(p => p === path).length;
 
 describe('the download', () => {
   test('gets every file, and says how far it is', async () => {
@@ -33,9 +33,14 @@ describe('the download', () => {
     const going = heard.filter(h => h.at === 'going').map(h => h.have); expect(going).toEqual([...going].sort((a, b) => a - b)); expect(going.at(-1)).toBe(8900);
   });
   test('goes on where it was after a break', async () => {
-    const k = keeper(); down = p => p === 'voice/d.mp3'; await k.get(); expect(k.now.at).toBe('failed'); const had = stores.get(ALL)!.files.size; expect(had).toBe(3); expect(k.now.have).toBe(8200); // the others that were on their way still got here
+    const k = keeper(); down = p => p === 'voice/d.mp3'; await k.get(); expect(k.now.at).toBe('failed'); const had = stores.get(ALL)!.files.size; expect(had).toBe(4); expect(k.now.have).toBe(8600); // all the others got here meanwhile
     down = () => false; asked = []; await k.get(); expect(k.now.at).toBe('whole'); expect(asked).toHaveLength(5 - had);
   });
+  test('a file that doesn’t arrive gets another try', async () => { const k = keeper(); down = p => p === 'voice/d.mp3' && times(p) < 4; await k.get(); expect(k.now.at).toBe('whole'); expect(times('voice/d.mp3')).toBe(4); expect(asked).toHaveLength(8); expect(heard.map(h => h.at)).not.toContain('failed'); });
+  test('also when it breaks off halfway, and those bytes aren’t counted twice', async () => { const k = keeper(); down = p => p === 'pose/a.task' && times(p) < 3 && 'halfway'; await k.get(); expect(k.now).toEqual({ at: 'whole', have: 8900, all: 8900 }); expect(Math.max(...heard.map(h => h.have))).toBe(8900); });
+  test('or when the server is too busy for a moment', async () => { const k = keeper(); down = p => p === 'voice/c.mp3' && times(p) < 2 && 503; await k.get(); expect(k.now.at).toBe('whole'); });
+  test('it gives up after a few tries, and doesn’t ask again for a file that’s gone', async () => { let k = keeper(); down = p => p === 'voice/d.mp3'; await k.get(); expect(k.now.at).toBe('failed'); expect(times('voice/d.mp3')).toBe(4); k = keeper(); asked = []; down = p => p === 'voice/d.mp3' && 404; await k.get(); expect(k.now.at).toBe('failed'); expect(times('voice/d.mp3')).toBe(1); });
+  test('you can stop it while it waits for the next try', async () => { const k = keeper([60000]); down = p => p === 'voice/d.mp3'; const all = k.get(); await vi.waitFor(() => expect(times('voice/d.mp3')).toBe(1)); await new Promise(r => setTimeout(r, 20)); k.stop(); await all; expect(k.now.at).toBe('part'); expect(heard.map(h => h.at)).not.toContain('failed'); });
   test('stops when you say so, and that’s not a failure', async () => { const k: Keeper = new Keeper(LIST, HOME, page, now => { heard.push(now); if (now.at === 'going' && now.have > 0) k.stop(); }); await k.get(); expect(k.now.at).toBe('part'); expect(asked.length).toBeLessThan(5); expect(heard.map(h => h.at)).not.toContain('failed'); });
   test('says when there’s no room', async () => { const k = keeper(); await caches.open(ALL); stores.get(ALL)!.room = 4000; await k.get(); expect(k.now.at).toBe('full'); });
   test('is one download, however often you ask', async () => { const k = keeper(); await Promise.all([k.get(), k.get()]); expect(asked).toHaveLength(5); });
