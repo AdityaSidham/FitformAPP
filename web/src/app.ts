@@ -247,6 +247,7 @@ async function begin(what: Kind, demo: boolean) {
     if (!demo) {
       await openCamera(video);
       if (mine !== attempt) return closeCamera(video);
+      sized(video.videoWidth, video.videoHeight);
       bid('Loading the body tracker.', 'It only takes this long the first time.');
       tracker = tracking = await loadPose(); hands.reset(); if (show) hands.start(); if (readout) { readout.tracker = tracker; readout.hands = hands; } // the hands can join late
     }
@@ -258,7 +259,7 @@ async function begin(what: Kind, demo: boolean) {
     else { free = new FreePlay(); body.dataset.phase = 'ready'; if (mirror) show?.copy(mirror, null, { how: 'none', kg: 0 }); aim(); lamps(); board(); }
     if (tracker) stop = watch(video, tracker, onFrame, e => { console.error(e); stash(); back(); note('The body tracker stopped. Reload the page and start again.'); });
     else {
-      canvas.width = CAMERA.width; canvas.height = CAMERA.height; inset();
+      sized(CAMERA.width, CAMERA.height);
       const lifter = session && new DrawnLifter(session, DEMO.sets, CAMERA);
       let last = 0;
       stop = eachFrame(now => { if (now - last < 30) return; last = now; onFrame(lifter ? lifter.frame(now / 1000, player!.talking) : wander(now / 1000 - start, CAMERA), now); });
@@ -413,10 +414,12 @@ function live() {
   lamps(); board();
 }
 
+/** How big the camera's pictures are. The page has to make room again when their shape changes. That takes a moment, so it's done before the first one arrives. */
+function sized(w: number, h: number) { if (!w || !h || (canvas.width === w && canvas.height === h)) return; const same = canvas.width * h === canvas.height * w; canvas.width = w; canvas.height = h; if (!same) inset(); }
 function onFrame(raw: Frame | null, now: number, shot?: Shot, took = 0, light: Reading | null = null) {
   const { person } = eyes; if (raw && shot && person.state === 'sure') raw = hands.apply(raw, shot, took);
   readout?.tracked(raw, now, took, shot ? [shot.width, shot.height] : [CAMERA.width, CAMERA.height], person, light);
-  if (shot && (canvas.width !== shot.width || canvas.height !== shot.height)) { canvas.width = shot.width; canvas.height = shot.height; inset(); } // the phone was turned
+  if (shot) sized(shot.width, shot.height); // it changes when a phone is turned
   if (!session && !free) return;
   if (lastFrame) fps += (1000 / Math.max(1, now - lastFrame) - fps) * 0.05;
   lastFrame = now;

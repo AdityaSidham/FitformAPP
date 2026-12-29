@@ -846,7 +846,7 @@ async function legible(t, where) {
 /** A filmed set, played as the camera, through the real body tracker. */
 async function camera() {
   const reps = Number(opt.reps), t = await open({ ...filmed(opt.clip), search: `?still&test${opt.tracker ? `&tracker=${opt.tracker}` : ''}${opt.hands ? `&hands=${opt.hands}` : ''}` });
-  await t.ready(); await t.page.waitForTimeout(700); await t.page.evaluate(() => { freeze.on = true; sized = 0; }); await t.page.click('#to-build'); // opening the builder loads the tracker
+  await t.ready(); await t.page.waitForTimeout(700); await t.page.evaluate(() => { freeze.on = true; sized = 0; window.roomed = []; new MutationObserver(() => { if (heard.some(e => e.type === 'started')) roomed.push(Math.round(performance.now() - heard.find(e => e.type === 'started').at)); }).observe(document.body, { attributes: true, attributeFilter: ['style'] }); }); await t.page.click('#to-build'); // opening the builder loads the tracker
   await t.page.click('[data-to=studio]');
   await t.page.click('[data-id=squat]'); await t.page.click('#next');
   await t.page.locator('input[aria-label=Reps]').fill(String(reps)); await t.page.locator('input[aria-label=Sets]').fill('2');
@@ -857,6 +857,7 @@ async function camera() {
   console.log(`     each rep: ${each.join('; ')}`);
   check('real clip: counts every rep', set?.reps === reps && set.notCounted === 0, `${set?.reps} of ${reps}, ${set?.notCounted} not counted`);
   check('real clip: nothing holds up the page, from loading the tracker to the end of the set', froze.ours < 50 || opt.tracker === 'page', `our code never held it longer than ${Math.round(froze.ours)} ms${froze.what && ` (${froze.what})`}. Longest gap from anything on this machine: ${Math.round(froze.worst)} ms, after ${froze.after}`);
+  const roomed = await t.page.evaluate(() => window.roomed); check('real clip: the page has made room for the camera’s picture before the workout starts', !roomed.length, roomed.length ? `it did so ${roomed.join(', ')} ms after` : 'it had');
   check('real clip: the canvas keeps its size, because changing it waits for everybody who uses the graphics card, the tracker too', froze.sized === 0, `${froze.sized} changes`);
   // Expects a clean set. Film one, or read the list above to see whether a correction was fair.
   check('real clip: corrects nothing', !Object.keys(set?.faults ?? { none: 1 }).length, JSON.stringify(set?.faults));
