@@ -42,7 +42,7 @@ import { bestText, clock, COACH, HELD, LIGHT, lightName, NEEDS, PART, PLACE, plu
 import { Player, type Mode, type Said } from './voice/player';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T, all = (q: string) => [...document.querySelectorAll<HTMLElement>(q)], body = document.body;
-const video = $<HTMLVideoElement>('video'), canvas = $<HTMLCanvasElement>('camera'), ctx = canvas.getContext('2d')!, stageEl = $<HTMLCanvasElement>('stage');
+const video = $<HTMLVideoElement>('video'), canvas = $<HTMLCanvasElement>('camera'), ctx = canvas.getContext('2d')!, stageEl = $('stage');
 const less = matchMedia('(prefers-reduced-motion: reduce)'); let calm = less.matches;
 const params = new URLSearchParams(location.search);
 const tell = (detail: object) => document.dispatchEvent(new CustomEvent('coach', { detail })); // lets tests follow along
@@ -140,7 +140,7 @@ function room(to: Room, quick = calm) {
 let follow: Follow | null = null, set: { scene: typeof home.scene; scrolls: boolean } | null = null, endOpening: (() => void) | null = null;
 const SQUAT = { how: 'back' as const, kg: 100 };
 /** Every frame of the home page. The rep follows the scroll, and further down there may be nothing to draw. */
-function onHome(dt: number) {
+function onHome(dt: number, took: number) {
   const s = show!, b = home.frame(dt), { scene, scrolls } = home;
   if (!set || scene !== set.scene || scrolls !== set.scrolls) {
     set = { scene, scrolls };
@@ -148,7 +148,7 @@ function onHome(dt: number) {
   }
   if (!scene) return;
   if (scene === 'rep' && scrolls && !s.script) follow!.tick(home.at, b, seat(b), dt);
-  s.tick(dt); if (scene === 'rep') home.after(s.levels);
+  s.tick(dt, took); if (scene === 'rep') home.after(s.levels);
   if (body.dataset.drawn === undefined) body.dataset.drawn = ''; // the live stage takes the picture's place
 }
 /** Hands the stage to the other screens. */
@@ -675,16 +675,16 @@ coach(mode); been();
 
 /* Setting the stage */
 
-const running60 = (f: (dt: number) => void, most = 0.1) => { let was = performance.now(); eachFrame(now => { if (now - was < 10.5) return; /* fast screens ask for 120 a second, and 60 is plenty */ const dt = Math.min(most, (now - was) / 1000); was = now; f(dt); if ((session || free) && !body.dataset.held) numbers(Math.min(dt, 0.04), dt); }); };
+const running60 = (f: (dt: number, took: number) => void, most = 0.1) => { let was = performance.now(); eachFrame(now => { if (now - was < 10.5) return; /* fast screens ask for 120 a second, and 60 is plenty */ const took = (now - was) / 1000, dt = Math.min(most, took); was = now; f(dt, took); if ((session || free) && !body.dataset.held) numbers(Math.min(dt, 0.04), dt); }); };
 /** Puts the athlete on the platform. Without 3D, everything else still works. */
 async function raise() {
   room('hall', true); builder.enter('hall');
-  try { show = await Show.make(stageEl, cast, calm, quality, params.has('sharp'), 'hall'); }
+  try { show = await Show.make(stageEl.querySelector('canvas')!, cast, calm, quality, params.has('sharp'), 'hall'); }
   catch (e) { console.warn('stage:', e); body.dataset.flat = ''; body.dataset.big = 'camera'; home.flat(); running60(() => {}); return; }
   show.onReplay = k => { scrub.value = String(Math.round(k * 1000)); track(k); }; follow = new Follow(show);
   show.room(body.dataset.room as Room, true); fit(); aim(true);
   if (body.dataset.view === 'hello') show.perform('squat', SQUAT, LOW); else if (!running()) pose(); // somebody was quicker than the athlete
-  home.drive(); running60(dt => { readout?.drawn(performance.now()); if (body.dataset.view === 'hello') onHome(dt); else show!.tick(dt); });
+  home.drive(); running60((dt, took) => { readout?.drawn(performance.now()); if (body.dataset.view === 'hello') onHome(dt, took); else show!.tick(dt, took); });
 }
 /** The first visit's opening: the bar drops onto the headline. Scrolling hurries it along, and Escape ends it. */
 async function open() {

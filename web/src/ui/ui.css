@@ -14,7 +14,8 @@ button:disabled { opacity: 0.55; cursor: default; }
 
 /* The stage fills the page. The camera sits in a corner until you swap them. */
 #stage, #camera-box { position: fixed; inset: 0; width: 100%; height: 100%; }
-#stage { touch-action: pan-y; cursor: grab; }
+#stage { overflow: hidden; touch-action: pan-y; cursor: grab; }
+#stage canvas { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; }
 #stage:active { cursor: grabbing; }
 #camera-box { background: var(--rubber); display: none; container-type: size; }
 #camera { width: 100%; height: 100%; object-fit: cover; display: block; }

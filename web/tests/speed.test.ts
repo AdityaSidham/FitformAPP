@@ -21,6 +21,9 @@ test('it steps down again when the work gets heavier later', () => { const d = d
 test('it leaves the picture sharp when fewer pixels would not help', () => { const d = device(() => 30, 0.2); expect(d.at).toBeGreaterThan(1.2); }); // held to 30 a second, as in low power mode
 test('a browser limited to 30 pictures a second keeps its sharpness', () => { const d = device(() => 1, 1, 30); expect(d.at).toBeGreaterThan(1.2); });
 
+test('a very slow device gets as few pixels as it goes, and keeps them because they help', () => { const d = device(() => 60, 150); expect(d.at).toBe(0.6); expect(d.changes).toBeLessThan(6); }); // 360 ms a picture at first and 130 in the end: late both times, but not the same
+test('a tab that was hidden now and then keeps its sharpness', () => { const pace = new Pace(); let at = pace.fit(1.24, 2); for (let i = 1; i < 9000; i++) at = pace.beat(i % 150 ? 1 / 60 : 8) ?? at; expect(at).toBe(2); });
+
 test('the movement file gives back what the tracker saw, without any picture', () => {
   const f = shoot(1.234, Array.from({ length: 33 }, (_, i): [number, number, number] => [i / 40, 1 + i / 50, i / 90]), { yaw: 20, width: 960, height: 720 }), g = unpack(JSON.parse(JSON.stringify(pack(1234.4, f))))!;
   expect(g.t).toBeCloseTo(1.234, 3);

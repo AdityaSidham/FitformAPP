@@ -57,11 +57,12 @@ async function open({ args = [], context = big, search = '?still', quiet = /$^/,
     // With the pen off, nothing is drawn on the screen or into the shadows, because that takes long without a graphics card. What's drawn once while loading, like the light in a room, still is.
     const G = WebGL2RenderingContext.prototype, { bindFramebuffer: bind, viewport: port } = G; window.pen = true;
     G.bindFramebuffer = function (kind, into) { if (kind !== this.READ_FRAMEBUFFER) this.into = into; return bind.call(this, kind, into); }; G.viewport = function (x, y, w, h) { this.wide = w; return port.call(this, x, y, w, h); };
-    for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear']) { const keep = G[k]; G[k] = function (...a) { if (window.pen || this.canvas?.id !== 'stage' || (this.into && this.wide < 1000)) return keep.apply(this, a); }; }
+    for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear']) { const keep = G[k]; G[k] = function (...a) { if (window.pen || !this.canvas?.closest?.('#stage') || (this.into && this.wide < 1000)) return keep.apply(this, a); }; }
     // A shader that's built in the middle of a drawing holds the picture up, so all of them have to be ready before that.
     const link = G.linkProgram; window.late = []; Error.stackTraceLimit = 30; G.linkProgram = function (p) { if (/\.draw \(/.test(new Error().stack)) { const f = this.getShaderSource(this.getAttachedShaders(p).at(-1)); late.push(`${/SHADER_NAME (.*)/.exec(f)?.[1] ?? ''} ${/SHADER_TYPE (.*)/.exec(f)?.[1] ?? 'shader'} ${window.heard?.length ? `after ${heard.at(-1).type}` : 'while opening'}`.trim()); } return link.call(this, p); };
     window.freeze = { on: false, worst: 0, after: '', ours: 0, what: '', all: [] }; { let was = performance.now(); (function f() { const n = performance.now(); if (freeze.on && n - was > freeze.worst) { freeze.worst = n - was; const e = window.heard?.at(-1); freeze.after = e ? `${e.type} ${e.line ?? e.phase ?? ''}`.trim() : 'loading'; } was = n; requestAnimationFrame(f); })();
       new PerformanceObserver(l => { for (const e of l.getEntries()) for (const s of e.scripts) { if (freeze.on) freeze.all.push({ at: s.startTime, ms: s.duration, what: s.sourceURL ? `${s.invoker.slice(-40)} at ${s.sourceCharPosition}` : s.invoker }); if (freeze.on && s.duration > freeze.ours) { freeze.ours = s.duration; freeze.what = `${s.invoker}${s.sourceURL && ` at ${s.sourceURL.split('/').pop()}:${s.sourceCharPosition}`} after ${window.heard?.at(-1)?.type}`; } } }).observe({ type: 'long-animation-frame' }); }
+    window.sized = 0; { const d = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width'); Object.defineProperty(HTMLCanvasElement.prototype, 'width', { ...d, set(v) { if (this.closest('#stage')) sized++; d.set.call(this, v); } }); } // how often the stage's canvas got another size
     window.heard = []; document.addEventListener('coach', e => window.heard.push({ ...e.detail, at: performance.now() }));
   });
   if (init) await page.addInitScript(init);
@@ -169,17 +170,20 @@ const tests = {
     check('athletes: the last of two quick clicks wins', on === 'woman' && await who() === 'woman', `the button says ${on}, on stage stands the ${await who()}`); await clean('athletes', t); await t.browser.close();
   },
 
-  /** The page draws fewer pixels when it falls behind. Changing that clears the canvas, so it has to be drawn again before anybody sees it. */
+  /** The page draws fewer pixels when it falls behind, and the canvas keeps its size for that. Only a bigger window changes it. That clears it, so it has to be drawn again before anybody sees it. */
   async blank() {
-    const t = await open({ search: '?still', init: () => {
+    const t = await open({ search: '?still&test', init: () => {
       window.blank = { now: false, changes: 0, seen: 0 }; const d = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width');
-      Object.defineProperty(HTMLCanvasElement.prototype, 'width', { ...d, set(v) { d.set.call(this, v); if (this.id === 'stage') { blank.now = true; blank.changes++; } } });
-      const G = WebGL2RenderingContext.prototype; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const keep = G[k]; G[k] = function (...a) { if (this.canvas?.id === 'stage') blank.now = false; return keep.apply(this, a); }; }
+      Object.defineProperty(HTMLCanvasElement.prototype, 'width', { ...d, set(v) { d.set.call(this, v); if (this.closest('#stage')) { blank.now = true; blank.changes++; } } });
+      const G = WebGL2RenderingContext.prototype; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const keep = G[k]; G[k] = function (...a) { if (this.canvas?.closest?.('#stage')) blank.now = false; return keep.apply(this, a); }; }
       const after = new MessageChannel(); after.port1.onmessage = () => { if (blank.now && document.body.dataset.drawn !== undefined) blank.seen++; }; (function f() { after.port2.postMessage(0); requestAnimationFrame(f); })(); // by the time the message arrives, the frame is on the screen
     } });
-    await t.until(() => heard.some(e => e.type === 'open')); const first = await t.page.evaluate(() => blank.changes); await t.until(n => blank.changes >= n + 2, first, 40000).catch(() => {});
-    await t.page.setViewportSize({ width: 1100, height: 700 }); await t.page.waitForTimeout(700); await t.page.setViewportSize({ width: 1280, height: 760 }); await t.page.waitForTimeout(1500);
-    const got = await t.page.evaluate(() => blank); check('the picture never goes blank when its size changes', got.changes > first + 3 && !got.seen, `${got.changes - first} changes, ${got.seen} empty pictures`); await clean('changing size', t); await t.browser.close();
+    await t.until(() => heard.some(e => e.type === 'open')); const now = () => t.page.evaluate(() => ({ ...blank, pixels: fitform().stage.pixels })), first = await now(); await t.until(n => fitform().stage.pixels < n * 0.7, first.pixels, 40000).catch(() => {});
+    const fewer = await now(); await t.page.setViewportSize({ width: 1100, height: 700 }); await t.page.waitForTimeout(700); const smaller = await now();
+    check('fewer pixels and a smaller window leave the canvas as it is', fewer.pixels < first.pixels * 0.7 && smaller.pixels < fewer.pixels && smaller.changes === first.changes, `${[first, fewer, smaller].map(s => (s.pixels / 1e6).toFixed(2)).join(', then ')} million pixels, ${smaller.changes - first.changes} changes`);
+    await t.page.evaluate(() => { const { pace } = fitform().stage; pace.beat = () => null; pace.at = 1; }); // from here on, the computer keeps up
+    for (const [width, height] of [[1500, 800], [1500, 1000]]) { await t.page.setViewportSize({ width, height }); await t.page.waitForTimeout(2500); }
+    const got = await now(); check('the picture never goes blank when a bigger window needs a bigger canvas', got.changes === first.changes + 2 && !got.seen, `${got.changes - first.changes} changes, ${got.seen} empty pictures`); await clean('changing size', t); await t.browser.close();
   },
   /** The body tracker reads from the graphics card, and until it has what it wants, everybody who asks the card something has to wait. Pictures come late just then, so that's when the page changes their size. */
   async busy() {
@@ -200,16 +204,18 @@ const tests = {
         const got = await t.page.evaluate(f, i), { at, end } = await reading, left = Math.round(end - got.at); if ((got.at > at && left > 600) || i === 9) return { ...got, left, when: `${Math.round(got.took)} ms, while the card was busy for another ${left} ms` }; await t.page.waitForTimeout(400);
       }
     };
-    const size = await during(i => { const show = fitform(), w = 1000 - i * 20, at = clock(); show.resize(w, 700); return { at, took: clock() - at, w, aspect: show.stage.camera.aspect }; });
-    check('busy: a new size doesn’t wait for the graphics card', size.left > 600 && size.took < 50 && Math.abs(size.aspect - size.w / 700) < 0.001, size.when);
-    const shape = () => t.page.evaluate(() => { const { width, height } = document.getElementById('stage'); return { width, height }; });
-    await t.until(w => { const c = document.getElementById('stage'); return Math.abs(c.width / c.height - w / 700) < 0.004; }, size.w, 8000).catch(() => {}); const after = await shape();
-    check('busy: the picture gets its new size as soon as the card is free', Math.abs(after.width / after.height - size.w / 700) < 0.004, `${after.width} by ${after.height}`);
+    const shape = () => t.page.evaluate(() => { const { width, height } = document.querySelector('#stage canvas'), { stage } = fitform(), all = stage.renderer.getContext().getParameter(2978); return { width, height, drawn: [all[2], all[3]] }; }), was = await shape();
+    const small = await during(i => { const show = fitform(), w = 1000 - i * 20, at = clock(); show.resize(w, 700); return { at, took: clock() - at, w, aspect: show.stage.camera.aspect, pixels: show.stage.pixels }; }), there = await shape();
+    check('busy: a smaller picture doesn’t wait for the graphics card', small.left > 600 && small.took < 50 && Math.abs(small.aspect - small.w / 700) < 0.001 && small.pixels === there.drawn[0] * there.drawn[1] && Math.abs(there.drawn[0] / there.drawn[1] - small.w / 700) < 0.004, `${small.when}, ${there.drawn.join(' by ')} pixels`);
+    check('busy: the canvas stays as it is for that', there.width === was.width && there.height === was.height, `${there.width} by ${there.height}`);
+    const large = await during(i => { const show = fitform(), w = 1400 + i * 20, at = clock(); show.resize(w, 900); return { at, took: clock() - at, w, aspect: show.stage.camera.aspect }; });
+    check('busy: a bigger window doesn’t wait for it either', large.left > 600 && large.took < 50 && Math.abs(large.aspect - large.w / 900) < 0.001, large.when);
+    await t.until(w => document.querySelector('#stage canvas').width >= w * 0.99, large.w, 8000).catch(() => {}); const after = await shape();
+    check('busy: it gets a bigger canvas as soon as the card is free', after.width >= large.w * 0.99 && Math.abs(after.width / after.height - large.w / 900) < 0.004, `${after.width} by ${after.height}`);
     const slow = await during(() => { // a second of late pictures. The stage is empty for them, because so many at once would be more than the browser can keep for the card
-      const { stage } = fitform(), was = stage.ratio, at = clock(); stage.pace = new stage.pace.constructor(); stage.pace.fit(was, was); stage.scene.visible = false; for (let i = 0; i < 60 && stage.ratio === was; i++) stage.draw(0.05); stage.scene.visible = true; return { at, took: clock() - at, fewer: stage.ratio < was };
-    });
-    await t.until(w => document.getElementById('stage').width < w, after.width, 8000).catch(() => {}); const less = await shape();
-    check('busy: fewer pixels for a slow device don’t hold it up any longer', slow.left > 600 && slow.fewer && slow.took < 50 && less.width < after.width, `${slow.when}, then ${less.width} by ${less.height}`);
+      const { stage } = fitform(), was = stage.ratio, had = stage.pixels, at = clock(); stage.pace = new stage.pace.constructor(); stage.pace.fit(was, was); stage.scene.visible = false; for (let i = 0; i < 60 && stage.ratio === was; i++) stage.draw(0.05); stage.scene.visible = true; return { at, took: clock() - at, fewer: stage.ratio < was && stage.pixels < had };
+    }), less = await shape();
+    check('busy: fewer pixels for a slow device don’t hold it up any longer', slow.left > 600 && slow.fewer && slow.took < 50 && less.width === after.width, `${slow.when}, then ${less.drawn.join(' by ')} pixels`);
     await clean('busy', t); await t.browser.close();
   },
   /** Making the sound output took longer than anything else on the click that starts a workout, because the browser looks up the computer's sound hardware for it. */
@@ -735,17 +741,18 @@ async function legible(t, where) {
 /** A filmed set, played as the camera, through the real body tracker. */
 async function camera() {
   const reps = Number(opt.reps), t = await open({ ...filmed(opt.clip), search: `?still&test${opt.tracker ? `&tracker=${opt.tracker}` : ''}${opt.hands ? `&hands=${opt.hands}` : ''}` });
-  await t.ready(); await t.page.waitForTimeout(700); await t.page.evaluate(() => { freeze.on = true; }); await t.page.click('#to-build'); // opening the builder loads the tracker
+  await t.ready(); await t.page.waitForTimeout(700); await t.page.evaluate(() => { freeze.on = true; sized = 0; }); await t.page.click('#to-build'); // opening the builder loads the tracker
   await t.page.click('[data-to=studio]');
   await t.page.click('[data-id=squat]'); await t.page.click('#next');
   await t.page.locator('input[aria-label=Reps]').fill(String(reps)); await t.page.locator('input[aria-label=Sets]').fill('2');
   await t.page.click('#start');
-  await t.until(() => heard.some(e => e.type === 'summary'), null, 75000).catch(() => {}); const froze = await t.page.evaluate(() => { freeze.on = false; return freeze; }); await t.page.waitForTimeout(3000); await t.shot('camera-rest');
+  await t.until(() => heard.some(e => e.type === 'summary'), null, 75000).catch(() => {}); const froze = await t.page.evaluate(() => { freeze.on = false; return { ...freeze, sized }; }); await t.page.waitForTimeout(3000); await t.shot('camera-rest');
   const said = await t.said(), d = delays(said), seen = delays(said, 'fromFrame'), set = await t.page.evaluate(() => heard.find(e => e.type === 'summary')?.summary), each = await t.page.evaluate(() => heard.filter(e => e.type === 'rep').map(({ rep: r, faults }) => `${r.extreme.toFixed(0)}° deep, ${r.far.lean.toFixed(0)}° lean${faults.length ? ` (${faults.join()})` : ''}, unseen ${r.missed.toFixed(0)}, gap ${r.gap.toFixed(2)}`));
   console.log(`     heard: ${said.map(s => s.text).join(' ')}`);
   console.log(`     each rep: ${each.join('; ')}`);
   check('real clip: counts every rep', set?.reps === reps && set.notCounted === 0, `${set?.reps} of ${reps}, ${set?.notCounted} not counted`);
   check('real clip: nothing holds up the page, from loading the tracker to the end of the set', froze.ours < 50 || opt.tracker === 'page', `our code never held it longer than ${Math.round(froze.ours)} ms${froze.what && ` (${froze.what})`}. Longest gap from anything on this machine: ${Math.round(froze.worst)} ms, after ${froze.after}`);
+  check('real clip: the canvas keeps its size, because changing it waits for everybody who uses the graphics card, the tracker too', froze.sized === 0, `${froze.sized} changes`);
   // Expects a clean set. Film one, or read the list above to see whether a correction was fair.
   check('real clip: corrects nothing', !Object.keys(set?.faults ?? { none: 1 }).length, JSON.stringify(set?.faults));
   check('real clip: cues start within 200 ms', d.length > 0 && d.at(-1) <= 200, `median ${Math.round(d[d.length >> 1])} ms, slowest ${Math.round(d.at(-1))} ms (${said.filter(s => !s.waited).sort((a, b) => b.delay - a.delay)[0]?.line})`);

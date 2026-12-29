@@ -228,9 +228,9 @@ export class Show {
 
   /* Every frame */
 
-  tick(dt: number) {
+  tick(dt: number, took = dt) {
     if (this.gone || !this.sk) return;
-    if (this.empty) { this.vacate(dt); this.stage.draw(dt); return; }
+    if (this.empty) { this.vacate(dt); this.stage.draw(dt, took); return; }
     const goal = this.goal(dt);
     if (goal) {
       // Everything glides from one posture to the next, so a new exercise or a cut never jumps.
@@ -245,7 +245,7 @@ export class Show {
       this.dress(dt, copyPosture(this.now));
     }
     if (this.script && !this.script(dt)) this.script = null;
-    this.stage.draw(dt);
+    this.stage.draw(dt, took);
   }
   /** The bar lies on the platform, waiting for somebody. */
   private vacate(dt: number) {

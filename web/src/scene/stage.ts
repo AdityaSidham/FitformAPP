@@ -66,6 +66,10 @@ export class Stage {
   private dust: Points; private lamps: Mesh[] = []; private lit = false; private board = new Group();
   /** Pixels drawn for each point on the page. It moves up and down to keep the picture smooth. */
   private ratio = 1; private pace = new Pace();
+  /** The most it can go up to here, and what the canvas needs room for. */
+  private top = 1; private most = 1;
+  /** The canvas's size in pixels, and what's drawn on. */
+  private has = new Vector2(1, 1); private part: Part = part(this.has, 1, this.has);
   /** How many pixels a metre takes up at a distance of one metre. */
   private metre = 1;
   /** Makes what shiny things reflect. One for both rooms, so its own shaders are only built once. */
@@ -217,24 +221,28 @@ export class Stage {
     const u = (this.dust.material as ShaderMaterial).uniforms; u.uInk.value = room === 'hall' ? 1 : 1.5; u.uSun.value = key.map; u.uSunAt.value = key.shadow.matrix;
   }
 
-  /** Fits the picture to its place on the page. Its proportions are right at once. The browser stretches it until it has the right number of pixels too. */
+  /** Fits the picture to its place on the page. */
   resize(w: number, h: number) {
-    const moved = this.box.x !== w || this.box.y !== h, top = Math.min(devicePixelRatio, 2, Math.sqrt(MOST / (w * h))); this.box.set(w, h); this.camera.aspect = w / h;
-    this.ratio = this.sharp ? devicePixelRatio : this.pace.fit(Math.min(top, Math.sqrt(FIRST / (w * h))), top);
-    if (!this.clock) this.fit(); else { if (moved) this.draw(0); void this.refit(); }
+    const moved = this.box.x !== w || this.box.y !== h; this.top = this.sharp ? devicePixelRatio : Math.min(devicePixelRatio, 2, Math.sqrt(MOST / (w * h))); this.box.set(w, h); this.camera.aspect = w / h;
+    this.ratio = this.most = this.sharp ? this.top : this.pace.fit(Math.min(this.top, Math.sqrt(FIRST / (w * h))), this.top);
+    if (!this.clock || this.sharp) this.grow(); else this.fit();
+    if (this.clock && moved) this.draw(0);
+    void this.refit();
   }
-  private get fits() { return this.renderer.getSize(new Vector2()).equals(this.box) && this.renderer.getPixelRatio() === this.ratio; }
+  /** Draws on as much of the canvas as the picture should have. */
+  private fit() {
+    const { renderer, has } = this, p = (this.part = part(this.box, this.ratio, has)), { style } = renderer.domElement, whole = p.wide === has.x && p.tall === has.y;
+    renderer.setViewport(0, 0, p.wide, p.tall); style.width = whole ? '' : `${p.w}px`; style.height = whole ? '' : `${p.h}px`;
+    const metre = p.tall / Math.tan((this.camera.fov * Math.PI) / 360) / 2; (this.dust.material as ShaderMaterial).uniforms.uSize.value = this.metre = metre; (this.places.hall as Arena | undefined)?.scale(metre);
+  }
   private fitting = false;
-  /** Changes the number of pixels when the graphics card is free. The browser waits for the card then, and that takes long while the body tracker reads from it. */
+  /** Makes the canvas bigger when the graphics card is free. The browser waits for the card then, and that takes long while the body tracker reads from it. */
   private async refit() {
-    if (this.fitting || this.fits) return; this.fitting = true; await this.through(Infinity); this.fitting = false;
-    if (this.fit()) this.draw(0); // a canvas goes blank when its size changes, so it's drawn again before anybody can see that
+    if (this.fitting || !this.part.short) return; this.fitting = true; await this.through(Infinity); this.fitting = false;
+    if (this.part.short) { this.grow(); this.draw(0); } // a canvas goes blank when its size changes, so it's drawn again before anybody can see that
   }
-  /** Gives the canvas as many pixels as it should have. Says whether that changed anything. */
-  private fit(): boolean {
-    if (this.fits) return false; const { box, ratio } = this; this.renderer.setDrawingBufferSize(box.x, box.y, ratio);
-    const metre = (box.y * ratio) / Math.tan((this.camera.fov * Math.PI) / 360) / 2; (this.dust.material as ShaderMaterial).uniforms.uSize.value = this.metre = metre; (this.places.hall as Arena | undefined)?.scale(metre); return true;
-  }
+  /** Gives the canvas the size that's just right. */
+  private grow() { const { x, y } = canvasFor(this.box, this.most); if (x !== this.has.x || y !== this.has.y) { this.has.set(x, y); this.renderer.setSize(x, y, false); } this.fit(); }
 
   /** Gets everything ready to draw while the page stays responsive: the shaders beside the page, and the rest in small steps, a few milliseconds a frame. */
   async warm() {
@@ -268,8 +276,8 @@ export class Stage {
     finally { renderer.setRenderTarget(null); camera.layers.set(0); one.layers.disable(1); one.frustumCulled = culled; hidden.forEach(o => { o.visible = false; }); }
   }
 
-  /** Draws one frame. */
-  draw(dt: number) {
+  /** Draws one frame, `dt` seconds on. `took` is how long the last one really took, when that was too long for one step. */
+  draw(dt: number, took = dt) {
     const v = this.view, g = this.goal, k = Math.min(dt, 0.1);
     this.clock += dt; this.u.uTime.value = this.clock;
     let turn = (g.turn - v.turn) % 360; if (turn > 180) turn -= 360; if (turn < -180) turn += 360;
@@ -292,11 +300,11 @@ export class Stage {
     this.pulled = spring(this.pulled, this.hung ? 0 : 1, 4, k); this.board.visible = this.lit && this.room === 'hall' && this.pulled < 0.9;
     this.board.position.set(-Math.sin(a) * BACK, HANG + this.pulled * 2.5, -Math.cos(a) * BACK); this.board.rotation.y = a;
     this.camera.near = closest(v.far); this.camera.setViewOffset(size.x, size.y, -v.aside * size.x, v.up * size.y, size.x, size.y);
-    const next = this.sharp ? null : this.pace.beat(dt); if (next !== null && Math.abs(next - this.ratio) > 0.01) { this.ratio = next; void this.refit(); }
+    const next = this.sharp ? null : this.pace.beat(took); if (next !== null && Math.abs(next - this.ratio) > 0.01) { if (next > this.ratio) this.most = this.top; this.ratio = next; this.fit(); void this.refit(); }
     this.renderer.render(this.scene, this.camera);
   }
   /** How many pixels each picture has. */
-  get pixels() { const c = this.renderer.domElement; return c.width * c.height; }
+  get pixels() { return this.part.wide * this.part.tall; }
 }
 
 /** The three lights hang this far behind the middle of the platform, and this high. */
@@ -310,29 +318,43 @@ export function lightsAt({ far, rise, look }: Pick<View, 'far' | 'rise' | 'look'
 /** Nothing nearer to the camera than this gets drawn. Whatever stands more than 7 metres in front of the athlete would only be in the way. */
 export const closest = (far: number) => Math.max(0.1, far - 7);
 
+type Size = { x: number; y: number };
+/** What a picture gets of the canvas, in pixels. */
+export interface Part { /** Pixels for each point on the page. */ ratio: number; wide: number; tall: number; /** How big the whole canvas is on the page then. */ w: number; h: number; /** The canvas has fewer pixels than the picture should get. */ short: boolean }
+/** A picture with fewer pixels than the canvas is drawn in the canvas's bottom left corner and stretched to its place. The canvas keeps its size, because
+ *  a change makes the page wait for the graphics card, and for everybody who's using it. While the body tracker was reading from it, that took up to 1.6 seconds. */
+export function part(box: Size, want: number, has: Size): Part {
+  const right = canvasFor(box, want), fits = right.x <= has.x && right.y <= has.y, ratio = fits ? want : Math.min(want, has.x / box.x, has.y / box.y), { x: wide, y: tall } = fits ? right : canvasFor(box, ratio);
+  const over = (all: number, some: number) => all / (some < all ? some - 0.5 : some); // half a pixel stays out of sight, or the unused one beside it would shine through
+  return { ratio, wide, tall, w: box.x * over(has.x, wide), h: box.y * over(has.y, tall), short: want - ratio > 0.01 };
+}
+
+/** A canvas that's just right for `box`, with that many pixels for each point on the page. */
+export const canvasFor = (box: Size, ratio: number): Size => ({ x: Math.round(box.x * ratio), y: Math.round(box.y * ratio) });
+
 /** How many pixels a picture starts with, and the most it can grow to. */
 const FIRST = 2.0e6, MOST = 4.2e6, LEAST = 0.6;
 
 /** Keeps the picture smooth: fewer pixels when frames come late, more when there's time to spare. */
 export class Pace {
   private at = 0; private top = 1; private clock = 0; private n = 0; private late = 0; private skip = true;
-  private good = 0; private held = 0; private stuck = 0; private wait = 30; private drops: { from: number; share: number }[] = [];
+  private good = 0; private held = 0; private stuck = 0; private wait = 30; private drops: { from: number; share: number; each: number }[] = []; private long = false;
   /** Sets the range for a new size. What it learned about this device still holds. */
   fit(first: number, top: number): number { this.top = top; this.at = this.at ? Math.min(this.at, top) : first; return this.at; }
   /** Takes the time since the last picture. Gives the new size once a second, or null. */
   beat(dt: number): number | null {
-    if (dt > 0.25 || dt <= 0) return null; // the tab was hidden
+    const long = dt > 0.25, hidden = long && !this.long; this.long = long; if (dt <= 0 || hidden) return null; // one long wait is a tab that was hidden. More of them are a slow device
     this.clock += dt; this.n++; if (dt > 1 / 45) this.late++;
     if (this.clock < 1) return null;
-    const share = this.late / this.n, was = this.at; this.clock = this.n = this.late = 0; this.held = Math.max(0, this.held - 1); this.stuck = Math.max(0, this.stuck - 1);
+    const share = this.late / this.n, each = this.clock / this.n, was = this.at; this.clock = this.n = this.late = 0; this.held = Math.max(0, this.held - 1); this.stuck = Math.max(0, this.stuck - 1);
     if (this.skip) { this.skip = false; return null; } // the second after a change isn't typical
     if (share > 0.2) {
       this.good = 0;
       const first = this.drops[0];
       // As few pixels as it goes, and still no better: something else is slow, or the browser holds back. A blurry picture won't help.
-      if (first && this.at <= LEAST) { if (share < first.share * 0.8) return null; this.at = first.from; this.drops = []; this.stuck = this.held = this.wait; this.wait *= 20; this.skip = true; return this.at; }
+      if (first && this.at <= LEAST) { if (share < first.share * 0.8 || each < first.each * 0.9) return null; this.at = first.from; this.drops = []; this.stuck = this.held = this.wait; this.wait *= 20; this.skip = true; return this.at; }
       if (this.stuck) return null;
-      this.drops.push({ from: this.at, share }); this.at = Math.max(LEAST, this.at * 0.8);
+      this.drops.push({ from: this.at, share, each }); this.at = Math.max(LEAST, this.at * 0.8);
     } else if (share < 0.03) {
       this.drops = [];
       if (++this.good >= 5 && !this.held && this.at < this.top) { this.at = Math.min(this.top, this.at * 1.12); this.good = 0; }
