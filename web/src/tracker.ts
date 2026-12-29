@@ -5,7 +5,7 @@ import { Lens, type Reading } from './light';
 
 export type Chip = 'GPU' | 'CPU';
 export interface Body { image: Landmark[]; world: Landmark[] }
-export interface Finder { chip: Chip; readonly light: Reading; find(shot: ImageBitmap | HTMLCanvasElement, at: number): Body | null }
+export interface Finder { chip: Chip; readonly light: Reading; /** The picture it really looked at, if the last one needed cleaning. */ readonly cleaned: HTMLCanvasElement | OffscreenCanvas | null; find(shot: ImageBitmap | HTMLCanvasElement, at: number): Body | null }
 
 /** How sure it has to be to find somebody, in good light and in a grainy picture, which makes it less sure of everything. Asking for 0.7 there
  *  lost a third of the people. The person check is as strict in any light, and that's what keeps empty rooms out. To stay with somebody it needs
@@ -27,7 +27,7 @@ export async function start(folder: string, chip?: Chip, { find, clean = true }:
   pose.detectForVideo(blank, performance.now());
   let last = performance.now(); const lens = new Lens(), { light } = lens;
   return {
-    chip: used, light,
+    chip: used, light, get cleaned() { return clean ? lens.cleaned : null; },
     find: (shot, at) => {
       const body = read(pose.detectForVideo(clean ? lens.through(shot, at) : shot, (last = Math.max(last + 1, at))), shot.width, shot.height), want = find ?? (light.cleaning ? FIND.grainy : FIND.good);
       if (!body && want !== sure) { sure = want; void pose.setOptions({ minPoseDetectionConfidence: want }); } // takes 12 ms, but forgets who it was following

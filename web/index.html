@@ -32,6 +32,7 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
 <div id="stage" aria-hidden="true"><canvas></canvas></div>
 <div id="camera-box"><canvas id="camera" width="640" height="480" role="img" aria-label="Your camera picture"></canvas><svg id="halo" aria-hidden="true"><path/><path/><path pathLength="1"/><path pathLength="1"/></svg></div>
 <button id="swap" type="button">Swap views</button>
+<button id="to-see" type="button" aria-controls="see"><span>See what it sees</span><span>What it sees</span></button>
 <video id="video" playsinline muted hidden></video>
 
 <header class="top">
@@ -171,7 +172,7 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
     </div>
   </section>
   <section class="path" id="path" data-ground="dark" aria-labelledby="path-title">
-    <div class="head"><h2 id="path-title">What happens to one picture.</h2><p>Your camera takes about 30 a second. Each one goes through this, on your own device.</p></div>
+    <div class="head"><h2 id="path-title">What happens to one picture.</h2><div><p>Your camera takes about 30 a second. Each one goes through this, on your own device.</p><button class="plain" type="button" data-go="see">Watch it in the demo</button></div></div>
     <ol>
       <li><img src="/home/step-1.webp" width="440" height="660" alt="" loading="lazy" decoding="async"><h3>It’s cleaned up</h3><p>In a dark room it takes out the grain first. If that’s not enough, the coach asks for more light.</p></li>
       <li><img src="/home/step-2.webp" width="440" height="660" alt="" loading="lazy" decoding="async"><h3>Is anyone there?</h3><p>It has to be 70% sure of you for a full second. Until then nothing moves and nothing counts.</p></li>

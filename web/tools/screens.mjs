@@ -1,6 +1,6 @@
 // Takes the README's pictures of the running app, on a computer and on a phone, with the site's own athlete in front of the camera.
 //   node tools/screens.mjs              all of them, about ten minutes without a graphics card
-//   node tools/screens.mjs check past   just those: home, lab, check, results, best, past, phones
+//   node tools/screens.mjs check past   just those: home, lab, check, see, results, best, past, phones
 // The workouts in the past ones are made up.
 import { mkdirSync } from 'node:fs';
 import { app, launch, out, site, studio } from './clock.mjs';
@@ -9,9 +9,9 @@ const wanted = process.argv.slice(2), does = name => !wanted.length || wanted.in
 const COMPUTER = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5 }, PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const server = await site(), [browser, camera] = await Promise.all([launch(), launch()]);
 
-/** Lets time go by until something is true, and then `more` seconds longer. */
+/** Lets time go by until something is true, and then `more` seconds longer. `see` is what the camera sees: a picture, or one for every second. */
 async function until(a, what, { more = 0, rate = 15, see, most = 240 } = {}) {
-  let left = null; for (let i = 0; i < most * rate; i++) { if (see) await a.show(see); await a.step(1000 / rate); if (left === null && await a.page.evaluate(what)) left = Math.round(more * rate); if (left !== null && left-- <= 0) return; }
+  let left = null; for (let i = 0; i < most * rate; i++) { if (see) await a.show(typeof see === 'function' ? await see(i / rate) : see); await a.step(1000 / rate); if (left === null && await a.page.evaluate(what)) left = Math.round(more * rate); if (left !== null && left-- <= 0) return; }
   throw new Error(`it never came to that: ${what}`);
 }
 /** Draws what's there now, twice, because the first drawing decides how sharp the second one is. The app draws at most 60 times a second, so a shorter step wouldn't draw anything. */
@@ -19,10 +19,10 @@ const look = async a => { await a.step(20, true); await a.step(20, true); };
 const save = async (a, name) => { await look(a); await a.page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 82 }); console.log(`${name}.jpg`); };
 
 /** Up to the camera check, when it's nearly sure. */
-async function check(context, room) {
-  const a = await app(browser, server.url, { context, size: [960, 720], saved: { athlete: 'woman' } }), see = await (await studio(camera, server.url, { kg: 0, view: { turn: 18, far: 5.3 } }))(0);
+async function check(context, room, { kg = 0, search = '' } = {}) {
+  const a = await app(browser, server.url, { context, search, size: [960, 720], saved: { athlete: 'woman' } }), film = await studio(camera, server.url, { kg, view: { turn: 18, far: 5.3 } }), see = await film(0);
   await a.page.click('#to-build'); await a.page.click(`[data-to=${room}]`); await a.page.click('[data-id=squat]'); await a.page.click('#next'); await a.show(see); await a.page.waitForTimeout(1500); await a.page.click('#start');
-  await a.until(() => document.body.dataset.phase === 'framing'); await a.page.waitForTimeout(300); await a.freeze(); await until(a, () => Number(document.getElementById('sure').getAttribute('aria-valuenow')) >= 60, { rate: 30, see }); return a;
+  await a.until(() => document.body.dataset.phase === 'framing'); await a.page.waitForTimeout(300); await a.freeze(); await until(a, () => Number(document.getElementById('sure').getAttribute('aria-valuenow')) >= 60, { rate: 30, see }); return { ...a, film, see };
 }
 /** The replay is at the bottom of the rep, where the mistake shows. */
 const low = () => Math.abs(document.getElementById('scrub').value - 480) < 30;
@@ -55,6 +55,11 @@ if (does('lab')) {
   await a.page.evaluate(() => [...document.querySelectorAll('#whatif-tries button')].find(b => b.textContent === 'Hold the knees back').click()); await still(80); await save(a, 'lab'); await a.page.close();
 }
 if (does('check')) { const a = await check(COMPUTER, 'studio'); await save(a, 'check'); await a.page.close(); }
+if (does('see')) { // on the way down into the fourth squat
+  const a = await check(COMPUTER, 'hall', { kg: 60, search: '&see' }), ease = x => (1 - Math.cos(Math.PI * x)) / 2, squats = t => { const s = t % 2.8; return a.film(s < 1.1 ? ease(s / 1.1) : s < 2 ? 1 - ease((s - 1.1) / 0.9) : 0); };
+  await until(a, () => document.body.dataset.phase !== 'framing', { rate: 30, see: a.see, more: 1 }); await until(a, () => document.getElementById('number').textContent === '3', { rate: 30, see: squats, more: 1.5 });
+  await a.page.addStyleTag({ content: '#see .how p:last-child { display: none; }' }); await save(a, 'see'); await a.page.close(); // time stands still between two pictures here, so its speed would mean nothing
+}
 if (does('results')) {
   const a = await app(browser, server.url, { context: COMPUTER, saved: { 'fitform.past': LIGHTER } }); await a.page.click('#to-demo'); await a.freeze();
   await until(a, () => document.body.dataset.view === 'rest', { more: 5 }); await until(a, low); await save(a, 'rest'); await until(a, () => document.body.dataset.view === 'done', { more: 3 }); await until(a, low); await save(a, 'results'); await a.page.close();

@@ -14,6 +14,7 @@ import { Session, type Block, type SessionEvent, type SetSummary, type Why } fro
 import { Shelf } from './engine/shelf';
 import { seen } from './engine/sight';
 import type { Build } from './engine/skeleton';
+import { Strip } from './engine/strip';
 import { talk } from './engine/talk';
 import { LIGHTS, isFault, lightsFor, type LightName, type Lights, type Reason } from './engine/verdict';
 import { Mirror } from './engine/track';
@@ -36,10 +37,11 @@ import { home } from './ui/home';
 import { History } from './ui/history';
 import { copyOf, Past, readCopy, type Row, type Workout } from './ui/past';
 import { picture } from './ui/picture';
-import { around, contain, covered, filled, fitting, Halo, place, points, type Box, type Spot } from './ui/spot';
+import { around, contain, covered, filled, fitting, Halo, place, points, sideways, union, type Box, type Spot } from './ui/spot';
 import type { Readout } from './ui/readout';
 import { make, softEnd } from './ui/pieces';
 import { canFilm, offer } from './ui/share';
+import type { See } from './ui/see';
 import { story } from './ui/story';
 import { keepFree, keepSet, newBests, type Lift } from './ui/progress';
 import { Results, cards, freeCards, lifted, type Card } from './ui/results';
@@ -102,19 +104,30 @@ function seat(b = beat(home.at)): Omit<View, 'x' | 'z'> {
   const shape = innerWidth / innerHeight, last = home.scene === 'last', v = last ? { turn: 24, rise: 8, far: 5.2, look: 0.5 } : b.view;
   return shape < 1 ? { ...v, rise: v.rise + 2, far: v.far * 1.45, aside: 0, up: 0.2 } : { ...v, far: v.far * Math.min(1.5, Math.max(1, 1.45 / shape)), aside: last ? 0.2 : 0.225, up: 0 };
 }
+/** An upright phone, or one on its side. There the panel takes the athlete's place. */
+const phone = () => slim() || onSide();
 /** The words you can read right now, all in one box, with some room around them. */
 function ink(root: Element, gap: number): Box | null {
-  const g = document.createRange(), walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let all: Box | null = null;
-  for (let n; (n = walk.nextNode()); ) { if (!n.nodeValue!.trim() || !n.parentElement!.checkVisibility()) continue; g.selectNode(n); const r = g.getBoundingClientRect(), b = { l: r.left - gap, t: r.top - gap, r: r.right + gap, b: r.bottom + gap }; if (r.width) all = all ? { l: Math.min(all.l, b.l), t: Math.min(all.t, b.t), r: Math.max(all.r, b.r), b: Math.max(all.b, b.b) } : b; }
-  return all;
+  const g = document.createRange(), walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), l: Box[] = [];
+  for (let n; (n = walk.nextNode()); ) { if (!n.nodeValue!.trim() || !n.parentElement!.checkVisibility()) continue; g.selectNode(n); const r = g.getBoundingClientRect(); if (r.width) l.push({ l: r.left - gap, t: r.top - gap, r: r.right + gap, b: r.bottom + gap }); }
+  return union(l);
 }
+/** The boxes of whatever is laid out right now. */
+const boxes = (q: string): Box[] => all(q).filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height).map(({ left: l, top: t, right: r, bottom: b }) => ({ l, t, r, b }));
+/** The small picture, its button and the panel. */
+const CORNER = '#swap, #to-see, #see';
 /** What's on top of the stage during a set. While the blue body is out, the small picture makes way on an upright phone. */
 function covers(): Box[] {
-  const swap = $('swap').getBoundingClientRect(); return [ink(document.querySelector('.live')!, 14), ...[...document.querySelectorAll('.top > *')].map(e => ink(e, 14)), swap.width && !(fix && slim()) ? { l: swap.left - 12, t: swap.top - 12, r: swap.right, b: swap.bottom } : null].filter(b => b !== null);
+  const c = fix && slim() && !panel() ? null : union(boxes(CORNER)); return [ink(document.querySelector('.live')!, 14), ...all('.top > *').map(e => ink(e, 14)), c && { ...c, l: c.l - 12, t: c.t - 12 }].filter(b => b !== null);
 }
 type Seen = Omit<View, 'x' | 'z'>;
 /** Where the athlete's feet are for a view, and how big a metre is there. */
 const stands = ({ far, look, aside, up }: Seen) => { const size = innerHeight / (far * 0.48); return { x: innerWidth * (0.5 + aside), y: innerHeight * (0.5 - up) + look * size, size }; };
+/** The nearest place where nothing covers the athlete, and as big as it goes there. He needs it next to the panel, and on a phone for a jumping jack, or the small picture would hide a hand. The plates are on that side of the bar. */
+function freed(v: Seen, ex: ExerciseId | null, on: Box[]): Seen {
+  const wide = ex === 'jack' ? 0.62 : 0.45, parts = ex && lying(ex) ? [{ l: -1.08, r: 1.08, t: 0.95, b: -0.12 }] : [{ l: -wide, r: wide, t: 1.15, b: -0.08 }, { l: -0.62, r: body.dataset.room === 'hall' ? 0.95 : 0.62, t: ex === 'press' || ex === 'jack' ? 2.5 : 1.94, b: 1.15 }], to = fitting({ l: 0, t: 0, r: innerWidth, b: innerHeight }, on, parts, stands(v));
+  return to ? { ...v, far: innerHeight / to.size / 0.48, aside: to.x / innerWidth - 0.5, up: 0.5 - (to.y - v.look * to.size) / innerHeight } : v;
+}
 /** When the blue body steps out, the two of them get the biggest place where nothing covers either. The three lights come along unless that would make them much smaller. */
 function both(v: Seen, ex: ExerciseId, on: Box[]): Show['pair'] | null {
   const at = stands(v), win = { l: 0, t: 0, r: innerWidth, b: innerHeight }, apart = slim() ? 0.72 : 0.98, wide = ex === 'jack' ? 0.62 : 0.45;
@@ -126,14 +139,39 @@ function both(v: Seen, ex: ExerciseId, on: Box[]): Show['pair'] | null {
 /** Whether all three lights would show. */
 function litUp(v: Seen, on: Box[]) { const { x, y, size } = stands(v), at = lightsAt(v), [l, t, r, b] = [x + at.l * size, y - at.t * size, x + at.r * size, y - at.b * size]; return l > 0 && t > 4 && r < innerWidth && !on.some(c => l < c.r && r > c.l && t < c.b && b > c.t); }
 function aim(quick = false) {
-  if (!show) return; const s = body.dataset.view as Screen, ex = s === 'build' || s === 'pick' ? builder.chosen : s === 'live' || s === 'rest' ? exercise() : s === 'past' ? watched?.ex ?? null : s === 'done' && finished && picked ? ('sets' in finished ? finished.sets : finished.frees)[picked.set]?.exercise ?? null : null, v = s === 'hello' ? seat() : view(s, ex);
-  const on = s === 'live' && body.dataset.big === 'athlete' ? covers() : null, two = on && fix && ex ? both(v, ex, on) : null; show.pair = two ?? (slim() ? { apart: 0.72, aside: -0.05, far: 1.22, up: 0 } : { apart: 0.98, aside: -0.1, far: 1.16, up: 0 });
+  if (!show) return; const s = body.dataset.view as Screen, ex = s === 'build' || s === 'pick' ? builder.chosen : s === 'live' || s === 'rest' ? exercise() : s === 'past' ? watched?.ex ?? null : s === 'done' && finished && picked ? ('sets' in finished ? finished.sets : finished.frees)[picked.set]?.exercise ?? null : null, on = s === 'live' && body.dataset.big === 'athlete' ? covers() : null; let v = s === 'hello' ? seat() : view(s, ex); if (on && (panel() || (slim() && ex === 'jack'))) v = freed(v, ex, on);
+  const two = on && fix && ex ? both(v, ex, on) : null; show.pair = two ?? (slim() ? { apart: 0.72, aside: -0.05, far: 1.22, up: 0 } : { apart: 0.98, aside: -0.1, far: 1.16, up: 0 });
   show.stage.hang(!on || litUp(two ? { ...v, far: v.far * two.far, aside: v.aside + two.aside, up: v.up + two.up } : v, on), quick); show.view(v, quick);
 }
-function go(screen: Screen) { body.dataset.view = screen; aim(); fit(); }
+function go(screen: Screen) { body.dataset.view = screen; lay(); aim(); fit(); }
 function fit() {
-  spots = null; const r = stageEl.getBoundingClientRect(), v = body.dataset.view!, words = v === 'hello' ? null : document.querySelector(`:is(.build, .sheet)[data-in="${v}"]`); if (r.width && r.height) show?.resize(r.width, r.height);
+  lay(); spots = null; const r = stageEl.getBoundingClientRect(), v = body.dataset.view!, words = v === 'hello' ? null : document.querySelector(`:is(.build, .sheet)[data-in="${v}"]`); if (r.width && r.height) show?.resize(r.width, r.height);
   if (show && v !== 'hello') show.stage.quiet = slim() ? 0 : words ? words.getBoundingClientRect().right / innerWidth + (onSide() ? 0.1 : 0.06) : onSide() ? 0.6 : 0.34; // nothing lights up behind the words
+}
+
+/* What it sees */
+
+const strip = new Strip(); let see: See | null = null, seeing = false, fine = 1, spare = { at: '', top: 0 }; // how many of the camera's pixels go into one of the window's, and on a phone the least room the words left it in this set
+/** The panel with what the tracker finds and what the coach makes of it, while it's open. */
+const panel = () => (body.hasAttribute('data-see') ? see!.el : null);
+/** Opens or closes it. Its code only loads once somebody wants it. */
+async function sees(on: boolean) {
+  seeing = on;
+  if (on && !see) {
+    try { const { See } = await import('./ui/see'); if (!see) { see = new See(strip, $('camera-box')); $('to-see').after(see.el); new ResizeObserver(() => { spots = null; lay(); aim(); }).observe(see.el); } } catch (e) { console.error(e); seeing = false; note('That didn’t load. Check your connection and try again.'); }
+    if (!seeing) return; // or somebody changed their mind
+  }
+  const [long, short] = $('to-see').children; long.textContent = on ? 'Hide what it sees' : 'See what it sees'; short.textContent = on ? 'Hide' : 'What it sees';
+  if (on && phone() && body.dataset.big === 'camera' && !body.hasAttribute('data-steps')) { swapped = false; body.dataset.big = 'athlete'; } // there's only room for one of them
+  inset(); aim();
+}
+/** Opens the panel where there's a place for it, and puts the camera's picture into it, all of the picture and as big as it goes. */
+function lay() {
+  const { view: at, phase, big } = body.dataset, camera = big === 'camera'; body.toggleAttribute('data-see', seeing && !!see && at === 'live' && phase !== 'loading' && !(phone() && camera)); if (!panel()) { spare.at = ''; return; }
+  const words = document.querySelector('.live')!.getBoundingClientRect(), win = `${innerWidth} ${innerHeight}`; spare = { at: win, top: win === spare.at ? Math.min(spare.top, words.top) : words.top }; // it doesn't grow again when the words get fewer, or it would go up and down all the time
+  body.style.setProperty('--see-b', `${Math.round(spare.top + 46)}px`); body.style.setProperty('--see-l', `${Math.round(words.right + 18)}px`); // on phones, down to the words or next to them
+  const r = (camera ? $('camera-box') : see!.slot).getBoundingClientRect(), p = contain(r.width, r.height, canvas.width / canvas.height, 50, 50); fine = canvas.width / (p.r - p.l || 1);
+  if (camera) body.style.setProperty('--pos', sideways(r.width, r.height, canvas.width / canvas.height, see!.el.getBoundingClientRect().left).toFixed(3)); else for (const [k, v] of Object.entries({ x: r.left + p.l, y: r.top + p.t, w: p.r - p.l, h: p.b - p.t })) body.style.setProperty(`--at-${k}`, `${v.toFixed(1)}px`);
 }
 
 function room(to: Room, quick = calm) {
@@ -233,7 +271,7 @@ const CAMERA: Camera = { yaw: 12, width: 640, height: 480 };
 async function begin(what: Kind, demo: boolean) {
   const from = at.s === 'live' ? 'build' : at.s;
   const mine = ++attempt;
-  stopAll(); note(''); kind = what; isDemo = demo;
+  stopAll(); strip.clear(); note(''); kind = what; isDemo = demo;
   player = speaker(); player.mode = mode; swapped = freeHeld = false; raised.reset();
   const ready = player.unlock(), plan = demo ? DEMO.plan.map(b => ({ ...b })) : builder.workout, cut = body.dataset.view === 'hello' && home.scene !== 'rep', late = !show;
   offHome(); room(demo ? (what === 'workout' ? 'hall' : 'studio') : builder.room, cut || calm);
@@ -259,8 +297,8 @@ async function begin(what: Kind, demo: boolean) {
     eyes = new Eyes(); mirror = show ? new Mirror(cast) : null; moments = []; shelf.clear(); finished = picked = null; bid(); $('words').textContent = '';
     const start = performance.now() / 1000;
     if (what === 'workout') { session = new Session(plan, null); live(); }
-    else { free = new FreePlay(); body.dataset.phase = 'ready'; if (mirror) show?.copy(mirror, null, { how: 'none', kg: 0 }); aim(); lamps(); board(); }
-    if (tracker) stop = watch(video, tracker, onFrame, e => { console.error(e); stash(); back(); note('The body tracker stopped. Reload the page and start again.'); });
+    else { free = new FreePlay(); body.dataset.phase = 'ready'; if (mirror) show?.copy(mirror, null, { how: 'none', kg: 0 }); fit(); aim(); lamps(); board(); }
+    if (tracker) stop = watch(video, tracker, onFrame, e => { console.error(e); stash(); back(); note('The body tracker stopped. Reload the page and start again.'); }, () => !!panel() && body.dataset.big === 'athlete');
     else {
       sized(CAMERA.width, CAMERA.height);
       const lifter = session && new DrawnLifter(session, DEMO.sets, CAMERA);
@@ -373,14 +411,14 @@ function hand(f: Frame | null) {
 
 const halo = new Halo(), haloEl = document.querySelector<SVGSVGElement>('#halo')!; /** Where the ring is going. */ let goal: { at: Spot; fill: number; empty: boolean } | null = null; /** While it's closing around you. */ let closing = false;
 /** Where the camera picture is in the window, what's on top of it, and where that leaves you to stand. Measured again when something moves. */
-let spots: { pic: Box; small?: Box; stand: Spot } | null = null;
+let spots: { pic: Box; small: Box | null; stand: Spot } | null = null;
 function stand(floor: boolean) {
   if (spots) return spots;
-  const on = (q: string) => [...document.querySelectorAll(q)].filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height).map(({ left: l, top: t, right: r, bottom: b }) => ({ l, t, r, b })), words = on('.live > *'), small = on('#swap'), box = $('camera-box').getBoundingClientRect(), [px, py] = getComputedStyle(canvas).objectPosition.split(' ').map(parseFloat);
-  const pic = contain(box.width, box.height, canvas.width / canvas.height, px, py), covers = [...on('.top > *'), ...small, ...(words.length ? [{ l: Math.min(...words.map(w => w.l)), t: Math.min(...words.map(w => w.t)), r: Math.max(...words.map(w => w.r)), b: Math.max(...words.map(w => w.b)) }] : [])];
-  return (spots = { pic, small: small[0], stand: place(pic, covers, floor) });
+  const words = union(boxes('.live > *')), small = union(boxes(CORNER)), box = $('camera-box').getBoundingClientRect(), [px, py] = getComputedStyle(canvas).objectPosition.split(' ').map(parseFloat);
+  const pic = contain(box.width, box.height, canvas.width / canvas.height, px, py), covers = [...boxes('.top > *'), small, words].filter(b => b !== null);
+  return (spots = { pic, small, stand: place(pic, covers, floor) });
 }
-new ResizeObserver(() => { spots = null; }).observe(document.querySelector('.live')!); // its words change
+new ResizeObserver(() => { spots = null; if (panel() && phone()) fit(); }).observe(document.querySelector('.live')!); // its words change
 let asks: Need | null | undefined, sights = new Map<Part, Settled<boolean>>(), lit = new Settled<ReturnType<typeof lamp>>(undefined, 0.6);
 /** Ticks off what the camera sees, and moves the ring. */
 function checking(f: Frame | null, light: Reading | null, t: number) {
@@ -419,7 +457,7 @@ function live() {
 
 /** How big the camera's pictures are. The page has to make room again when their shape changes. That takes a moment, so it's done before the first one arrives. */
 function sized(w: number, h: number) { if (!w || !h || (canvas.width === w && canvas.height === h)) return; const same = canvas.width * h === canvas.height * w; canvas.width = w; canvas.height = h; if (!same) inset(); }
-function onFrame(raw: Frame | null, now: number, shot?: Shot, took = 0, light: Reading | null = null) {
+function onFrame(raw: Frame | null, now: number, shot?: Shot, took = 0, light: Reading | null = null, clean?: Shot) {
   const { person } = eyes; if (raw && shot && person.state === 'sure') raw = hands.apply(raw, shot, took);
   readout?.tracked(raw, now, took, shot ? [shot.width, shot.height] : [CAMERA.width, CAMERA.height], person, light);
   if (shot) sized(shot.width, shot.height); // it changes when a phone is turned
@@ -432,9 +470,11 @@ function onFrame(raw: Frame | null, now: number, shot?: Shot, took = 0, light: R
   if (person.state !== was) tell({ type: 'person', state: person.state });
   if (copy) missed = now; else if (mirror && now - missed > 1500 && mirror.frame) mirror.idle();
   if (copy && mirror) { mirror.update(f!); const m = Show.moment(mirror, f!.t); /* reps are timed by their pictures, so the film is too */ if (m && (free || session?.phase === 'set')) { moments.push(m); if (moments.length > 5400) moments.shift(); } }
-  if (session) handle(session.tick(t, f, why), now); else if (free && !freeHeld) played(free.tick(t, f, why), now);
+  const began = performance.now(), set = session?.tick(t, f, why), loose = !session && free && !freeHeld ? free.tick(t, f, why) : null, reps = performance.now() - began; if (set) handle(set, now); else if (loose) played(loose, now);
   if (shot) hand(f); const check = !!session && !isDemo && (session.phase === 'framing' || closing); if (check) checking(raw, light, now / 1000); else if (goal) { goal = null; halo.clear(haloEl); }
-  if (body.dataset.view === 'live') picture(ctx, f ?? (person.sure > 0.15 ? raw : null), shot, fix?.fault ?? null, clear);
+  const said = session?.counter?.said, all = panel() ? { fine, clean } : undefined; if (said) strip.add(said.t, said.far); else if (free?.set && f) strip.add(f.t, free.progress);
+  if (all) see!.tell(now, { person, light, ex: check ? undefined : ex?.id ?? null, on: said?.on ?? null, needs: session?.counter?.needs ?? 0, body: shot ? took : null, reps, chip: tracking?.chip, halves: !!clean });
+  if (body.dataset.view === 'live') picture(ctx, f ?? (all || person.sure > 0.15 ? raw : null), shot, fix?.fault ?? null, clear, all);
   // How far into the rep you are squashes the number. While you rest it's a clock, and that keeps its shape.
   if (session && session.phase !== 'rest' && ex && f && clear && !ex.timed) bent = Math.min(1, Math.max(0, (measure(f.world)[ex.drive] - ex.rest) / (ex.full - ex.rest))); else bent = free ? Math.min(1, Math.max(0, free.progress)) : 0;
   if (fix && session && fix.exercise === session.current.exercise && session.counter?.moving && (session.counter.extreme - fix.rep.extreme) * EXERCISES[fix.exercise].dir > 0) fix.rep.extreme = session.counter.extreme;
@@ -453,7 +493,7 @@ function handle(events: SessionEvent[], since: number) {
     if (e.type === 'say') { say(e.line, e.urgent, since); if (e.urgent && e.line.startsWith('count')) spring(); }
     if (e.type === 'pause') held(e.why);
     if (e.type === 'rep') {
-      call(e.rep.full, e.lights);
+      call(e.rep.full, e.lights); strip.mark(e.rep.start, e.rep.end, e.rep.full ? e.reps : null); if (panel() && e.rep.full && e.reps === 10) aim(); // two digits need more room
       amiss(e.sure[0] ? { fault: e.sure[0], exercise: s.current.exercise, rep: { ...e.rep }, usual: s.usual } : null); if (!e.sure[0] && e.why[0]) wrong(e.why[0]);
     }
     if (e.type === 'tip') { bid('Good reps.', 'Take a little longer on the way down.'); setTimeout(() => { if (session === s && s.phase === 'set') bid(); }, 4500); }
@@ -533,7 +573,7 @@ function played(events: PlayEvent[], since: number) {
     if (e.type === 'legs') $('sight').hidden = e.seen;
     if (e.type === 'maybe') bid('That looks like two.', 'One more and I have it.'); if (e.type === 'mistaken') bid(...(free!.set ? MORE : START));
     if (e.type === 'movement') { body.dataset.phase = 'set'; $('what').textContent = e.set.name; if (mirror) show?.copy(mirror, e.set.exercise, { how: 'none', kg: 0 }); aim(); }
-    if (e.type === 'rep') { body.dataset.phase = 'set'; bid(); spring(); best(e.compared); keep(free!.set!); }
+    if (e.type === 'rep') { body.dataset.phase = 'set'; bid(); spring(); best(e.compared); keep(free!.set!); const r = free!.set!.reps[e.reps - 1]; strip.mark(r.start, r.end, e.reps); }
     if (e.type === 'rest') { body.dataset.phase = 'ready'; bid(...MORE); }
   }
 }
@@ -688,7 +728,7 @@ if (canKeep()) for (const b of document.querySelectorAll<HTMLElement>('.offline'
 home.attach((to, from) => {
   if (to === 'top') return void leave('hello', true);
   by = all('[data-go]').indexOf(from);
-  if (to === 'build') visit('pick'); else if (to === 'past') visit('past'); else if (to === 'demo') void begin('workout', true); else if (to === 'free') void begin('free', false);
+  if (to === 'build') visit('pick'); else if (to === 'past') visit('past'); else if (to === 'demo' || to === 'see') { if (to === 'see') void sees(true); void begin('workout', true); } else if (to === 'free') void begin('free', false);
   else if (to === 'repeat') { if (past.last) repeat(past.last); }
   else { const [r, ex] = to.split(' ') as [Room, ExerciseId], undo = switching(r); builder.choose(r, ex); visit('build'); undo(); }
 });
@@ -702,7 +742,7 @@ click('anyway', () => { if (session && stop) { const now = performance.now(); ey
 click('skip', () => { if (session && stop) { const now = performance.now(); player?.hush(); handle(session.skip(clockAt(now)), now); $('what').focus({ preventScroll: true }); } });
 click('more', () => { if (session?.phase === 'rest') { session.moreRest(15); say('rest.more'); } }); click('lighter', () => heavier(-1)); click('more-kg', () => heavier(1));
 click('play', () => playing(!show?.playing));
-click('swap', () => { swapped = true; enlarge(body.dataset.big === 'camera' ? 'athlete' : 'camera'); });
+click('swap', () => { swapped = true; enlarge(body.dataset.big === 'camera' ? 'athlete' : 'camera'); }); click('to-see', () => void sees(!seeing));
 $<HTMLSelectElement>('coach').onchange = e => coach((e.target as HTMLSelectElement).value as Mode);
 for (const b of all('[data-coach]')) b.onclick = () => coach(b.dataset.coach as Mode);
 for (const b of all('[data-look]')) b.onclick = () => look((chosen = b.dataset.look as Angle));
@@ -725,7 +765,7 @@ coach(mode); been();
 
 /* Setting the stage */
 
-const running60 = (f: (dt: number, took: number) => void, most = 0.1) => { let was = performance.now(); eachFrame(now => { if (now - was < 10.5) return; /* fast screens ask for 120 a second, and 60 is plenty */ const took = (now - was) / 1000, dt = Math.min(most, took); was = now; f(dt, took); if ((session || free) && !body.dataset.held) numbers(Math.min(dt, 0.04), dt); }); };
+const running60 = (f: (dt: number, took: number) => void, most = 0.1) => { let was = performance.now(); eachFrame(now => { if (now - was < 10.5) return; /* fast screens ask for 120 a second, and 60 is plenty */ const took = (now - was) / 1000, dt = Math.min(most, took); was = now; f(dt, took); if ((session || free) && !body.dataset.held) numbers(Math.min(dt, 0.04), dt); if (panel()) see!.draw(now / 1000, calm); }); };
 /** Puts the athlete on the platform. Without 3D, everything else still works. */
 async function raise() {
   room('hall', true); builder.enter('hall');
@@ -734,7 +774,7 @@ async function raise() {
   show.onReplay = k => { scrub.value = String(Math.round(k * 1000)); track(k); }; follow = new Follow(show);
   show.room(body.dataset.room as Room, true); fit(); aim(true);
   if (body.dataset.view === 'hello') show.perform('squat', SQUAT, LOW); else if (!running()) pose(); // somebody was quicker than the athlete
-  home.drive(); running60((dt, took) => { readout?.drawn(performance.now()); if (filming) return; if (body.dataset.view === 'hello') onHome(dt, took); else show!.tick(dt, took); });
+  home.drive(); running60((dt, took) => { readout?.drawn(performance.now()); if (filming) return; if (body.dataset.view === 'hello') onHome(dt, took); else if (!(panel() && phone())) /* the panel is in front of him there */ show!.tick(dt, took); });
 }
 /** The first visit's opening: the bar drops onto the headline. Scrolling hurries it along, and Escape ends it. */
 async function open() {
@@ -750,7 +790,7 @@ async function keepIt() {
   try { await keepPage(); if (wish.on && net?.type !== 'cellular') await (await import('./ui/keep')).catchUp(); } catch (e) { console.warn('for next time:', e); }
 }
 const idle = (f: () => void) => { if ('requestIdleCallback' in window) requestIdleCallback(f, { timeout: 5000 }); else setTimeout(f, 1500); };
-const up = raise();
+const up = raise(); if (params.has('see')) void sees(true);
 void up.then(open).then(() => {
   tell({ type: 'open' });
   idle(async () => { await show?.prepare(); for (const r of ['hall', 'studio'] as Room[]) await show?.stage.prepare(r); await keepIt(); }); // the blue body, then the other room, so nothing has to wait for them

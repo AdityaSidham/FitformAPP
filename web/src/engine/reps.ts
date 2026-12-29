@@ -72,6 +72,8 @@ export class RepCounter {
   home: number;
   /** How far into a rep you are: 0 at the start, 1 at the far end. */
   progress = 0;
+  /** What it went by last: how far into a rep you were at a moment, and how sure the network was that it's this exercise. An exercise the network never learned goes by the joint, and has no `on`. */
+  said: { t: number; far: number; on: number | null } | null = null;
   private net: RepNets | null; private out = -1; private pulse: Pulse; private looker = new Looker();
   private doing: { t: number; on: number }[] = [];
   private past: Seen[] = []; private standing: Seen[] = [];
@@ -86,6 +88,8 @@ export class RepCounter {
   }
 
   get moving() { return this.pulse.moving; }
+  /** How sure the network has to be over a whole rep before that counts. */
+  get needs() { return this.under(this.last) ? TUNING.going : TUNING.doing; }
   /** The furthest the joint has gone in the rep in progress. */
   get extreme() { return this.moving ? this.far : NaN; }
   /** Is angle `a` at or past `b` in the working direction? */
@@ -110,9 +114,9 @@ export class RepCounter {
     // When you vanish for a moment, it's better to wait than to believe where the tracker puts you.
     if (sure > 0.3) this.sight = t;
     if (this.net) {
-      if (sure > 0.3 || t - this.sight > 0.5) for (const r of this.net.read(t, this.looker.read(f))) { this.doing.push({ t: r.t, on: r.on[this.out] }); pulses.push(...this.pulse.update(r.t, r.far[this.out])); }
+      if (sure > 0.3 || t - this.sight > 0.5) for (const r of this.net.read(t, this.looker.read(f))) { this.said = { t: r.t, far: r.far[this.out], on: r.on[this.out] }; this.doing.push({ t: r.t, on: r.on[this.out] }); pulses.push(...this.pulse.update(r.t, r.far[this.out])); }
       while (this.doing.length && this.doing[0].t < t - 14) this.doing.shift();
-    } else pulses = this.pulse.update(t, fits ? clamp((m[ex.drive] - this.home) / (ex.full - this.home), -0.3, 1.3) : null);
+    } else { const k = fits ? clamp((m[ex.drive] - this.home) / (ex.full - this.home), -0.3, 1.3) : null; if (k !== null) this.said = { t, far: clamp(k, 0, 1), on: null }; pulses = this.pulse.update(t, k); }
     this.progress = clamp(this.pulse.value || 0, 0, 1);
 
     if (this.done && clear) this.finish(t, m);
@@ -243,5 +247,5 @@ export class RepCounter {
   /** Hands over a rep that's still settling, for when the set ends. */
   flush(): RepEvent[] { const out: RepEvent[] = []; this.land(this.last, out); this.close(out); return out; }
 
-  reset() { this.past = []; this.coming = undefined; this.fit = Infinity; this.angle = NaN; this.pulse.forget(); this.net?.forget(); this.doing = []; this.looker = new Looker(); }
+  reset() { this.said = null; this.past = []; this.coming = undefined; this.fit = Infinity; this.angle = NaN; this.pulse.forget(); this.net?.forget(); this.doing = []; this.looker = new Looker(); }
 }

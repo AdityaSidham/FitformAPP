@@ -30,12 +30,16 @@ export class Person {
   /** How far along it is with making sure, from 0 to 1. */
   sure = 0;
   doubt: Doubt | null = 'nobody';
+  /** How certain the tracker is of your shoulders and hips in the latest picture, from 0 to 1. */
+  certain = 0;
   /** The time of the latest picture. */
   at = 0;
   /** You told it to carry on whatever it sees, so it doesn't let go. */
   trusting = false;
   private from = 0; private place: Place | null = null; private placed = -Infinity; private there = -Infinity; private before: Place | null = null; private together = 0; private begun = false;
 
+  /** How certain that has to be right now. */
+  get needs() { return this.state === 'sure' ? PERSON.keep : PERSON.find; }
   /** Seconds it has been looking for you. */
   get waited() { return this.state === 'sure' ? 0 : this.at - this.from; }
 
@@ -43,7 +47,8 @@ export class Person {
    *  one picture is only good enough to count from: the athlete shouldn't copy it. */
   check(t: number, f: Frame | null): Frame | null {
     if (!this.begun) this.from = t; const dt = this.begun ? Math.min(0.1, Math.max(0, t - this.at)) : 0; this.at = t; this.begun = true;
-    const have = this.state === 'sure', why = f ? doubtful(f, have ? PERSON.keep : PERSON.find, PERSON.head[+have]) : 'nobody', now = f && !why ? whereabouts(f) : null;
+    this.certain = f ? certainty(f) : 0;
+    const have = this.state === 'sure', why = f ? doubtful(f, this.certain, this.needs, PERSON.head[+have]) : 'nobody', now = f && !why ? whereabouts(f) : null;
     const flows = !!now && !!this.before && reachable(this.before, now, dt); this.before = now; this.together = flows ? this.together + dt : 0;
     if (have) {
       if (now && (!this.place || reachable(this.place, now, Math.min(0.15, Math.max(0, t - this.placed))) || this.together >= PERSON.settle)) { this.doubt = null; return this.keep(t, now, f!); }
@@ -65,9 +70,10 @@ export class Person {
 const PAIRS = [[11, 12], [23, 24]], FACE = [0, 7, 8];
 /** Whether the hips are below the edge of the picture, as they are when you sit close to a laptop. */
 function hipless(f: Frame): boolean { return !!f.size && [23, 24].every(i => f.image[i].y > f.size![1] * 0.99); }
-function doubtful(f: Frame, clear: number, head: number): Doubt | null {
+/** As certain as the shoulder or hip it sees worst. */
+function certainty(f: Frame): number { return Math.min(...PAIRS[0].map(i => seen(f, i)), ...(hipless(f) ? [Math.max(...FACE.map(i => seen(f, i)))] : PAIRS[1].map(i => seen(f, i)))); }
+function doubtful(f: Frame, certain: number, clear: number, head: number): Doubt | null {
   const w = f.world, low = hipless(f), up = sub(mid(w[11], w[12]), mid(w[23], w[24])), long = len(up);
-  const certain = Math.min(...PAIRS[0].map(i => seen(f, i)), ...(low ? [Math.max(...FACE.map(i => seen(f, i)))] : PAIRS[1].map(i => seen(f, i))));
   if (certain < clear) return 'unsure';
   if (low) return Math.min(f.image[7].y, f.image[8].y) < Math.max(f.image[11].y, f.image[12].y) ? null : 'odd'; // a head belongs above its shoulders
   const size = PARTS.reduce((s, [a, b, c, d, usual]) => s + Math.max(gap(w, a, b), gap(w, c, d)) / usual, long / TRUNK) / (PARTS.length + 1);

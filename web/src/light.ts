@@ -93,6 +93,8 @@ type Picture = ImageBitmap | HTMLCanvasElement | OffscreenCanvas;
 export class Lens {
   readonly light = new Light();
   private ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null; private due = -Infinity;
+  /** What the tracker got to see instead of the last picture, if that needed cleaning. */
+  get cleaned() { return this.light.cleaning ? this.ctx!.canvas : null; }
   through(shot: Picture, at: number): Picture {
     const { light } = this; if (!light.cleaning && at < this.due) return shot;
     const shrink = Math.min(1, LONG / Math.max(shot.width, shot.height)), w = Math.round(shot.width * shrink), h = Math.round(shot.height * shrink);

@@ -144,7 +144,7 @@ body[data-view='hello'][data-over='dark'] .top { background: var(--rubber); }
 @media (prefers-reduced-motion: no-preference) { .board .lights i { opacity: 0.14; } .board.in .lights i { opacity: 1; transition: opacity 0.18s calc(var(--i) * 9ms); } }
 
 /* One picture, six times. */
-.path { padding-top: 0; } .path .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 18px 40px; } .path .head p { max-width: 34ch; }
+.path { padding-top: 0; } .path .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 18px 40px; } .path .head p { max-width: 34ch; } .path .plain { margin-top: 6px; }
 .path ol { list-style: none; padding: 0; margin: 44px calc(var(--pad) * -1) 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 0 2px; } .path img { display: block; width: 100%; height: auto; }
 .path h3 { font: 750 20px/1.15 var(--show); letter-spacing: -0.01em; margin: 18px 14px 0; } .path li p { font-size: 16px; color: var(--soft); margin: 8px 14px 0; max-width: 30ch; } .path li:first-child :is(h3, p) { margin-left: var(--pad); } .path li:last-child :is(h3, p) { margin-right: var(--pad); }
 

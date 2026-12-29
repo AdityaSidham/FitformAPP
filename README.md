@@ -38,6 +38,7 @@ Prop up a laptop or phone, step back, and train. A 3D athlete does what you do. 
 <p align="center"><sub>The app at work, with its own tracking, counting and corrections. FitForm's 3D athlete stands in front of the camera here, so no real person had to be filmed.</sub></p>
 
 - **Sure before it starts.** Nothing moves and nothing counts until it has been 70% sure of a person for a full second. A dark picture gets cleaned up first, and if that isn't enough, the coach asks for a lamp.
+- **See what it sees.** One button opens a panel next to the athlete. It shows all 33 points on your picture, how sure it is of you and of the exercise, the light, the speed, and a moving line of every rep. [Open the demo with it](https://adityasidham.github.io/FitformAPP/?demo&see), no camera needed.
 - **A camera check that helps.** A ring fills as it gets sure of you, and the coach says which way to move. If your legs go out of view later, a squat pauses and tells you, while a shoulder press keeps counting.
 - **A right way that fits you.** The blue body is built from your own pose and proportions, not a stock animation. The view swings to the angle that shows the mistake best.
 - **Three lights for every rep.** Depth, form and control, like the three referees at a lifting meet. White is good and red is a mistake. Dark means the camera couldn't tell, and FitForm says so instead of guessing.
@@ -62,6 +63,12 @@ Prop up a laptop or phone, step back, and train. A 3D athlete does what you do. 
 </p>
 
 <p align="center"><sub>The squat lab. The further a joint is from the upright line, the harder it works.</sub></p>
+
+<p align="center">
+  <img src=".github/readme/see.jpg" alt="A set of squats with the panel open. On the left, the 3D athlete with a barbell and a big three. On the right, the camera picture with a mint point on every joint. Under it are two meters, one for how sure it is of a person and one for how sure it is of squats, and a line that dips three times, with a number at the bottom of every dip" width="100%">
+</p>
+
+<p align="center"><sub>What it sees. The brighter a point, the surer the tracker. The line is what the rep network makes of it, with a number for every rep that counted.</sub></p>
 
 <p align="center">
   <img src=".github/readme/best.jpg" alt="The rest screen. The last squat of a set plays next to the best one, a blue body that goes deeper. Two lines in the air show the way the bar went, white for this rep and blue for the best one" width="100%">
@@ -159,6 +166,8 @@ Everything runs in your browser. There is no server. The trackers work in the ba
 **Counting without knowing the exercise.** Free mode turns each frame into joint angles and finds the combination that's repeating. A rep counts only if the whole body follows the same path as the ones before, so most fidgeting doesn't.
 
 **The benefit of the doubt.** On a slow machine, the bottom of a fast squat falls between two camera frames. FitForm works out how much further you could have gone in that gap, and doesn't call a rep shallow unless it's sure.
+
+**You can watch it think.** See what it sees shows the numbers the app is working with right now: how sure the tracker is of every point, and what the rep network says. In a dark room you get the camera's picture next to the cleaned one. A test makes sure the open panel costs the tracker less than 5% of its speed.
 
 **The squat lab is plain physics.** Nothing in it was trained. Somebody of average size has to stay in balance over the middle of their feet, bar included. The load on a joint is then the weight above it, times how far that weight is from the joint. It's an estimate for holding still, and not medical advice.
 

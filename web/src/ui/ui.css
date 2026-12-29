@@ -27,9 +27,9 @@ body[data-view='live'][data-big='camera'] #camera {
   mask-image: linear-gradient(90deg, #0000 var(--x), #000a calc(var(--x) + var(--fx) * 0.5), #000 calc(var(--x) + var(--fx))), linear-gradient(#0000 var(--y), #000 calc(var(--y) + var(--fy)), #000 calc(100% - var(--y) - var(--fy)), #0000 calc(100% - var(--y)));
 }
 body { --words: clamp(400px, 46vw, 560px); } body[data-view='rest'] { --words: min(470px, 52vw); }
-body[data-view='live'], body[data-view='rest'] { --in-w: clamp(150px, 19vw, 270px); --in-h: calc(var(--in-w) * 0.75); }
+body[data-view='live'], body[data-view='rest'] { --in-w: clamp(150px, 19vw, 270px); --in-h: calc(var(--in-w) * 0.75); --bar: 44px; }
 body[data-view='live'] #camera-box, body[data-view='live'] #swap { display: block; }
-body[data-view='live'][data-big='athlete'] #camera-box, body[data-view='live'][data-big='camera'] #stage, #swap { inset: auto var(--pad) var(--pad) auto; width: var(--in-w); height: var(--in-h); border-radius: 6px; overflow: hidden; }
+body[data-view='live'][data-big='athlete'] #camera-box, body[data-view='live'][data-big='camera'] #stage, #swap { inset: auto var(--pad) calc(var(--pad) + var(--bar)) auto; width: var(--in-w); height: var(--in-h); border-radius: 6px 6px 0 0; overflow: hidden; }
 body[data-view='live'][data-big='camera'] #stage { z-index: 1; }
 body[data-view='live'][data-big='camera'] { --ink: var(--chalk); --soft: #ccd3d5; --veil: 20 25 28; --good: #a9caff; --bad: #ff7a80; --line: rgb(233 237 236 / 0.35); }
 body[data-view='live'][data-big='camera'] #camera-box { background: rgb(20 25 28); }
@@ -38,13 +38,17 @@ body[data-view='live'][data-big='camera'] #camera-box::after { content: ''; posi
 #halo { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; display: none; }
 body[data-view='live'][data-big='camera']:is([data-phase='framing'], [data-phase='ready']) #halo { display: block; }
 /* You're standing behind the small picture, so it makes way. */
-body[data-clear][data-view='live'][data-big='camera']:is([data-phase='framing'], [data-phase='ready']) :is(#stage, #swap) { visibility: hidden; opacity: 0; }
-@media (prefers-reduced-motion: no-preference) { body[data-view='live'][data-big='camera'] :is(#stage, #swap) { transition: opacity 0.3s, visibility 0.3s; } }
+body[data-clear][data-view='live'][data-big='camera']:is([data-phase='framing'], [data-phase='ready']) :is(#stage, #swap, #to-see) { visibility: hidden; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { body[data-view='live'][data-big='camera'] :is(#stage, #swap, #to-see) { transition: opacity 0.3s, visibility 0.3s; } }
 #halo path { fill: none; stroke: rgb(20 25 28 / 0.4); stroke-width: 9; } #halo path:nth-child(2) { stroke: rgb(233 237 236 / 0.82); stroke-width: 4; } #halo[data-empty] path:nth-child(-n + 2) { stroke-dasharray: 26 15; }
 #halo path:nth-child(n + 3) { stroke-width: 16; stroke-linecap: round; stroke-dasharray: var(--fill) 1; } #halo path:last-child { stroke: var(--chalk); stroke-width: 10; } #halo[data-none] path:nth-child(n + 3) { display: none; }
 @media (prefers-reduced-motion: no-preference) { #halo[data-full] path:last-child { animation: shut 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); } } @keyframes shut { 30% { stroke-width: 18; } }
 #swap { position: fixed; z-index: 3; display: none; align-items: end; justify-content: start; font-size: 0; box-shadow: inset 0 0 0 2px rgb(233 237 236 / 0.55); }
 #swap::after { content: 'Swap'; position: absolute; left: 10px; bottom: 8px; font: 600 15px/1 var(--read); color: #fff; text-shadow: 0 1px 4px #000; }
+/* Under it, the way into the panel with everything behind it (see.css). */
+#to-see { position: fixed; z-index: 3; display: none; inset: auto var(--pad) var(--pad) auto; width: var(--in-w); min-width: max-content; height: 44px; padding: 0 12px; text-align: left; font-weight: 600; white-space: nowrap; color: var(--chalk); background: rgb(23 28 31 / 0.94); border-radius: 0 0 6px 6px; }
+#to-see:hover span { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; } #to-see span + span { display: none; } #to-see:focus-visible { outline-color: var(--chalk); outline-offset: -5px; }
+body[data-view='live'] #to-see { display: block; }
 
 .top { position: fixed; inset: 0 0 auto; padding: calc(var(--pad) * 0.7) var(--pad); display: flex; gap: 20px; justify-content: space-between; align-items: center; z-index: 4; pointer-events: none; }
 .top > * { pointer-events: auto; }
@@ -65,6 +69,7 @@ body[data-steps] .steps { display: flex; }
 .steps li::before { content: counter(step); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid currentColor; font: 700 15px/1 var(--read); }
 .steps [aria-current] { color: var(--ink); font-weight: 650; } .steps [aria-current]::before { background: var(--ink); color: rgb(var(--veil)); border-color: var(--ink); }
 .steps [data-over]::before { content: '\2713'; }
+@media (max-width: 980px) { body[data-steps][data-view='live'] .steps { white-space: nowrap; } body[data-steps][data-view='live'] .steps li:not([aria-current]) { font-size: 0; gap: 0; } } /* next to the coach's menu there's only room for the name of the step you're at */
 .tools { display: none; align-items: center; gap: 24px; background: rgb(var(--veil) / 0.95); border-radius: 6px; padding: 0 14px; }
 .tools > button { min-height: 44px; font-weight: 600; }
 .coach { display: flex; align-items: center; gap: 8px; color: var(--soft); }
@@ -137,7 +142,7 @@ body[data-view='pick'] [data-in~='pick'], body[data-view='past'] [data-in~='past
 body[data-phase='framing'][data-steps] .live { width: min(600px, 47vw); } body[data-phase='framing'] #hint { font-size: clamp(56px, 5.6vw, 88px); line-height: 0.96; font-weight: 850; }
 /* On the floor you're long and low, so there the words are above you. */
 @media (min-width: 761px), (min-aspect-ratio: 1334/1000) {
-  body[data-low][data-view='live'][data-big='camera']:is([data-phase='framing'], [data-phase='ready']) { .live { top: 92px; bottom: auto; width: calc(100% - 3 * var(--pad) - var(--in-w)); display: flex; flex-wrap: wrap; align-items: center; column-gap: 28px; } .live > * { width: 100%; order: 1; } .what, .hint, .check { order: 0; } .hand { order: 0; } .what small { display: inline; margin-left: 10px; } .check { display: contents; } .check ul { width: 100%; font-size: clamp(24px, 2vw, 32px); gap: 8px 22px; margin-top: 8px; } .go-row, .hand { width: auto; margin-top: 14px; } .hint span { max-width: none; } #stage, #swap { inset: 92px var(--pad) auto auto; } #camera-box::after { background: linear-gradient(rgb(20 25 28 / 0.88) 30%, rgb(20 25 28 / 0.7) 48%, rgb(20 25 28 / 0) 66%); } }
+  body[data-low][data-view='live'][data-big='camera']:is([data-phase='framing'], [data-phase='ready']) { .live { top: 92px; bottom: auto; width: calc(100% - 3 * var(--pad) - var(--in-w)); display: flex; flex-wrap: wrap; align-items: center; column-gap: 28px; } .live > * { width: 100%; order: 1; } .what, .hint, .check { order: 0; } .hand { order: 0; } .what small { display: inline; margin-left: 10px; } .check { display: contents; } .check ul { width: 100%; font-size: clamp(24px, 2vw, 32px); gap: 8px 22px; margin-top: 8px; } .go-row, .hand { width: auto; margin-top: 14px; } .hint span { max-width: none; } #stage, #swap { inset: 92px var(--pad) auto auto; } #to-see { inset: calc(92px + var(--in-h)) var(--pad) auto auto; } #camera-box::after { background: linear-gradient(rgb(20 25 28 / 0.88) 30%, rgb(20 25 28 / 0.7) 48%, rgb(20 25 28 / 0) 66%); } }
 }
 body:is([data-phase='framing'], [data-phase='loading']) :is(.count, .calls, .lamps, .best) { display: none; }
 /* The three lights for your last rep. A red one has a cross in it, for people who can't tell it by its colour. */
@@ -313,9 +318,10 @@ dialog h2 { font: 850 32px/1.05 var(--show); letter-spacing: -0.02em; } dialog p
   body[data-view='live'] { --in-w: 104px; --in-h: 138px; }
   body[data-view='live'][data-big='athlete'] #camera-box, body[data-view='live'][data-big='camera'] #stage, #swap { inset: 70px var(--pad) auto auto; }
   body[data-steps][data-view='live'][data-big='camera'] #stage, body[data-steps][data-view='live'][data-big='athlete'] #camera-box, body[data-steps] #swap { top: 110px; }
+  #to-see { inset: calc(70px + var(--in-h)) var(--pad) auto auto; padding: 0; text-align: center; font-size: 15px; } #to-see span, body[data-steps] #to-see { display: none; } #to-see span + span { display: inline; }
   .count { font-size: clamp(96px, min(40vw, 100svh - 560px), 190px); }
   /* While the blue body is out, the small picture makes way for it. */
-  body[data-view='live'][data-big='athlete']:not([data-held], :has(#sight:not([hidden]))):has(.wrong[data-blue]:not([hidden])) :is(#camera-box, #swap) { visibility: hidden; opacity: 0; } @media (prefers-reduced-motion: no-preference) { body[data-big='athlete'] :is(#camera-box, #swap) { transition: opacity 0.3s, visibility 0.3s; } }
+  body[data-view='live'][data-big='athlete']:not([data-held], [data-see], :has(#sight:not([hidden]))):has(.wrong[data-blue]:not([hidden])) :is(#camera-box, #swap, #to-see) { visibility: hidden; opacity: 0; } @media (prefers-reduced-motion: no-preference) { body[data-big='athlete'] :is(#camera-box, #swap, #to-see) { transition: opacity 0.3s, visibility 0.3s; } }
   body[data-view='rest'] .count { font-size: 92px; }
   #clip[open] { grid-template-columns: 1fr; } #clip > :last-child { padding: 18px 20px 20px; } #clip .go-row { margin-top: 16px; } .shown { width: 100%; height: min(56dvh, (100vw - 36px) * 1.25); aspect-ratio: auto; }
   .after .go-row { margin-top: 6px; gap: 6px 14px; } .after .go { padding-inline: clamp(12px, 4vw, 20px); }
@@ -341,6 +347,7 @@ dialog h2 { font: 850 32px/1.05 var(--show); letter-spacing: -0.02em; } dialog p
   .what { font-size: 20px; } .what small { font-size: 15px; } .hint { font-size: 24px; margin: 8px 0; } .hint span { margin-top: 5px; font-size: 17px; } .hand { margin-top: 4px; font-size: 16px; max-width: none; } .sight { margin: 8px 0; font-size: 20px; }
   body[data-phase='framing'][data-steps] .live { width: min(470px, 50vw); } body[data-phase='framing'] #hint { margin: 4px 0 0; font-size: clamp(28px, 8.4vh, 36px); } body[data-phase='framing'] .what small { display: inline; margin-left: 8px; } .check ul { margin-top: 8px; gap: 5px 14px; font-size: 17px; } .check li { gap: 7px; }
   body[data-low][data-view='live'][data-big='camera']:is([data-phase='framing'], [data-phase='ready']) { .live { top: 54px; flex-direction: row; justify-content: flex-start; column-gap: 20px; } .check ul { margin-top: 5px; gap: 4px 16px; font-size: 16px; } .go-row, .hand { margin-top: 0; } #stage, #swap { inset: 60px var(--pad) auto auto; } }
+  body[data-steps] { --bar: 0px; } body[data-steps] #to-see { display: none; }
   /* In a set the exercise and its three lights stand beside the number. */
   body:is([data-phase='ready'], [data-phase='set'], [data-phase='rest'], [data-phase='done'], [data-held]) .live { display: grid; grid-template-columns: max-content 1fr; column-gap: 20px; align-content: end; > * { grid-column: 1 / -1; } .count { grid-area: 1 / 1 / span 2; } .what { grid-area: 1 / 2; align-self: end; } .calls { grid-area: 2 / 2; } }
   .count { font-size: clamp(110px, 40vh, 170px); } body[data-held] .count { font-size: 92px; } body[data-view='rest'] .count { font-size: 72px; }

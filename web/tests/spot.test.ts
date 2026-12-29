@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { film, partway, PEAK } from '../src/engine/figure';
 import { EXERCISES, type ExerciseId } from '../src/engine/exercises';
-import { around, contain, covered, filled, fitting, Halo, outline, place, points, type Box, type Spot, type Stand } from '../src/ui/spot';
+import { around, contain, covered, filled, fitting, Halo, outline, place, points, sideways, union, type Box, type Spot, type Stand } from '../src/ui/spot';
 
 const SEEN = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32];
 const box = (l: number, t: number, r: number, b: number): Box => ({ l, t, r, b }), all = (s: Spot) => box(s.x - s.rx, s.y - s.ry, s.x + s.rx, s.y + s.ry);
@@ -113,4 +113,17 @@ describe('where two bodies go', () => {
     }
   });
   it('is nowhere when the words fill the window', () => { expect(fitting(box(0, 0, 400, 400), [box(10, 10, 390, 390)], PAIR, alone(box(0, 0, 400, 400)))).toBeNull(); });
+});
+
+describe('one box round several', () => {
+  it('reaches as far as any of them', () => { expect(union([{ l: 10, t: 40, r: 30, b: 50 }, { l: 20, t: 5, r: 25, b: 45 }, { l: 12, t: 41, r: 90, b: 42 }])).toEqual({ l: 10, t: 5, r: 90, b: 50 }); });
+  it('is nothing when there are none', () => { expect(union([])).toBeNull(); });
+});
+
+describe('your own picture next to the panel', () => {
+  const middle = (wide: number, high: number, shape: number, edge: number) => { const p = contain(wide, high, shape, sideways(wide, high, shape, edge) * 100, 50); return { ...p, x: (p.l + p.r) / 2 }; };
+  it('stays on the right when you already stand clear of it', () => { expect(sideways(1280, 760, 4 / 3, 919)).toBe(1); });
+  it('moves over when you’d stand behind it, just far enough', () => { const p = middle(1280, 760, 0.75, 919); expect(919 - p.x).toBeCloseTo(0.17 * 760, 3); expect(p.r).toBeLessThan(1280); });
+  it('never goes further than the window', () => { expect(sideways(1280, 760, 0.75, 200)).toBe(0); });
+  it('has nowhere to go when it’s as wide as the window', () => { expect(sideways(1280, 720, 16 / 9, 919)).toBe(1); expect(sideways(1000, 900, 16 / 9, 600)).toBe(1); });
 });

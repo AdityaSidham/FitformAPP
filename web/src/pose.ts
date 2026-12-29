@@ -9,8 +9,8 @@ export type Shot = ImageBitmap | HTMLCanvasElement;
 export interface Tracker {
   /** Where it runs, for the test page. */
   readonly place: 'background' | 'page'; readonly chip: Chip;
-  /** Finds the body in what the video shows right now, and hands back the picture it looked at. */
-  look(video: HTMLVideoElement, at: number): Promise<{ body: Body | null; shot: Shot; took: number; light: Reading }>;
+  /** Finds the body in what the video shows right now, and hands back that picture. With `both`, also the cleaned one it looked at, when it was too dark. */
+  look(video: HTMLVideoElement, at: number, both?: boolean): Promise<{ body: Body | null; shot: Shot; took: number; light: Reading; clean?: Shot }>;
   /** Call when nobody is mid-set. It's the only time the tracker may try something that holds things up. */
   pause(): void;
 }
@@ -35,8 +35,8 @@ async function runner(chip: Chip): Promise<Runner> {
   const started = await ask<{ ready: Chip }>({ folder: files(), chip }).catch(e => { worker.terminate(); throw e; }), times: number[] = [];
   return {
     chip: started.ready, times, stop: () => worker.terminate(),
-    look: async (video, at) => {
-      const shot = await createImageBitmap(video), found = await ask<Extract<Answer, { shot: ImageBitmap }>>({ shot, at }, [shot]);
+    look: async (video, at, both = false) => {
+      const shot = await createImageBitmap(video), found = await ask<Extract<Answer, { shot: ImageBitmap }>>({ shot, at, both }, [shot]);
       if (found.body) { times.push(found.took); if (times.length > ENOUGH) times.shift(); } // an empty picture is quicker, so it says nothing
       return found;
     },
@@ -54,8 +54,8 @@ async function inBackground(): Promise<Tracker> {
   let now = await runner(fixed ?? remembered.get()), other: Runner | null = null, tried = !!fixed || now.chip === 'GPU';
   return {
     place: 'background', get chip() { return now.chip; },
-    look: async (video, at) => {
-      const found = await now.look(video, at), t = typical(now);
+    look: async (video, at, both) => {
+      const found = await now.look(video, at, both), t = typical(now);
       if (other && !Number.isNaN(t)) { const slower = t < 0.8 * typical(other) ? other : now; now = slower === now ? other : now; slower.stop(); other = null; remembered.set(now.chip); }
       return found;
     },
@@ -67,11 +67,11 @@ async function onPage(): Promise<Tracker> {
   const { start } = await import('./tracker'), finder = await start(files(), fixed), shot = document.createElement('canvas'), ctx = shot.getContext('2d')!;
   return {
     place: 'page', chip: finder.chip,
-    look: async (video, at) => {
+    look: async (video, at, both) => {
       if (shot.width !== video.videoWidth || shot.height !== video.videoHeight) { shot.width = video.videoWidth; shot.height = video.videoHeight; }
       ctx.drawImage(video, 0, 0);
       const began = performance.now(), body = finder.find(shot, at);
-      return { body, shot, took: performance.now() - began, light: reading(finder.light) };
+      return { body, shot, took: performance.now() - began, light: reading(finder.light), clean: (both && (finder.cleaned as HTMLCanvasElement | null)) || undefined };
     },
     pause: () => {},
   };
@@ -100,8 +100,9 @@ export function closeCamera(video: HTMLVideoElement) {
 }
 
 /** Calls back with a pose for each new video frame until the returned function is called. `shot` is the picture the pose belongs to, `now` when it was
- *  taken, `took` how long the tracker needed and `light` what the picture's light is like. A frame that arrives while it's busy waits, and only the newest one does. */
-export function watch(video: HTMLVideoElement, tracker: Tracker, each: (f: Frame | null, now: number, shot: Shot, took: number, light: Reading) => void, broken: (e: unknown) => void): () => void {
+ *  taken, `took` how long the tracker needed and `light` what the picture's light is like. While `both` says so, `clean` is what the tracker saw of a dark one.
+ *  A frame that arrives while it's busy waits, and only the newest one does. */
+export function watch(video: HTMLVideoElement, tracker: Tracker, each: (f: Frame | null, now: number, shot: Shot, took: number, light: Reading, clean?: Shot) => void, broken: (e: unknown) => void, both = () => false): () => void {
   let on = true, busy = false, waiting = false, last = -1;
   const next = () => { if (on) 'requestVideoFrameCallback' in video ? video.requestVideoFrameCallback(fresh) : requestAnimationFrame(fresh); };
   const fresh = () => { waiting = true; void look(); next(); };
@@ -110,9 +111,9 @@ export function watch(video: HTMLVideoElement, tracker: Tracker, each: (f: Frame
     if (!on || busy || !waiting || !video.videoWidth || now <= last) return;
     busy = true; waiting = false; last = now;
     try {
-      const { body, shot, took, light } = await tracker.look(video, now);
-      if (on) each(body && { t: now / 1000, ...body }, now, shot, took, light);
-      if ('close' in shot) shot.close();
+      const { body, shot, took, light, clean } = await tracker.look(video, now, both());
+      if (on) each(body && { t: now / 1000, ...body }, now, shot, took, light, clean);
+      for (const s of [shot, clean]) if (s && 'close' in s) s.close();
     } catch (e) { if (on) { on = false; broken(e); } return; }
     busy = false; void look();
   }

@@ -8,10 +8,18 @@ const SLIM = 0.36, FULL = 0.5; // how wide it is for its length, at least and at
 const MOST = 0.8; // share of the picture's height, so there's room left for raised arms
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), meet = (a: Box, b: Box) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
 
+/** The smallest box round all of these. */
+export const union = (l: Box[]): Box | null => (l.length ? { l: Math.min(...l.map(b => b.l)), t: Math.min(...l.map(b => b.t)), r: Math.max(...l.map(b => b.r)), b: Math.max(...l.map(b => b.b)) } : null);
+
 /** Where the whole of a picture ends up in a box, for `object-fit: contain` and an `object-position` in percent. `shape` is its width for a height of 1. */
 export function contain(wide: number, high: number, shape: number, px: number, py: number): Box {
   const w = Math.min(wide, high * shape), h = w / shape, l = ((wide - w) * px) / 100, t = ((high - h) * py) / 100;
   return { l, t, r: l + w, b: t + h };
+}
+
+/** How far to the right a picture goes in a window that's wider than it, from 0 to 1, when a panel starts at `edge`. You're in the middle of your picture, and need about a third of its height to yourself. */
+export function sideways(wide: number, high: number, shape: number, edge: number): number {
+  const w = Math.min(wide, high * shape), left = wide - w; return left < 1 ? 1 : clamp((edge - 0.17 * high - w / 2) / left, 0, 1);
 }
 
 /** Where to stand, or to lie, before anybody is there: the biggest place in the picture that nothing covers. It's low, because your feet are. */
