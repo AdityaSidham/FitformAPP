@@ -4,9 +4,11 @@
 //   npm run e2e -- --clip set.mjpeg --reps 8      a filmed squat set, played as the camera
 //                  --tracker page                 with the tracker on the page, as in browsers that can't run it in the background
 //                  --keep file.json.gz            keeps the movement file it saves
+//   npm run e2e -- --live https://…/FitformAPP/   the published site instead of a build of this folder
 // A clip has to be .mjpeg or .y4m: ffmpeg -i set.mp4 -r 30 -c:v mjpeg -q:v 4 set.mjpeg
 import { createServer } from 'node:http';
 import { copyFileSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { connect } from 'node:net';
 import { extname, join, normalize } from 'node:path';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { gunzipSync } from 'node:zlib';
@@ -15,10 +17,10 @@ import { build } from 'vite';
 import { app, launch } from '../tools/clock.mjs';
 import { film, SCENES } from './film.mjs';
 
-const { values: opt } = parseArgs({ options: { clip: { type: 'string' }, reps: { type: 'string', default: '8' }, shots: { type: 'string', default: 'test-results' }, only: { type: 'string' }, built: { type: 'boolean' }, tracker: { type: 'string' }, keep: { type: 'string' }, hands: { type: 'string' } } });
+const { values: opt } = parseArgs({ options: { clip: { type: 'string' }, reps: { type: 'string', default: '8' }, shots: { type: 'string', default: 'test-results' }, only: { type: 'string' }, built: { type: 'boolean' }, tracker: { type: 'string' }, keep: { type: 'string' }, hands: { type: 'string' }, live: { type: 'string' } } });
 const root = new URL('..', import.meta.url).pathname, HOME = '/FitformAPP/';
 mkdirSync(opt.shots, { recursive: true });
-if (!opt.built) await build({ root, logLevel: 'error' });
+if (!opt.built && !opt.live) await build({ root, logLevel: 'error' });
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const server = createServer((q, r) => {
@@ -30,7 +32,7 @@ const server = createServer((q, r) => {
   } catch { r.writeHead(404).end(); }
 });
 await new Promise(done => server.listen(0, '127.0.0.1', done));
-const url = `http://127.0.0.1:${server.address().port}${HOME}`;
+const url = opt.live ?? `http://127.0.0.1:${server.address().port}${HOME}`;
 
 const failures = [];
 const check = (name, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${got === undefined ? '' : `: ${got}`}`); if (!ok) failures.push(name); };
@@ -39,10 +41,19 @@ const big = { viewport: { width: 1280, height: 760 } }, small = { viewport: { wi
 
 const COMPUTERS = [[1280, 680], [1366, 625], [1024, 576], [1440, 900], [1920, 1080], [1024, 768], [820, 1180]], PHONES = [[390, 844], [375, 667], [360, 740], [932, 430], [667, 375], [740, 360], [844, 390]];
 
-/** The rest of the internet, as far as the browser knows. It answers nobody and remembers who asked. */
+/** The rest of the internet, as far as the browser knows. It answers nobody and remembers who asked. Only a published site that's being checked gets through. */
 async function outside() {
-  const asked = [], s = createServer((q, r) => { asked.push(q.url); r.writeHead(403).end(); }).on('connect', (q, socket) => { asked.push(q.url); socket.on('error', () => {}); socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); });
+  const asked = [], s = createServer((q, r) => { asked.push(q.url); r.writeHead(403).end(); }).on('connect', (q, socket, head) => {
+    socket.on('error', () => {}); if (opt.live && q.url === `${new URL(opt.live).hostname}:443`) return through(q.url, socket, head);
+    asked.push(q.url); socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+  });
   await new Promise(done => s.listen(0, '127.0.0.1', done)); return { asked, port: s.address().port, close: () => s.close() };
+}
+
+/** Passes a connection on, through this machine's own proxy if it has one. */
+function through(to, socket, head) {
+  const by = process.env.HTTPS_PROXY && new URL(process.env.HTTPS_PROXY), [host, port] = to.split(':'), up = connect(by ? { host: by.hostname, port: by.port } : { host, port }, () => { if (by) up.write(`CONNECT ${to} HTTP/1.1\r\nHost: ${to}\r\n\r\n`); else socket.write('HTTP/1.1 200 OK\r\n\r\n'); if (head.length) up.write(head); up.pipe(socket); socket.pipe(up); });
+  up.on('error', () => { socket.destroy(); }); socket.on('close', () => { up.destroy(); });
 }
 
 /** Opens the page. Without a graphics card, drawing 3D takes most of the machine, so the stage only draws for pictures. Everything else runs as normal. */

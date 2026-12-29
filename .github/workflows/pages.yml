@@ -1,9 +1,8 @@
 # Tests the site, builds it and puts it on GitHub Pages. Needs Settings > Pages > Source set to "GitHub Actions".
 name: Publish the site
 on:
-  push:
+  push: # every one, also when nothing in web/ changed: as long as Source is still a branch, GitHub puts the README there after each push, and this brings the site back
     branches: [master]
-    paths: ['web/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
