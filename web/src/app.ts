@@ -401,7 +401,7 @@ function onFrame(raw: Frame | null, now: number, shot?: Shot, took = 0, light: R
   const was = person.state, f = eyes.look(now / 1000, raw), t = clockAt(now), ex = session ? withDepth(EXERCISES[session.current.exercise], session.current.depth) : null, why = help(person, raw, light, !!ex && lying(ex.id), ex), copy = !!f && eyes.clear, clear = copy && (!ex || confidence(ex, f!.world) >= MIN_CONFIDENCE);
   if (person.state !== was) tell({ type: 'person', state: person.state });
   if (copy) missed = now; else if (mirror && now - missed > 1500 && mirror.frame) mirror.idle();
-  if (copy && mirror) { mirror.update(f!); const m = Show.moment(mirror, t); if (m && (free || session?.phase === 'set')) { moments.push(m); if (moments.length > 5400) moments.shift(); } }
+  if (copy && mirror) { mirror.update(f!); const m = Show.moment(mirror, f!.t); /* reps are timed by their pictures, so the film is too */ if (m && (free || session?.phase === 'set')) { moments.push(m); if (moments.length > 5400) moments.shift(); } }
   if (session) handle(session.tick(t, f, why), now); else if (free && !freeHeld) played(free.tick(t, f, why), now);
   if (shot) hand(f); const check = !!session && !isDemo && (session.phase === 'framing' || closing); if (check) checking(raw, light, now / 1000); else if (goal) { goal = null; halo.clear(haloEl); }
   if (body.dataset.view === 'live') picture(ctx, f ?? (person.sure > 0.15 ? raw : null), shot, fix?.fault ?? null, clear);

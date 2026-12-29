@@ -247,7 +247,7 @@ const tests = {
 
   async free() {
     for (const [name, context] of [['free mode on a computer', big], ['free mode on a phone', small]]) {
-      const t = await open({ context, search: '?still&demo=free' }); await t.ready();
+      const t = await open({ context, search: '?still&test&demo=free' }); await t.ready();
       await t.until(() => heard.some(e => e.type === 'maybe'));
       await t.until(() => heard.some(e => e.type === 'rep' && e.compared.range < 0.85)); check(`${name}: shows a short rep against your best`, /%/.test(await t.text('best-range')), await t.text('best-range'));
       await t.until(() => heard.filter(e => e.type === 'movement').length > 1); await t.page.waitForTimeout(5000);
@@ -262,6 +262,8 @@ const tests = {
       check(`${name}: ends with both movements`, rows.length === 2 && /7 reps/.test(rows[0]), rows.join(' | '));
       const cols = await t.page.$$eval('#sets > [data-open] [role=radio]', l => l.map(c => c.getAttribute('aria-label'))); check(`${name}: compares every rep with your best one`, cols.length === 7 && cols.some(l => /your fullest one/.test(l)) && cols.some(l => /\d\d% as far/.test(l)), cols.join(' '));
       check(`${name}: any rep can be watched again`, await t.page.isVisible('#replay')); await t.shot(`${name.replaceAll(' ', '-')}-done`);
+      const [stands, sits] = await t.page.evaluate(async () => { const at = async k => { fitform().scrub(k); await new Promise(r => setTimeout(r, 2500)); return fitform().levels.left; }; return [await at(0), await at(0.5)]; }); // how far the hips are above the knees
+      check(`${name}: the film shows that rep, standing first and then down`, stands > 0.3 && sits < 0.25, `hips ${Math.round(stands * 100)} cm above the knees at the start, ${Math.round(sits * 100)} cm halfway`);
       await clean(name, t); await t.browser.close();
     }
   },
