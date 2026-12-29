@@ -11,7 +11,8 @@
     "test": "vitest run",
     "e2e": "node tools/assets.mjs && node e2e/run.mjs",
     "eval": "node eval/run.mjs",
-    "eval:light": "node eval/light.mjs"
+    "eval:light": "node eval/light.mjs",
+    "eval:loads": "node eval/loads.mjs"
   },
   "dependencies": {
     "@fontsource-variable/anybody": "^5.3.1",

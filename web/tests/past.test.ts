@@ -23,6 +23,10 @@ describe('a copy to keep', () => {
   const sets: Workout['sets'] = [{ ex: 'curl', kg: 5, kit: 'pair', reps: 8, marks: 'ggggmggg' }];
   it('comes back the way it was', () => { const list = [one(Date.UTC(2026, 11, 3), { sets }), one(Date.UTC(2026, 11, 1), { kind: 'free', plan: undefined })]; const text = copyOf(list); expect(readCopy(text)).toEqual(JSON.parse(JSON.stringify(list))); expect(JSON.parse(text)).toMatchObject({ app: 'fitform' }); });
   it('is refused when it isn’t one', () => { for (const bad of ['', '{', '5', 'null', '[]', '{"app":"other","workouts":[]}', '{"app":"fitform"}', '<html>']) expect(readCopy(bad), bad).toBeNull(); });
+  it('keeps how you squatted, if it makes sense', () => {
+    const at = Date.UTC(2026, 11, 3), back = (low: unknown) => readCopy(JSON.stringify({ app: 'fitform', workouts: [one(at, { sets: [{ ex: 'squat', reps: 5, low } as never] })] }))![0].sets?.[0].low;
+    expect(back([92.5, 34, 0.42])).toEqual([92.5, 34, 0.42]); for (const odd of [[900, 34, 0.4], [92, 34], [92, '34', 0.4], [92, 34, 0.4, 1], 'x', {}, null]) expect(back(odd), JSON.stringify(odd)).toBeUndefined();
+  });
   it('leaves out what is damaged, and keeps the rest', () => {
     const at = Date.UTC(2026, 11, 3), text = (w: unknown[]) => JSON.stringify({ app: 'fitform', workouts: w }), ok = one(at);
     expect(readCopy(text([ok, null, { at: 'x' }, { ...ok, at: -5 }, { ...ok, at: 9e15 }, { ...ok, rows: 'no' }, { ...ok, rows: [{ name: 5, count: {}, more: null }] }, { ...ok, kind: 'other' }, { ...ok, room: 'cellar' }, { ...ok, reps: -1 }, { ...ok, reps: '7' }, { ...ok, rows: [{ name: 'x'.repeat(5000), count: '', more: '' }] }]))!.map(w => w.at)).toEqual([at]);

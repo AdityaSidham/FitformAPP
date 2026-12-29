@@ -21,6 +21,9 @@ import { Hands } from './hands';
 import type { Reading } from './light';
 import { CameraError, closeCamera, loadPose, openCamera, watch, type Shot, type Tracker } from './pose';
 import { Follow } from './scene/follow';
+import { alongFoot, lowest, type Joints, type Squat } from './engine/loads';
+import { lastSquat } from './ui/ifs';
+import { WhatIf } from './ui/whatif';
 import { paired } from './scene/hold';
 import { opening } from './scene/opening';
 import { lying, Show, type Angle, type Fix, type Moment } from './scene/show';
@@ -143,13 +146,34 @@ const SQUAT = { how: 'back' as const, kg: 100 };
 function onHome(dt: number, took: number) {
   const s = show!, b = home.frame(dt), { scene, scrolls } = home;
   if (!set || scene !== set.scene || scrolls !== set.scrolls) {
-    set = { scene, scrolls };
-    if (scene) { follow!.stop(); s.empty = scene === 'last'; s.hold(calm ? 0 : null); s.view(seat(b), true); if (s.empty) s.stage.sign('Your turn', innerWidth < innerHeight ? 0 : 0.72); }
+    const was = set?.scene, near = was === 'lab' && scene === 'rep' || was === 'rep' && scene === 'lab'; set = { scene, scrolls }; lab.who(cast); lab.stage(home.live);
+    if (scene && scene !== 'lab' && s.posed) s.perform('squat', SQUAT, LOW);
+    if (scene) { follow!.stop(); s.empty = scene === 'last'; s.hold(calm ? 0 : null); if (!near) s.view(scene === 'lab' ? beside() : seat(b), true); if (scene !== 'rep') s.stage.sign(scene === 'lab' ? '' : 'Your turn', innerWidth < innerHeight ? 0 : 0.72); }
   }
   if (!scene) return;
   if (scene === 'rep' && scrolls && !s.script) follow!.tick(home.at, b, seat(b), dt);
-  s.tick(dt, took); if (scene === 'rep') home.after(s.levels);
+  if (scene === 'lab') onLab(s, dt);
+  s.tick(dt, took); if (scene === 'rep') home.after(s.levels); else if (scene === 'lab' && home.lines) overLab(s);
   if (body.dataset.drawn === undefined) body.dataset.drawn = ''; // the live stage takes the picture's place
+}
+/* The squat lab, further down the same page. The athlete does what its sliders say. */
+
+const lab = new WhatIf(), ease = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+/** Seen from their right, between the numbers and the sliders. */
+function beside(): Omit<View, 'x' | 'z'> {
+  const from = $('whatif-loads').getBoundingClientRect().right, to = $('whatif-title').getBoundingClientRect().left, far = Math.max(4.7, (innerHeight * 1.45) / (0.48 * (to - from)));
+  return { turn: -90, rise: 3, far, look: 0.153 * far, aside: (from + to) / 2 / innerWidth - 0.5, up: 0 };
+}
+/** They come over from the end of the rep as you scroll, and sink into the squat on the way. */
+function onLab(s: Show, dt: number) {
+  const k = ease(home.into / 0.7), a = seat(beat(1)), b = beside(), mix = (n: keyof typeof a) => a[n] + (b[n] - a[n]) * k, to = lab.at(ease((home.into - 0.25) / 0.6));
+  s.stage.glide += (14 - s.stage.glide) * (1 - Math.exp(-3 * dt)); s.follow({ turn: mix('turn'), rise: mix('rise'), far: mix('far'), look: mix('look'), aside: mix('aside'), up: mix('up') }, 1); s.stand(to.points, lab.is.bar);
+}
+let start: { of: Squat; at: Joints } | null = null;
+/** The lines between the joints and the weight, on top of them. */
+function overLab(s: Show) {
+  const now = s.joints(alongFoot(lab.now)); if (!now) return; if (start?.of !== lab.was) start = { of: lab.was, at: s.joints(0.5, lab.was.points)! };
+  lab.lay(now, v => { const q = v.clone().project(s.stage.camera); return [((q.x + 1) / 2) * innerWidth, ((1 - q.y) / 2) * innerHeight]; }, start.at);
 }
 /** Hands the stage to the other screens. */
 function offHome() { if (body.dataset.view !== 'hello') return; endOpening?.(); follow?.stop(); set = null; if (show) show.empty = false; }
@@ -282,7 +306,7 @@ function arrive(to: Screen) {
   const [title, focus] = TITLES[to]!; document.title = `${title} | FitForm`; ((to === 'hello' && (all('[data-go]')[at.by ?? -1] ?? (at.y && $('main')))) || $(focus)).focus({ preventScroll: true });
 }
 /** What only somebody who has trained here before gets to see. */
-function been() { $('repeat').hidden = !past.last; $('to-past').hidden = !past.list.length; }
+function been() { $('repeat').hidden = !past.last; $('to-past').hidden = !past.list.length; lab.who(cast); lab.yours(lastSquat(past.list, cast)); }
 function steps(now: string | null) {
   body.toggleAttribute('data-steps', !!now); let before = true;
   for (const li of all('#steps li')) { const here = li.dataset.step === now; if (here) { before = false; li.setAttribute('aria-current', 'step'); } else li.removeAttribute('aria-current'); li.toggleAttribute('data-over', before); }
@@ -561,7 +585,9 @@ const results = new Results($('sets'), (set, rep, about) => {
   else { look('mirror'); show?.perform(s.exercise ?? 'squat', 'list' in s ? load(s) : { how: 'none', kg: 0 }); aim(); } // nobody filmed it
 });
 /** The same in numbers, as it's kept. */
-const numbered = () => (free ? free.sets.map(keepFree) : (session?.summaries ?? []).map(keepSet));
+const numbered = () => (free ? free.sets.map(keepFree) : (session?.summaries ?? []).map(s => keepSet(s, s.exercise === 'squat' ? low(s) : null)));
+/** How you stood at the bottom of a set's squats. */
+function low(set: SetSummary) { keep(set); return lowest(set.list.map(r => (shelf.get(r) ?? []).map(m => m.p))); }
 let stashed: object | null = null; // what was saved last, so it's never saved twice
 /** Saves what was done, and says what that was. */
 function stash(): string | null {

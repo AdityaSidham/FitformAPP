@@ -1,6 +1,6 @@
 // Takes the README's pictures of the running app, on a computer and on a phone, with the site's own athlete in front of the camera.
 //   node tools/screens.mjs              all of them, about ten minutes without a graphics card
-//   node tools/screens.mjs check past   just those: home, check, results, past, phones
+//   node tools/screens.mjs check past   just those: home, lab, check, results, past, phones
 // The workouts in the past ones are made up.
 import { mkdirSync } from 'node:fs';
 import { app, launch, out, site, studio } from './clock.mjs';
@@ -48,6 +48,11 @@ if (does('home')) {
   const a = await app(browser, server.url, { context: COMPUTER }), shots = []; await a.freeze();
   for (const beat of [0, 2, 3, 4]) { await a.page.evaluate(i => window.home.show(i), beat); for (let i = 0; i < 70; i++) await a.step(66); shots.push(await shoot(a)); } await a.page.close();
   await sheet('home', shots, { width: 1600, height: 1005, style: 'display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } img { width: 795px; display: block; }' });
+}
+if (does('lab')) {
+  const a = await app(browser, server.url, { context: { ...COMPUTER, viewport: { width: 1440, height: 810 } } }), still = async n => { for (let i = 0; i < n; i++) await a.step(50); }; await a.freeze();
+  await a.page.evaluate(() => { const r = document.getElementById('whatif'); scrollTo({ top: r.offsetTop + 0.2 * (r.offsetHeight - innerHeight), behavior: 'instant' }); }); await still(80);
+  await a.page.evaluate(() => [...document.querySelectorAll('#whatif-tries button')].find(b => b.textContent === 'Hold the knees back').click()); await still(80); await save(a, 'lab'); await a.page.close();
 }
 if (does('check')) { const a = await check(COMPUTER, 'studio'); await save(a, 'check'); await a.page.close(); }
 if (does('results')) {

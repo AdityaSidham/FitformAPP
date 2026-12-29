@@ -15,6 +15,9 @@ describe('what is kept about a set', () => {
     const { set } = train([block({ weight: 100, kit: 'bar', depth: 90 })], [[...good('squat', 1), ...good('squat', 1, { peak: 118 }), ...good('squat', 2, { cave: 0.45 })]], { yaw: 15 });
     expect(keepSet(set)).toEqual({ ex: 'squat', kg: 100, kit: 'bar', depth: 90, reps: 3, marks: 'gxmm' });
   });
+  it('knows how you stood at the bottom of a squat, in round numbers', () => {
+    const { set } = train([block({ weight: 100, kit: 'bar', depth: 90 })], [good('squat', 3)], { yaw: 15 }); expect(keepSet(set, { thigh: 92.4567, shin: 34.04, stance: 0.41234 }).low).toEqual([92.5, 34, 0.41]); expect(keepSet(set, null)).not.toHaveProperty('low');
+  });
   it('has no letters for reps nobody judges, and seconds for a plank', () => {
     expect(keepSet(train([block({ exercise: 'pushup' })], [good('pushup', 3)]).set)).toEqual({ ex: 'pushup', reps: 3 });
     expect(keepSet({ ...train([block({})], [good('squat', 3)]).set, exercise: 'plank', timed: true, reps: 42, list: [] })).toEqual({ ex: 'plank', timed: true, reps: 42 });

@@ -1,13 +1,14 @@
 // Works out progress from finished workouts: the calendar, the bests, and how each exercise is going.
 import { EXERCISES, type ExerciseId, type Kit } from '../engine/exercises';
 import type { FreeSet } from '../engine/freeplay';
+import type { lowest } from '../engine/loads';
 import type { SetSummary } from '../engine/session';
 import type { Kept, Workout } from './past';
 
-/** What stays of a set once the workout is over. */
-export const keepSet = (s: SetSummary): Kept => ({
+/** What stays of a set once the workout is over. `low` is how you stood at the bottom of a squat. */
+export const keepSet = (s: SetSummary, low?: ReturnType<typeof lowest>): Kept => ({
   ex: s.exercise, reps: s.reps, ...(s.timed && { timed: true as const }), ...(s.weight !== undefined && { kg: s.weight, kit: s.kit ?? 'bar' }), ...(s.depth !== undefined && { depth: s.depth }),
-  ...(EXERCISES[s.exercise].trust !== 'counts' && s.list.length > 0 && { marks: s.list.map(r => (!r.full ? 'x' : r.why.length ? 'm' : 'g')).join('') }),
+  ...(EXERCISES[s.exercise].trust !== 'counts' && s.list.length > 0 && { marks: s.list.map(r => (!r.full ? 'x' : r.why.length ? 'm' : 'g')).join('') }), ...(low && { low: [Math.round(low.thigh * 10) / 10, Math.round(low.shin * 10) / 10, Math.round(low.stance * 100) / 100] as Kept['low'] }),
 });
 export const keepFree = (f: FreeSet): Kept => ({ ex: f.exercise, reps: f.reps.length });
 

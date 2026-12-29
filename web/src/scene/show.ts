@@ -2,6 +2,7 @@
 import { DoubleSide, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, Quaternion, Vector3 } from 'three';
 import { EXERCISES, type ExerciseId, type FaultId, type Rep } from '../engine/exercises';
 import { PEAK, partway, pose } from '../engine/figure';
+import { LOW, type Joints } from '../engine/loads';
 import { right, SHOW } from '../engine/correct';
 import { fingers, Skeleton, type BoneName, type Build, type Points, type Posture } from '../engine/skeleton';
 import type { Mirror } from '../engine/track';
@@ -78,7 +79,7 @@ export function blueprint(source: Pick<Weight, 'kind' | 'group' | 'bar'>): Group
   return g;
 }
 
-type Act = { kind: 'perform'; exercise: ExerciseId; depth?: number; load: Load; t: number; /** Stopped this far into a rep. */ at?: number } | { kind: 'mirror'; mirror: Mirror; exercise: ExerciseId | null; load: Load } | { kind: 'replay'; moments: Moment[]; exercise: ExerciseId; load: Load; at: number; playing: boolean };
+type Act = { kind: 'perform'; exercise: ExerciseId; depth?: number; load: Load; t: number; /** Stopped this far into a rep. */ at?: number; /** Standing like this instead. */ like?: Points } | { kind: 'mirror'; mirror: Mirror; exercise: ExerciseId | null; load: Load } | { kind: 'replay'; moments: Moment[]; exercise: ExerciseId; load: Load; at: number; playing: boolean };
 
 export class Show {
   readonly stage: Stage;
@@ -152,6 +153,20 @@ export class Show {
     if (this.act.kind !== 'perform') return;
     if (!to && this.scene) { this.blue.visible = false; this.blue.clear(); this.guided = null; if (this.ghost) this.ghost.show = 0; }
     this.scene = to; this.act.at = to?.k; if (to) this.marks = SHOW.shallow.marks;
+  }
+  /** The athlete stands the way these points do, with that much on the bar, until they get an exercise again. */
+  stand(like: Points, kg: number) {
+    const a = this.act; if (a.kind !== 'perform') return; a.like = like;
+    if (kg !== a.load.kg) { a.load = { ...a.load, kg }; this.weight.set(a.load, this.calm); }
+  }
+  /** Whether the athlete stands like that now. */
+  get posed() { return this.act.kind === 'perform' && !!this.act.like; }
+  /** Where the joints on the athlete's right are, for lines drawn over them: as they stand now, or as they would like these points. All the weight is over a
+   *  spot `along` the feet, from the heels at 0 to the toes at 1. */
+  joints(along: number, like?: Points): Joints | null {
+    const p = like ? this.level(like) : this.now; if (!p) return null;
+    const { at } = p, middle = (a: Vector3, b: Vector3) => a.clone().add(b).multiplyScalar(0.5), hips = middle(at['thigh.L'], at['thigh.R']), spots = (['L', 'R'] as const).map(s => { const [heel, , tip] = this.sk.under(p, s); return heel.lerp(tip, along); });
+    return { ankle: at['foot.R'], knee: at['shin.R'], hip: at['thigh.R'], low: hips.clone().lerp(at.neck, LOW.up), neck: at.neck, bar: this.held[0]?.at ?? at.neck, under: middle(spots[0], spots[1]).setX(hips.x) };
   }
   /** How far down the page the hip and the knee are, from 0 at the top to 1, and how many metres the hip still has to go. A squat is deep enough once the hip is under the knee. */
   get levels(): Levels | null {
@@ -266,6 +281,7 @@ export class Show {
       for (const b of Object.keys(p.turn) as BoneName[]) { p.turn[b].slerp(m[i].p.turn[b], k); p.at[b].lerp(m[i].p.at[b], k); }
       return p;
     }
+    if (a.like) return this.level(a.like);
     const down = 1.5, up = 1.15, pause = 0.9, all = down + up + pause;
     if (this.wait > 0) { this.wait -= dt; a.t = 0; }
     if (this.dwell > 0) { this.dwell -= dt; a.t += (down - (a.t % all)) * near(9, dt); } else a.t += dt;
@@ -286,6 +302,10 @@ export class Show {
       const side = s ? -1 : 1; pts[13 + s] = pts[11 + s].clone().add(new Vector3(side * 0.05, -0.285, -0.02)); pts[15 + s] = pts[13 + s].clone().add(new Vector3(side * 0.01, -0.255, 0.05));
       for (const h of [17, 19, 21]) pts[h + s] = pts[15 + s].clone().add(new Vector3(0, -0.07, h === 17 ? -0.03 : 0.03));
     }
+    return this.level(pts, ex);
+  }
+  /** The athlete like these points, on the floor and in the middle of the platform. */
+  private level(pts: Points, ex: ExerciseId = 'squat'): Posture {
     const p = this.sk.solve(pts);
     p.at.hips.y -= this.sk.lowest(p); this.sk.place(p.at, p.turn, p.stretch, this.sk.shape, p.at.hips.clone());
     if (LYING.has(ex)) this.sk.lie(p); else if (ex === 'lunge') this.sk.settle(p);

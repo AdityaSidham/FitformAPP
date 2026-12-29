@@ -42,6 +42,7 @@ Prop up a laptop or phone, step back, and train. A 3D athlete does what you do. 
 - **A right way that fits you.** The blue body is built from your own pose and proportions, not a stock animation. The view swings to the angle that shows the mistake best.
 - **Three lights for every rep.** Depth, form and control, like the three referees at a lifting meet. White is good and red is a mistake. Dark means the camera couldn't tell, and FitForm says so instead of guessing.
 - **Replay while you rest.** The rep to fix plays in slow motion next to the right one. Drag through it, or look from the front, side or top.
+- **A squat lab.** What if you held your knees back, stood wider or went deeper? Move a slider and see the load shift between knees, hips and lower back. It starts from your own last squat, needs no camera, and [was checked against six studies](#the-squat-lab-next-to-six-studies).
 - **With or without weight.** One switch changes the room, the exercises, the rest times and the coach's words. Lift a barbell with the right plates on it, or a pair of dumbbells.
 - **Free mode.** Do any exercise. It learns the movement from your first few reps, counts, names the ones it knows, and compares each rep with your best.
 - **As much coaching as you want.** Full coaching, numbers only, or silent with the count and corrections on screen.
@@ -53,6 +54,12 @@ Prop up a laptop or phone, step back, and train. A 3D athlete does what you do. 
 </p>
 
 <p align="center"><sub>The home page is one squat. You scroll, he moves.</sub></p>
+
+<p align="center">
+  <img src=".github/readme/lab.jpg" alt="The squat lab. An athlete squats, seen from the side, with an upright line through the middle of his feet. Lines show how far lower back, hip and knee are from it. On the right are sliders for depth, knees, stance and weight. Holding the knees back takes 23% off the knees, and puts 22% more on the hips and 32% more on the lower back" width="100%">
+</p>
+
+<p align="center"><sub>The squat lab. The further a joint is from the upright line, the harder it works.</sub></p>
 
 | <img src=".github/readme/check.jpg" alt="The camera check in a sunlit gym. A 3D athlete stands where you stand, a ring around her is more than half full, and a small camera picture shows the points the tracker found" width="100%"><br><sub>The camera check. The ring fills while it gets sure of you.</sub> | <img src=".github/readme/rest.jpg" alt="The rest screen in the arena. A big number counts down the seconds. The athlete squats with red knees that cave in, next to a blue body whose knees stay out" width="100%"><br><sub>Your rest. The rep to fix, next to the right one.</sub> |
 |---|---|
@@ -69,8 +76,6 @@ Prop up a laptop or phone, step back, and train. A 3D athlete does what you do. 
 | Squat, deadlift, shoulder press, curl, bent-over row, lunge, lateral raise | Squat, push-up, lunge, jumping jack, sit-up, glute bridge, plank |
 
 A rep that stops short isn't counted, and the coach says why. It stays quiet when your form is fine or the camera can't see you well. The camera also can't tell what's on your bar, so FitForm uses the weight you set.
-
-**Next:** a physics model that tells you how a small change, such as a wider stance, would shift the load on your joints, then checks that on your next set. It isn't built yet.
 
 ## Run it
 
@@ -138,6 +143,8 @@ Everything runs in your browser. There is no server. The trackers work in the ba
 
 **The benefit of the doubt.** On a slow machine, the bottom of a fast squat falls between two camera frames. FitForm works out how much further you could have gone in that gap, and doesn't call a rep shallow unless it's sure.
 
+**The squat lab is plain physics.** Nothing in it was trained. Somebody of average size has to stay in balance over the middle of their feet, bar included. The load on a joint is then the weight above it, times how far that weight is from the joint. It's an estimate for holding still, and not medical advice.
+
 **No waiting for speech.** A cue is useless if it arrives a rep late. So every line is recorded ahead of time, and the ones you hear mid-set are loaded before you start.
 
 **It can't make numbers up.** The talk between sets is put together from recorded sentences, and the numbers come straight from the set. A test checks that every line the coach can say has a recording.
@@ -172,6 +179,23 @@ The videos are real workouts from the internet, from the [RepCount](https://arxi
 | From the camera frame to the voice | About 200 ms (median) | The same machine, which has no graphics card |
 
 The [full results](web/eval/README.md) show every exercise, every correction and how each number was measured.
+
+### The squat lab next to six studies
+
+| What changes in the squat | Measured in a laboratory | The lab |
+|---|---|---|
+| Knees held back: load on the knees | 22 to 25% less | 23 to 24% less |
+| Knees held back: load on the hips | 7 to 15% more | 4 to 6% more. **Too little** with weight on the bar |
+| Bar as heavy as the lifter: load on one knee | 150 ± 51 N·m, and 117 ± 34 with the knees held back | 127 and 97 N·m |
+| Three stances: how hard the feet push outwards | 2.5, 8.2 and 13.6% of how hard they push down | 3.0, 6.2 and 10.7% |
+| Feet much wider: load on the knees | More | 8% more |
+| Feet much wider: load on the hips | More in one study, less in another | 6% less |
+| Hips well below the knees instead of level: load on the knees | 9 to 26% more | 2 to 5% less. **Wrong way** |
+| Nine ways to stand: same pattern as measured, where 1.0 is perfect | | Knees 0.94, hips 0.87, lower back **0.25** |
+
+So the lab is good at knees and rough for the lower back, and the page says so. [The studies and all numbers](web/eval/README.md#the-squat-lab).
+
+### What's less certain
 
 **The other eight coached exercises are less tested.** They and most form mistakes have only been tried with a scripted figure, and the app marks them. One camera also has to guess at depth, so expect mistakes when a limb is hidden.
 
@@ -265,7 +289,7 @@ FitformAPP/
 │   ├── tools/hands/       shrinks the hand tracker's model to a quarter
 │   ├── tools/rooms/       builds the arena's crowd and the gym with its light
 │   ├── tools/*.mjs        takes this page's pictures and films its demo
-│   ├── eval/              how well it counts, and how the rep network is trained
+│   ├── eval/              how well it counts, how the rep network is trained, and the squat lab's studies
 │   ├── tests/             unit tests, with landmarks from a real clip
 │   └── e2e/               whole workouts in a real browser
 └── prototype/             the 2023 Streamlit app and its tests

@@ -1,6 +1,6 @@
 # How well does it work?
 
-This folder measures how often FitForm counts right on real people, how calmly the athlete copies them, and how well it sees in the dark.
+This folder measures how often FitForm counts right on real people, how calmly the athlete copies them, how well it sees in the dark, and how close [the squat lab](#the-squat-lab) comes to real laboratories.
 
 ## Results
 
@@ -128,6 +128,62 @@ What helped was averaging the still parts of the picture over time, which takes 
 
 The rep network was trained on people drawn by the same simulator, with different random numbers, so this flatters it.
 
+## The squat lab
+
+The home page has a lab where you change one thing about a squat and see the load move between knees, hips and lower back. The numbers are worked out in the browser, in [`loads.ts`](../src/engine/loads.ts), without a network or a trained model:
+
+- Somebody of average size stands the way you set it. How heavy each part of the body is, and where its middle is, comes from a published table ([de Leva 1996](https://doi.org/10.1016/0021-9290%2895%2900178-6)).
+- They lean until everything together, bar included, is over the middle of the feet. If that can't be done, the lab says they'd fall.
+- The load on a joint is the weight above it, times how far that weight is from the joint. With the feet apart, the floor also pushes them outwards, and that's in it too.
+
+Nobody moves in this model. It's one still moment at the bottom, without the push that slows you down there, so most of its numbers are lower than what laboratories measured. That's why the lab talks about changes, in percent. It isn't medical advice.
+
+`npm run eval:loads` puts it next to six studies. The misses are in here too:
+
+| What changes | Measured | This model |
+|---|---|---|
+| **Knees held back behind the toes**, bar empty: knee load | −22.4% | −23.7% |
+| Hip load | +6.9% | +6.1% |
+| With 25% of the body's weight on the bar: knee load | −24.6% | −23.5% |
+| Hip load | +11.3% | +4.8% |
+| With 50%: knee load | −25.4% | −23.3% |
+| Hip load | +14.6% | **+4.1%**, too little |
+| **The body's weight on the bar**, knees free: load on one knee | 150 ± 51 N·m | 127 N·m |
+| Knees held back | 117 ± 34 N·m | 97 N·m |
+| **Feet apart** by 1, 1.25 and 1.5 times the hips: how hard they push outwards | 2.5%, 8.2%, 13.6% | 3.0%, 6.2%, 10.7% |
+| **Feet 1.7 instead of 1.1 shoulder widths apart**: knee load | more | +7.8% |
+| Hip load | more | **−5.7%**, the other way |
+| **Hips well below the knees instead of level**, no weight: knee load | +9% | **−2%** |
+| With 50% of the most they could lift | +20% | **−4%** |
+| With 85% | +26% | **−5%** |
+
+And nine ways to stand, three widths and three toe angles, with and without weight. 1.0 would mean the same pattern:
+
+| Load on | Same pattern | Size, next to what was measured |
+|---|---|---|
+| Knees | 0.94 | 82% |
+| Hips | 0.87 | 60% |
+| Lower back | **0.25** | 70% |
+
+So:
+
+- **Trust the knees most.** Holding them back takes off about as much as in the laboratory, with all three weights.
+- **Hips go the right way when the knees are held back,** but too little with more on the bar.
+- **Wide stances are open.** Escamilla measured more load on the hips and Lorenzetti measured less, like this model. The lab says that the studies disagree.
+- **Depth is where it's weakest.** Cotter measured clearly more load on the knees below level, and the model doesn't show it. The study doesn't say how far the shins leaned, so here they lean the same at both depths. Cotter's paper also names an older study of five women that found no difference. The lab mentions the higher load when you go deeper.
+- **The lower back is a rough guess.** Which stance loads it more than another doesn't match the study at all.
+
+The studies:
+
+| Study | Who | What was used |
+|---|---|---|
+| [Lorenzetti 2012](https://journals.lww.com/nsca-jscr/fulltext/2012/10000/comparison_of_the_angles_and_corresponding_moments.29.aspx) | 20 people | Knees held back or free |
+| [Fry 2003](https://pubmed.ncbi.nlm.nih.gov/14636100/) | 7 men | The same with a heavy bar. Its hip numbers are left out: they rise tenfold, which no other study here found |
+| [Sinclair 2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC9503729) | 20 lifters | How hard the feet push outwards, how far shins lean |
+| [Escamilla 2001](https://pubmed.ncbi.nlm.nih.gov/11404665/) | Lifters at a competition | Narrow and wide stances |
+| [Lorenzetti 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC6050697) | 21 lifters | Nine ways to stand |
+| [Cotter 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC4064719) | 16 men | Three depths, three weights |
+
 ## How it counts
 
 A small network reads the body 15 times a second and says how far into a rep you are. It's two networks averaged, each with a layer of 40, a memory of 48 and one pair of outputs for each of seven exercises. They were trained on RepCount's training videos and on sets drawn by the app's own figure. [`model/`](model) has the training code. The weights are in [`reps.json`](../src/engine/reps.json).
@@ -140,6 +196,12 @@ From the `web` folder. This part needs no videos:
 
 ```bash
 npm run eval
+```
+
+The squat lab next to the studies:
+
+```bash
+npm run eval:loads
 ```
 
 To test it on your own, write a `labels.csv` with a line for each video (`file,action,count`), then turn the videos into body positions. No pictures are kept.

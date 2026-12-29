@@ -13,6 +13,8 @@ export interface Kept {
   reps: number; timed?: true; kg?: number; kit?: Kit; depth?: number;
   /** A letter for every rep: g for nothing to fix, m for counted but with a mistake, x for not counted. */
   marks?: string;
+  /** For squats, how you stood at the bottom: how far thighs and shins leaned from upright, in degrees, and how far apart the feet were, in metres. */
+  low?: [thigh: number, shin: number, stance: number];
 }
 export interface Workout { at: number; kind: 'workout' | 'free'; room: Room; reps: number; rows: Row[]; /** The same sets as the rows, in the same order. Workouts saved by older versions have none. */ sets?: Kept[]; /** What to do again. Free mode has none. */ plan?: Block[] }
 const KEY = 'fitform.past', MOST = 1000;
@@ -21,7 +23,7 @@ const within = (x: unknown, a: number, b: number) => typeof x === 'number' && x 
 /** What was saved may be old or damaged, so nothing is started without checking it. */
 const fits = (b: Block) => { const e = EXERCISES[b?.exercise], g = e && gear(b.exercise, b.kit); return !!e && within(b.sets, 1, 8) && within(b.reps, 1, 120) && within(b.rest, 5, 240) && (b.weight === undefined || (!!g && within(b.weight, g.least, g.most))) && (b.depth === undefined || (!!e.depth && within(b.depth, e.depth[1], e.depth[0]))); };
 const text = (x: unknown) => typeof x === 'string' && x.length < 400;
-const kept = (k: Kept) => !!k && (k.ex === null || Object.hasOwn(EXERCISES, k.ex)) && within(k.reps, 0, 9999) && (k.timed === undefined || k.timed === true) && (k.kg === undefined || within(k.kg, 0, 999)) && (k.kit === undefined || k.kit === 'bar' || k.kit === 'pair') && (k.depth === undefined || within(k.depth, 0, 180)) && (k.marks === undefined || /^[gmx]{0,999}$/.test(k.marks));
+const kept = (k: Kept) => !!k && (k.ex === null || Object.hasOwn(EXERCISES, k.ex)) && within(k.reps, 0, 9999) && (k.timed === undefined || k.timed === true) && (k.kg === undefined || within(k.kg, 0, 999)) && (k.kit === undefined || k.kit === 'bar' || k.kit === 'pair') && (k.depth === undefined || within(k.depth, 0, 180)) && (k.marks === undefined || /^[gmx]{0,999}$/.test(k.marks)) && (k.low === undefined || (Array.isArray(k.low) && k.low.length === 3 && within(k.low[0], 0, 180) && within(k.low[1], 0, 90) && within(k.low[2], 0, 3)));
 /** Takes what we know out of something saved, and leaves everything else behind. Null when it isn't a workout. */
 function clean(w: unknown): Workout | null {
   const { at, kind = 'workout', room = 'hall', reps, rows, sets, plan } = (w ?? {}) as Partial<Workout>;
@@ -29,7 +31,7 @@ function clean(w: unknown): Workout | null {
   const fine = Array.isArray(sets) && sets.length === rows.length && sets.every(kept), again = Array.isArray(plan) && plan.length > 0 && plan.length < 50 && plan.every(fits);
   return {
     at: at!, kind, room, reps: reps!, rows: rows.map(({ name, count, more }) => ({ name, count, more })),
-    ...(fine && { sets: sets.map(k => ({ ex: k.ex, reps: k.reps, ...(k.timed && { timed: true as const }), ...(k.kg !== undefined && { kg: k.kg }), ...(k.kit && { kit: k.kit }), ...(k.depth !== undefined && { depth: k.depth }), ...(k.marks !== undefined && { marks: k.marks }) })) }),
+    ...(fine && { sets: sets.map(k => ({ ex: k.ex, reps: k.reps, ...(k.timed && { timed: true as const }), ...(k.kg !== undefined && { kg: k.kg }), ...(k.kit && { kit: k.kit }), ...(k.depth !== undefined && { depth: k.depth }), ...(k.marks !== undefined && { marks: k.marks }), ...(k.low && { low: [k.low[0], k.low[1], k.low[2]] as Kept['low'] }) })) }),
     ...(again && { plan: plan.map(b => ({ exercise: b.exercise, sets: b.sets, reps: b.reps, rest: b.rest, ...(b.weight !== undefined && { weight: b.weight }), ...(b.kit && { kit: b.kit }), ...(b.depth !== undefined && { depth: b.depth }) })) }),
   };
 }

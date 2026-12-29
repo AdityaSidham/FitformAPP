@@ -339,7 +339,7 @@ export class Skeleton {
   }
 
   /** Where a shoe touches the floor: heel, ball and tip. */
-  private under({ at, turn }: Posture, s: Side): Vector3[] {
+  under({ at, turn }: Posture, s: Side): Vector3[] {
     const b = (n: string) => `${n}.${s}` as BoneName, { heel, tip } = BULK[this.build], ball = between(this.rest[b('foot')], this.rest[b('toes')]).setY(0).length(), way = this.ahead[s];
     return [heel, ball].map(z => way.clone().multiplyScalar(z).setY(-this.sole).applyQuaternion(turn[b('foot')]).add(at[b('foot')])).concat(way.clone().multiplyScalar(tip - ball).setY(-this.rest[b('toes')].y).applyQuaternion(turn[b('toes')]).add(at[b('toes')]));
   }

@@ -92,6 +92,31 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
     </div>
   </section>
 
+  <section class="whatif" id="whatif" data-ground="dark" aria-labelledby="whatif-title">
+    <div class="bench">
+      <div class="ask-it">
+        <h2 id="whatif-title">What if you squatted differently?</h2>
+        <p>All the weight falls along the upright line. The further a joint is from it, the harder it works.</p>
+      </div>
+      <div class="drawing">
+        <svg id="whatif-lines" aria-hidden="true"></svg>
+        <div class="readings">
+          <dl class="loads" id="whatif-loads">
+            <div data-joint="back"><dt>Lower back</dt><dd></dd></div>
+            <div data-joint="hip"><dt>Each hip</dt><dd></dd></div>
+            <div data-joint="knee"><dt>Each knee</dt><dd></dd></div>
+          </dl>
+          <p class="fine">An estimate for an average person holding still, roughest for the lower back. Not medical advice. <a href="https://github.com/AdityaSidham/FitformAPP/blob/master/web/eval/README.md#the-squat-lab">See how it was checked</a></p>
+        </div>
+      </div>
+      <div class="change-it">
+        <div class="knobs" id="whatif-knobs" role="group" aria-label="Change the squat"></div>
+        <div class="tries" id="whatif-tries"></div>
+        <p class="says" id="whatif-says" role="status"></p>
+      </div>
+    </div>
+  </section>
+
   <section class="lineup" id="lineup" data-ground="light" aria-labelledby="lineup-title">
     <div class="head"><h2 id="lineup-title"><span class="row">Twelve exercises,</span> <span class="row">with or without weight.</span></h2><p class="watches" id="watches" aria-hidden="true">Point at one to see what it watches. Click to set it up.</p></div>
     <div class="shelf">

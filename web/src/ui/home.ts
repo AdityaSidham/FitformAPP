@@ -13,6 +13,8 @@ const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x)), calm = m
 function tab(name: string, value?: string): string | null { try { if (value === undefined) return sessionStorage.getItem(name); sessionStorage.setItem(name, value); } catch { /* private window */ } return null; }
 /** Where hip and knee are while there's no athlete to measure, as shares of the screen's height. */
 const USUAL: Levels = { hip: 0.54, knee: 0.66, left: 0.26 };
+/** Room for the athlete and the squat lab's sliders side by side. */
+const ROOMY = matchMedia('(min-width: 1080px) and (min-height: 600px)');
 /** The curve of the rep under the words, in its own units. */
 const WAY = { wide: 132, tall: 34 };
 
@@ -38,13 +40,15 @@ class Home {
   readonly bands = BANDS;
   /** Whether the words follow the scroll. If not, they stand still beside pictures. */
   scrolls = root.dataset.scrolls !== undefined;
-  /** What the stage has to show: the rep, the empty platform at the end of the page, or nothing at all. */
-  scene: 'rep' | 'last' | null = 'rep';
-  private rep = $('rep'); private pin = this.rep.querySelector<HTMLElement>('.pin')!; private last = $('last');
+  /** What the stage has to show: the rep, the squat lab below it, the empty platform at the end of the page, or nothing at all. */
+  scene: 'rep' | 'lab' | 'last' | null = 'rep';
+  /** Whether the athlete on the stage does the lab's squat, or a drawing does. How far the page has moved on from the rep to the lab, from 0 to 1, and how clear the lines on top of the athlete are. */
+  live = false; into = 0; lines = 0;
+  private rep = $('rep'); private pin = this.rep.querySelector<HTMLElement>('.pin')!; private last = $('last'); private lab = $('whatif'); private labTop = 0; private labEnd = 0;
   private top = 0; private long = 1; private tall = 1; private end = 0; private lastTop = 0; private baseline = [0, 0]; private under = [0, 0]; private between = 0;
   private parts: Part[] = all('.beat').map(el => ({ el, letters: [], way: null })); private ready = false;
   private grounds: { from: number; to: number; name: string }[] = [];
-  private was = new Map<string, number>(); private drawn = -1; private fresh = true; private id = 0; private driven = false;
+  private was = new Map<string, number>(); private drawn = ''; private fresh = true; private id = 0; private driven = false; private still = true;
   private go: ((to: string, from: HTMLElement) => void) | null = null; private waiting: HTMLElement | null = null;
 
   start() {
@@ -66,9 +70,12 @@ class Home {
   /** Moves the page on by one frame. The stage calls this once it's there; until then the page does it by itself. */
   frame(dt: number): Beat {
     const goal = this.scrolls ? clamp((scrollY - this.top) / this.long) : 0, y = scrollY;
-    if (this.fresh) this.at = goal; else { this.at += (goal - this.at) * (1 - 0.84 ** (dt * 60)); if (Math.abs(goal - this.at) < 2e-4) this.at = goal; } this.fresh = false;
-    this.scene = y < this.end ? 'rep' : y + this.tall > this.lastTop ? 'last' : null;
-    const b = beat(this.at); if (this.at !== this.drawn) { this.drawn = this.at; if (this.scrolls) this.words(b); } return b;
+    const on = this.scrolls ? clamp((y - this.end + this.tall) / this.tall) : 0, near = (is: number, to: number) => { const v = is + (to - is) * (1 - 0.84 ** (dt * 60)); return this.fresh || Math.abs(to - v) < 2e-4 ? to : v; };
+    this.at = near(this.at, goal); this.into = near(this.into, on); this.fresh = false; this.still = this.at === goal && this.into === on;
+    this.scene = y < this.end - (this.live ? this.tall : 0) ? 'rep' : this.live && y < this.labEnd ? 'lab' : y + this.tall > this.lastTop ? 'last' : null;
+    // The lab's lines are drawn once the athlete is nearly there, and go when the page moves on.
+    this.lines = this.live ? clamp((this.into - 0.8) / 0.19) * (1 - clamp((y - this.labEnd + this.tall) / (0.3 * this.tall))) : 0; if (this.changed('lines', this.lines)) this.lab.style.setProperty('--lines', this.lines.toFixed(3));
+    const b = beat(this.at), key = `${this.at} ${this.into}`; if (key !== this.drawn) { this.drawn = key; if (this.scrolls) this.words(b); } return b;
   }
   /** Puts the two lines and the words that ride on them where the athlete's hip and knee are. */
   after(levels: Levels | null, b = beat(this.at)) {
@@ -87,9 +94,9 @@ class Home {
   /** Touches the page only when something moved enough to see. */
   private changed(key: string, v: number, by = 0.008): boolean { const w = this.was.get(key); if (w !== undefined && (w === v || Math.abs(w - v) < by && v !== 0 && v !== 1)) return false; this.was.set(key, v); return true; }
   private words(b: Beat) {
-    const p = this.at;
+    const p = this.at, stay = 1 - clamp(this.into / 0.35); if (this.changed('stay', stay)) this.pin.style.setProperty('--stay', stay.toFixed(3)); // when the page moves on, everything makes room before it reaches the logo
     this.parts.forEach(({ el, letters, way }, i) => {
-      const c = clear(p, i); if (this.changed(`beat${i}`, c)) { el.style.opacity = c.toFixed(3); el.toggleAttribute('data-on', c > 0.5); }
+      const c = clear(p, i) * (i === 5 ? stay : 1); if (this.changed(`beat${i}`, c)) { el.style.opacity = c.toFixed(3); el.toggleAttribute('data-on', c > 0.5); }
       if (!c && this.was.get(`in${i}`) !== undefined) return;
       const k = i ? gather(p, i) : 1; if (!this.changed(`in${i}`, k)) return;
       if (way) letters.forEach((l, j) => { const { x, y, size, clear } = way(j, letters.length, k); l.style.transform = x || y || size !== 1 ? `translate(${x.toFixed(3)}em, ${y.toFixed(3)}em) scale(${size.toFixed(3)})` : ''; l.style.opacity = clear < 1 ? clear.toFixed(3) : ''; });
@@ -109,22 +116,23 @@ class Home {
   /** Remembers where everything is, so scrolling never has to ask. */
   private measure() {
     if (body.dataset.view !== 'hello') return;
+    const live = this.scrolls && this.driven && ROOMY.matches; if (live !== this.live) { this.live = live; root.toggleAttribute('data-lab', live); if (live) delete this.lab.dataset.ground; else this.lab.dataset.ground = 'dark'; }
     const y = scrollY; this.grounds = all('[data-ground]').map(e => { const r = e.getBoundingClientRect(); return { from: r.top + y, to: r.bottom + y, name: e.dataset.ground! }; });
     for (const h of [...(this.scrolls ? [] : [$('title')]), $('last-title')]) this.grounds.push({ from: h.getBoundingClientRect().top + y - 34, to: h.closest('section')!.getBoundingClientRect().bottom + y, name: 'dark' }); // words that pass under the header
     this.over(); this.tall = innerHeight; this.top = this.rep.offsetTop; this.long = Math.max(1, this.rep.offsetHeight - innerHeight);
-    this.end = this.scrolls ? this.top + this.rep.offsetHeight : this.parts[0].el.getBoundingClientRect().bottom + y; this.lastTop = this.last.offsetTop;
+    this.end = this.scrolls ? this.top + this.rep.offsetHeight : this.parts[0].el.getBoundingClientRect().bottom + y; this.lastTop = this.last.offsetTop; this.labTop = this.lab.offsetTop; this.labEnd = this.labTop + this.lab.offsetHeight;
     if (!this.scrolls) return;
     // Where the words of the third and fourth beat would stand without being moved.
     const from = this.pin.getBoundingClientRect().top, still = (el: HTMLElement) => { const was = el.style.transform; el.style.transform = 'none'; const r = el.getBoundingClientRect(); el.style.transform = was; return { top: r.top - from, bottom: r.bottom - from, mid: (r.top + r.bottom) / 2 - from }; };
     [2, 3].forEach((n, i) => { const { el } = this.parts[n], ride = el.querySelector<HTMLElement>('.ride')!, was = ride.style.transform; ride.style.transform = 'none'; this.baseline[i] = ride.querySelector('.base')!.getBoundingClientRect().bottom - from; ride.style.transform = was; this.under[i] = still(el.querySelector('.under')!).top - 22; });
     this.between = still(this.parts[2].el.querySelector('.to-go')!).mid; for (const k of [...this.was.keys()]) if (/^(ride|under|hip|knee|gap)/.test(k)) this.was.delete(k);
-    this.drawn = -1; this.after(null);
+    this.drawn = ''; this.after(null);
   }
   /** Splits the headlines, once the letters are there and only where they'll move. */
   private letters() {
     if (this.ready || !this.scrolls || !document.fonts.check('900 40px "Anybody Variable"')) return; this.ready = true;
     const ways: Record<string, Way> = { gather: gatherIn, drop, plates };
-    for (const p of this.parts) { const h = p.el.querySelector<HTMLElement>('[data-enter]'), way = h && ways[h.dataset.enter!]; if (h && way) { p.letters = split(h); p.way = way; } } this.was.clear(); this.drawn = -1;
+    for (const p of this.parts) { const h = p.el.querySelector<HTMLElement>('[data-enter]'), way = h && ways[h.dataset.enter!]; if (h && way) { p.letters = split(h); p.way = way; } } this.was.clear(); this.drawn = '';
   }
 
   /* Still or moving */
@@ -134,15 +142,15 @@ class Home {
     const to = !flat && !window.GATES.some(q => matchMedia(q).matches); if (to === this.scrolls) { this.measure(); return; }
     const i = this.scrolls ? bandAt(this.at) : Math.max(0, this.parts.findIndex(p => p.el.getBoundingClientRect().bottom > innerHeight / 2)), inside = scrollY < this.end;
     this.scrolls = to; if (to) root.dataset.scrolls = ''; else delete root.dataset.scrolls;
-    if (!to) for (const { el, letters } of this.parts) { el.style.opacity = ''; el.style.removeProperty('--k'); for (const l of letters) l.style.transform = l.style.opacity = ''; for (const x of all('.ride, .under, .to-go', el)) x.style.transform = ''; }
+    if (!to) this.pin.style.removeProperty('--stay'); if (!to) for (const { el, letters } of this.parts) { el.style.opacity = ''; el.style.removeProperty('--k'); for (const l of letters) l.style.transform = l.style.opacity = ''; for (const x of all('.ride, .under, .to-go', el)) x.style.transform = ''; }
     this.was.clear(); this.letters(); this.measure(); this.fresh = true; if (inside && body.dataset.view === 'hello') this.show(i); this.wake();
   }
   /** Scrolls to the middle of a beat. */
   private show(i: number) { const [a, b] = BANDS[i]; scrollTo({ top: this.scrolls ? this.top + (i ? (a + b) / 2 : 0) * this.long : i ? this.parts[i].el.getBoundingClientRect().top + scrollY : 0, behavior: 'instant' }); }
   /** Without 3D there's nothing that could follow the scroll. */
-  flat() { this.driven = false; this.choose(true); this.wake(); }
+  flat() { this.driven = false; this.choose(true); this.measure(); this.wake(); }
   /** Whatever has the keyboard's attention has to be on screen. */
-  private bring(el: HTMLElement) { if (!this.scrolls) return; const i = this.parts.findIndex(p => p.el.contains(el)); if (i >= 0 && clear(this.at, i) < 0.5) this.show(i); }
+  private bring(el: HTMLElement) { if (!this.scrolls) return; const i = this.parts.findIndex(p => p.el.contains(el)); if (i >= 0 && clear(this.at, i) < 0.5) this.show(i); else if (this.live && this.lab.contains(el) && (scrollY < this.labTop || scrollY > this.labEnd - this.tall)) scrollTo({ top: this.labTop + 0.2 * (this.labEnd - this.labTop - this.tall), behavior: 'instant' }); }
 
   /* Buttons */
 
@@ -156,7 +164,7 @@ class Home {
   /** The app has loaded, and says where the buttons lead. */
   attach(go: (to: string, from: HTMLElement) => void) { this.go = go; const b = this.waiting; this.waiting = null; if (b) { b.removeAttribute('aria-busy'); queueMicrotask(() => go(b.dataset.go!, b)); } }
   /** The stage is up. From now on it calls `frame` itself. */
-  drive() { this.driven = true; this.was.delete('levels'); }
+  drive() { this.driven = true; this.was.delete('levels'); this.measure(); }
   /** The page is back on screen, `y` pixels down. */
   arrive(y: number) { this.settle(); this.measure(); scrollTo({ top: y, behavior: 'instant' }); this.fresh = true; this.wake(); }
   /** What only somebody who has been here before gets to see. */
@@ -166,7 +174,7 @@ class Home {
 
   /* On its own, before the stage is there */
 
-  private wake() { if (this.driven || this.id) return; let was = performance.now(); const next = (now: number) => { this.id = 0; if (this.driven || body.dataset.view !== 'hello') return; this.frame(Math.min(0.1, (now - was) / 1000)); was = now; if (this.scrolls && Math.abs(clamp((scrollY - this.top) / this.long) - this.at) > 1e-6) this.id = requestAnimationFrame(next); }; this.id = requestAnimationFrame(next); }
+  private wake() { if (this.driven || this.id) return; let was = performance.now(); const next = (now: number) => { this.id = 0; if (this.driven || body.dataset.view !== 'hello') return; this.frame(Math.min(0.1, (now - was) / 1000)); was = now; if (!this.still) this.id = requestAnimationFrame(next); }; this.id = requestAnimationFrame(next); }
 
   /* Further down */
 

@@ -47,7 +47,7 @@ body[data-view='hello'][data-over='dark'] .top { background: var(--rubber); }
 /* One long rep: 660 hundredths of the screen for the scroll, and the screen itself. Each beat stays put for a while, so it can be read. */
 [data-scrolls] .rep { height: 760vh; }
 [data-scrolls] .pin { display: block; position: sticky; top: 0; height: 100vh; overflow: hidden; }
-[data-scrolls] .pin::before { content: ''; position: absolute; inset: 45% 0 0; background: linear-gradient(rgb(14 18 20 / 0), rgb(14 18 20 / 0.55)); }
+[data-scrolls] .pin::before { content: ''; position: absolute; inset: 45% 0 0; background: linear-gradient(rgb(14 18 20 / 0), rgb(14 18 20 / 0.55)); } [data-scrolls] .pin::before, [data-scrolls] .track { opacity: calc(var(--stay, 1) * var(--stay, 1)); }
 [data-scrolls] .shot { display: none; }
 [data-scrolls] .say .line { white-space: nowrap; }
 [data-scrolls] .beat { position: absolute; left: var(--pad); bottom: calc(var(--pad) * 0.8 + 76px); padding: 0; min-height: 0; display: block; background: none; opacity: 0; isolation: isolate; pointer-events: none; }
@@ -87,6 +87,37 @@ body[data-view='hello'][data-over='dark'] .top { background: var(--rubber); }
 [data-ground='dark'] { background: var(--rubber); color: var(--chalk); }
 [data-ground] h2 { font: 900 clamp(34px, 4.6vw, 68px) / 0.95 var(--show); font-stretch: 102%; letter-spacing: -0.035em; max-width: 15ch; text-wrap: balance; }
 [data-ground] p, .last p, .beat p, .worries dd { text-wrap: pretty; } [data-ground] p { font-size: 18px; } [data-ground] a:not(.brand) { color: inherit; font-weight: 600; text-underline-offset: 4px; text-decoration-thickness: 2px; text-decoration-color: var(--line); } [data-ground] a:hover { text-decoration-color: currentColor; }
+
+
+/* The squat lab. Where there's room, the athlete on the stage does the squat, beside the sliders. Everywhere else it's drawn, on a ground of its own. */
+.whatif { isolation: isolate; --col: clamp(430px, 34vw, 620px); } .whatif h2 { font: 900 clamp(30px, 2.7vw, 54px) / 1 var(--show); font-stretch: 100%; letter-spacing: -0.035em; max-width: none; min-height: 2em; text-wrap: balance; display: flex; flex-direction: column; justify-content: flex-end; } .whatif p { text-wrap: pretty; }
+.whatif .ask-it p { font-size: 18px; max-width: 46ch; margin-top: 10px; }
+.bench { display: grid; grid-template: 'draw ask' auto 'draw change' 1fr / minmax(0, 1fr) var(--col); gap: 20px clamp(28px, 4vw, 64px); } .ask-it { grid-area: ask; } .change-it { grid-area: change; pointer-events: auto; } .drawing { grid-area: draw; position: relative; min-height: 440px; }
+.drawing svg { position: absolute; inset: 0 0 0 auto; width: calc(100% - 240px); height: 100%; overflow: visible; } .drawing path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.drawing .figure { fill: #66737a; } .drawing .arm { fill: #7d8b92; } .drawing .floor { stroke: var(--line); stroke-width: 2; } .drawing .disk { stroke: rgb(14 18 20 / 0.55); stroke-width: 1.5; }
+.drawing .fall { stroke: var(--chalk); stroke-width: 2.5; } .drawing .far { stroke: var(--chalk); stroke-width: 5; stroke-linecap: butt; } .drawing .edge { stroke: rgb(14 18 20 / 0.6); stroke-width: 9; stroke-linecap: butt; } .drawing .fall-edge { stroke-width: 6; }
+.drawing .pivot { fill: var(--chalk); } .drawing .was { stroke: var(--chalk); stroke-width: 3; stroke-dasharray: 0.1 8; opacity: 0.8; }
+.drawing .joint { fill: var(--rubber); stroke: var(--chalk); stroke-width: 3; } .drawing .who { fill: var(--chalk); font: 650 17px/1 var(--read); font-variant-numeric: tabular-nums; } .drawing .plate { fill: rgb(14 18 20 / 0.78); } .drawing .who tspan { font-weight: 450; }
+.falling :is(.fall, .far) { stroke: var(--bad); } .falling .pivot { fill: var(--bad); }
+.readings { position: absolute; left: 0; bottom: 0; width: 230px; } .loads { margin: 0; display: grid; gap: 16px; } .loads dt { font-size: 17px; } .loads dd { margin: 0; } .loads dd > span { display: block; } .loads .much { font: 500 16px/1 var(--read); margin-top: 3px; white-space: nowrap; } .loads .much b { font: 850 34px/1 var(--show); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.loads .long { position: relative; height: 8px; margin: 8px 0 6px; background: var(--line); border-radius: 2px; } .loads .long i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--chalk); border-radius: 0 4px 4px 0; transition: width 0.18s; } .loads .long u { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--chalk); box-shadow: 0 0 0 2px rgb(14 18 20 / 0.7); }
+.loads .by { font-size: 17px; font-weight: 600; min-height: 1.35em; } .whatif .fine { font-size: 15px; line-height: 1.4; color: #ccd3d5; margin-top: 12px; } .whatif .fine a { display: block; width: max-content; padding: 7px 0; color: inherit; font-weight: 500; text-underline-offset: 3px; text-decoration-color: var(--line); } .whatif .fine a:hover { text-decoration-color: currentColor; }
+.knobs { display: grid; gap: 4px 24px; } .knobs .dial { grid-template: 'name name out' auto 'less rail more' 44px / 44px 1fr 44px; gap: 0 6px; min-height: 0; } .knobs .dial > span:first-child { grid-area: name; align-self: end; font-size: 18px; } .knobs .dial output { grid-area: out; justify-self: end; width: max-content; font-size: 22px; } .knobs .rail { grid-area: rail; } .knobs .nudge:first-of-type { grid-area: less; } .knobs .nudge:last-of-type { grid-area: more; }
+.tries { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 8px; } .tries .plain { font-size: 17px; min-height: 44px; } .tries .plain:disabled { opacity: 0.45; }
+.whatif .says { font-size: 19px; line-height: 1.35; font-weight: 600; min-height: 4.05em; margin-top: 6px; max-width: 46ch; }
+@media (min-width: 1080px) and (min-height: 600px) { [data-scrolls] .whatif { height: 150vh; padding: 0; } [data-scrolls] .bench { position: sticky; top: 0; height: 100vh; padding: 84px var(--pad) 20px; align-content: center; grid-template-rows: auto auto; } }
+@media (min-width: 1080px) and (max-height: 759px) { [data-scrolls] .knobs { grid-template-columns: 1fr 1fr; gap: 8px 24px; } [data-scrolls] .knobs .dial { grid-template: 'name name name' auto 'out out out' auto 'less rail more' auto / 44px 1fr 44px; } [data-scrolls] .knobs .dial output { justify-self: start; font-size: 20px; margin-top: 3px; } [data-scrolls] .whatif .says { font-size: 18px; } }
+/* On the stage: the page's own ground makes way for a shade that comes up with the words, and the lines stay with the athlete when the words move on. */
+[data-lab] .bench::before { content: ''; position: absolute; z-index: -1; inset: -45vh 0 0 auto; width: calc(var(--col) + 24vw); background: linear-gradient(to left, rgb(14 18 20 / 0.92), rgb(14 18 20 / 0.84) 60%, rgb(14 18 20 / 0)); mask-image: linear-gradient(transparent, #000 45vh); pointer-events: none; }
+[data-lab] .drawing { position: fixed; inset: 0; min-height: 0; opacity: var(--lines, 0); pointer-events: none; } [data-lab] .drawing svg { width: 100%; } [data-lab] .drawing::before { content: ''; position: absolute; z-index: -1; inset: 0 auto 0 0; width: 540px; background: linear-gradient(to right, rgb(14 18 20 / 0.92), rgb(14 18 20 / 0.84) 58%, rgb(14 18 20 / 0)); }
+[data-lab] .drawing .body { display: none; } [data-lab] .readings { left: var(--pad); top: calc(50% + 32px); bottom: auto; transform: translateY(-50%); }
+@media (max-width: 1079px) { .bench { grid-template: 'ask' auto 'draw' auto 'change' auto / minmax(0, 1fr); gap: 22px; } .whatif h2 { font-size: clamp(30px, 5.4vw, 50px); min-height: 0; } .tries, .whatif .says { max-width: none; } }
+/* On a phone, what you change and what it does share one screen. */
+@media (max-width: 760px) {
+  .bench { grid-template: 'ask' auto 'draw' clamp(180px, 27svh, 260px) 'loads' auto 'change' auto 'fine' auto / minmax(0, 1fr); gap: 0; } .drawing, .readings { display: contents; } .drawing svg { grid-area: draw; position: static; width: 100%; } .loads { grid-area: loads; } .whatif .fine { grid-area: fine; margin-top: 18px; }
+  .ask-it { margin-bottom: 18px; } .loads { grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 10px 0 8px; } .loads dt { font-size: 15px; } .loads .much { font-size: 14px; } .loads .much b { font-size: 26px; } .loads .long { margin: 6px 0 3px; } .loads .by { font-size: 15px; }
+  .knobs { gap: 0; } .knobs .dial { grid-template-rows: 24px 44px; margin-top: -4px; } .knobs .dial > span:first-child { font-size: 17px; } .knobs .dial output { font-size: 20px; } .drawing .who { font-size: 15px; }
+}
 
 /* Every exercise on one floor, at one size. --m is a metre. */
 .lineup { padding-bottom: clamp(56px, 6vw, 90px); }
