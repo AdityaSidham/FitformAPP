@@ -63,13 +63,13 @@ body :is(.rooms, .kit) button[aria-pressed='true'] { color: var(--ink); font-wei
 .top nav button:hover, .tools > button:hover { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
 .top svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 body[data-view='hello'] #home, body:not([data-view='pick'], [data-view='build'], [data-view='past'], [data-steps]) #back { display: none; }
-.steps { display: none; list-style: none; padding: 0; gap: 26px; counter-reset: step; color: var(--soft); font-size: 16px; }
+.steps { display: none; list-style: none; padding: 0; gap: 26px; counter-reset: step; color: var(--soft); font-size: 16px; white-space: nowrap; }
 body[data-steps] .steps { display: flex; }
 .steps li { counter-increment: step; display: flex; align-items: center; gap: 9px; }
 .steps li::before { content: counter(step); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid currentColor; font: 700 15px/1 var(--read); }
 .steps [aria-current] { color: var(--ink); font-weight: 650; } .steps [aria-current]::before { background: var(--ink); color: rgb(var(--veil)); border-color: var(--ink); }
 .steps [data-over]::before { content: '\2713'; }
-@media (max-width: 980px) { body[data-steps][data-view='live'] .steps { white-space: nowrap; } body[data-steps][data-view='live'] .steps li:not([aria-current]) { font-size: 0; gap: 0; } } /* next to the coach's menu there's only room for the name of the step you're at */
+@media (max-width: 980px) { body[data-steps][data-view='live'] .steps li:not([aria-current]) { font-size: 0; gap: 0; } } @media (min-width: 761px) and (max-width: 815px) { .steps li:not([aria-current]) { font-size: 0; gap: 0; } } /* where it's narrow there's only room for the name of the step you're at */
 .tools { display: none; align-items: center; gap: 24px; background: rgb(var(--veil) / 0.95); border-radius: 6px; padding: 0 14px; }
 .tools > button { min-height: 44px; font-weight: 600; }
 .coach { display: flex; align-items: center; gap: 8px; color: var(--soft); }
@@ -124,7 +124,7 @@ body[data-view='pick'] [data-in~='pick'], body[data-view='past'] [data-in~='past
 .plan li { display: flex; align-items: center; gap: 4px; }
 .plan button { min-width: 44px; min-height: 44px; color: var(--soft); text-decoration: underline; font-size: 15px; }
 .stand { margin-top: 10px; color: var(--soft); font-size: 16px; }
-@media (min-width: 1000px) { .stand { width: max-content; max-width: 52vw; } }
+@media (min-width: 1000px) { .stand { width: max-content; max-width: 52vw; } } @media (min-width: 761px) { .build { width: min(460px, 54vw); } } /* the numbers stay clear of his legs on a tablet */
 .cast { position: fixed; right: var(--pad); bottom: var(--pad); display: flex; background: rgb(var(--veil) / 0.92); border-radius: 4px 4px 0 0; }
 .cast button { min-height: 44px; padding: 0 14px; color: var(--soft); border-bottom: 2px solid var(--line); }
 .cast [aria-pressed='true'] { color: var(--ink); font-weight: 650; border-color: var(--ink); }
@@ -133,7 +133,8 @@ body[data-view='pick'] [data-in~='pick'], body[data-view='past'] [data-in~='past
 .what { font: 750 clamp(24px, 2.6vw, 36px) / 1.1 var(--show); font-stretch: 108%; letter-spacing: -0.015em; }
 .what small { display: block; font: 400 18px/1.4 var(--read); color: var(--soft); letter-spacing: 0; text-wrap: balance; }
 .count { font: 900 clamp(130px, min(27vw, 46vh, 100svh - 390px), 400px) / 0.78 var(--show); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; margin: 0.09em 0 0.06em -0.05em; }
-.count span { display: inline-block; font-stretch: calc(108% + var(--squash, 0) * 42%); transform: scaleY(calc(1 - var(--squash, 0) * 0.42)); transform-origin: 0 100%; }
+.count span { display: inline-block; font-stretch: calc(var(--slim, 108%) + var(--squash, 0) * var(--give, 42%)); transform: scaleY(calc(1 - var(--squash, 0) * 0.42)); transform-origin: 0 100%; }
+.count[data-digits='3'] { --slim: 62%; --give: 30%; } /* a hundred is no wider than ten */
 .count.unsure { opacity: 0.45; }
 .hint { font: 750 clamp(30px, 3.7vw, 54px) / 1.02 var(--show); font-stretch: 105%; letter-spacing: -0.025em; margin: 14px 0 16px; text-wrap: balance; }
 .hint:empty, body[data-phase='set'] #hint { display: none; }
@@ -200,6 +201,8 @@ body[data-view='rest'] .count { font-size: clamp(110px, min(17vw, 30vh), 250px);
 .views button { min-height: 44px; padding: 0 12px 0 0; color: var(--soft); }
 .views [data-look][aria-pressed='true'] { color: var(--ink); font-weight: 650; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
 #play { order: -1; min-width: 108px; text-align: left; color: var(--ink); font-weight: 600; }
+/* On a tablet held upright the slider gets a row of its own. */
+@media (min-width: 761px) and (max-width: 1000px) and (min-height: 521px) { body:is([data-view='rest'], [data-view='done']) .replay { grid-template-columns: auto 1fr; gap: 0 12px; padding-inline: 14px; } .scrub { grid-column: 1 / -1; order: -2; } #play { min-width: 0; } .views > span { gap: 0; justify-content: flex-end; } .views span button { padding: 0 6px; } }
 
 /* The results: the cards scroll, and the buttons under them stay. */
 .sheet { position: fixed; left: var(--pad); top: 84px; bottom: calc(var(--pad) * 0.7); width: var(--words); display: flex; flex-direction: column; }
@@ -288,7 +291,7 @@ dialog h2 { font: 850 32px/1.05 var(--show); letter-spacing: -0.02em; } dialog p
   .top { padding: 10px var(--pad); gap: 8px; } body:is([data-view='pick'], [data-view='build'], [data-view='done'], [data-view='past']) .top { background: linear-gradient(rgb(var(--veil) / 0.92), rgb(var(--veil) / 0.7) 60%, rgb(var(--veil) / 0)); padding-bottom: 22px; }
   .brand { font-size: 18px; } body:not([data-view='hello']) .brand { display: none; }
   .top { flex-wrap: wrap; } .top nav { gap: 6px 14px; } .tools { gap: 6px 10px; padding: 0 10px; }
-  .steps { order: 3; width: 100%; gap: 14px; font-size: 14px; white-space: nowrap; } .steps li { gap: 6px; } .steps li::before { width: 22px; height: 22px; font-size: 13px; }
+  .steps { order: 3; width: 100%; gap: 14px; font-size: 14px; } .steps li { gap: 6px; } .steps li::before { width: 22px; height: 22px; font-size: 13px; }
   body[data-view='live'][data-big='camera'] #camera { object-position: 50% 0; --x: calc((100cqw - var(--w)) / 2); mask-image: linear-gradient(90deg, #0000 var(--x), #000 calc(var(--x) * 2), #000 calc(100% - var(--x) * 2), #0000 calc(100% - var(--x))), linear-gradient(#000 calc(var(--h) - 150px), #0000 calc(var(--h) - 4px)); }
   body[data-wide][data-view='live'][data-big='camera'] #camera { --y: calc((100cqh - var(--h)) * 0.24); object-position: 50% 24%; mask-image: linear-gradient(#0000 var(--y), #000 calc(var(--y) + 60px), #000 calc(var(--y) + var(--h) - 60px), #0000 calc(var(--y) + var(--h))); } /* a camera lying down on an upright screen */ body[data-view='live'][data-big='camera'] #camera-box::after { background: linear-gradient(rgb(20 25 28 / 0.88) 40px, rgb(20 25 28 / 0) 150px); }
   .coach { font-size: 0; gap: 0; } .coach select { font-size: 16px; max-width: 152px; padding: 0 4px; }
@@ -299,6 +302,7 @@ dialog h2 { font: 850 32px/1.05 var(--show); letter-spacing: -0.02em; } dialog p
   .sheet { --top: 44vh; left: 0; top: var(--top); right: 0; bottom: 0; width: auto; padding: 0 var(--pad) calc(12px + env(safe-area-inset-bottom)); background: rgb(var(--veil) / 0.95); } .sheet h2 { font-size: 42px; padding-top: 12px; } .sheet .go-row { margin-top: 10px; }
   body[data-flat] .sheet { --top: 56px; } .todo { margin-top: 12px; } .todo b { font-size: 21px; } .todo p { font-size: 17px; } .fold { gap: 1px 12px; } .col { flex-basis: 24px; }
   body[data-view='done'] .replay { left: 0; right: 0; bottom: 56vh; padding: 2px var(--pad); border-radius: 0; } body[data-view='done'] .replay p { display: none; } body:is([data-view='rest'], [data-view='done']) .replay { gap: 0 12px; } #play { min-width: 0; } .views > span { gap: 0; } .views span button { padding: 0 6px; }
+  @media (max-width: 380px) { body:is([data-view='rest'], [data-view='done']) .replay { gap: 0 8px; } .views span button { padding: 0 4px; } } /* or the slider gets too short */
   body[data-view='rest'] .live { display: grid; grid-template-columns: max-content 1fr; column-gap: 18px; background: linear-gradient(rgb(var(--veil) / 0), rgb(var(--veil) / 0.92) 64px); > * { grid-column: 1 / -1; } #live-replay { grid-row: 1; margin-bottom: 14px; } .count { grid-area: 2 / 1; } .what { grid-area: 2 / 2; align-self: center; } } body[data-view='rest'] .replay { position: static; padding: 0; background: none; }
   .build, .live { left: 0; right: 0; bottom: 0; width: auto; padding: 56px var(--pad) calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(rgb(var(--veil) / 0), rgb(var(--veil) / 0.88) 24%); pointer-events: none; }
   :is(.build, .live) > * { pointer-events: auto; }
@@ -338,7 +342,7 @@ dialog h2 { font: 850 32px/1.05 var(--show); letter-spacing: -0.02em; } dialog p
 @media (max-height: 520px) and (min-aspect-ratio: 1334/1000) {
   body { font-size: 16px; --words: min(470px, 52vw); }
   body:not([data-view='hello']) .top { padding-block: 6px; gap: 8px 18px; } body:not([data-view='hello']) .brand { display: none; } .top nav { gap: 6px 16px; } .tools { gap: 14px; padding: 0 10px; } .coach { font-size: 0; gap: 0; } .coach select { font-size: 16px; }
-  .steps { gap: 14px; font-size: 14px; white-space: nowrap; } .steps li { gap: 6px; } .steps li::before { width: 22px; height: 22px; font-size: 13px; } @media (max-width: 900px) { .steps li:not([aria-current]) { font-size: 0; gap: 0; } }
+  .steps { gap: 14px; font-size: 14px; } .steps li { gap: 6px; } .steps li::before { width: 22px; height: 22px; font-size: 13px; } @media (max-width: 900px) { .steps li:not([aria-current]) { font-size: 0; gap: 0; } }
   :is(.build, .live, .sheet) .go { font-size: 18px; padding: 15px 22px 16px; } .go-row { margin-top: 8px; gap: 4px 20px; } .plain { min-height: 44px; }
   .build { top: 56px; bottom: 10px; width: var(--words); display: flex; flex-direction: column; justify-content: flex-end; } .fields { min-height: 0; margin: 0 -8px 0 -4px; padding: 0 8px 0 4px; overflow-y: auto; overscroll-behavior: contain; } .fields[data-more] { mask-image: linear-gradient(#000 calc(100% - 32px), #0000); } .build .go-row { flex: none; flex-wrap: nowrap; width: max-content; } #stand { display: none; }
   .dial { grid-template-columns: 50px 44px 1fr 44px 92px; gap: 0 4px; } .dial output { font-size: 21px; } .dial output.word { font-size: 17px; }
@@ -349,8 +353,8 @@ dialog h2 { font: 850 32px/1.05 var(--show); letter-spacing: -0.02em; } dialog p
   body[data-low][data-view='live'][data-big='camera']:is([data-phase='framing'], [data-phase='ready']) { .live { top: 54px; flex-direction: row; justify-content: flex-start; column-gap: 20px; } .check ul { margin-top: 5px; gap: 4px 16px; font-size: 16px; } .go-row, .hand { margin-top: 0; } #stage, #swap { inset: 60px var(--pad) auto auto; } }
   body[data-steps] { --bar: 0px; } body[data-steps] #to-see { display: none; }
   /* In a set the exercise and its three lights stand beside the number. */
-  body:is([data-phase='ready'], [data-phase='set'], [data-phase='rest'], [data-phase='done'], [data-held]) .live { display: grid; grid-template-columns: max-content 1fr; column-gap: 20px; align-content: end; > * { grid-column: 1 / -1; } .count { grid-area: 1 / 1 / span 2; } .what { grid-area: 1 / 2; align-self: end; } .calls { grid-area: 2 / 2; } }
-  .count { font-size: clamp(110px, 40vh, 170px); } body[data-held] .count { font-size: 92px; } body[data-view='rest'] .count { font-size: 72px; }
+  body:is([data-phase='ready'], [data-phase='set'], [data-phase='rest'], [data-phase='done'], [data-held]) .live { display: grid; grid-template-columns: max-content 1fr; column-gap: 20px; place-content: end start; > * { grid-column: 1 / -1; } .count { grid-area: 1 / 1 / span 2; } .what { grid-area: 1 / 2; align-self: end; } .calls { grid-area: 2 / 2; } }
+  .count { font-size: clamp(110px, 40vh, 170px); min-width: 0.97em; } .count:is([data-digits='2'], [data-digits='3']) { --slim: 80%; --give: 34%; min-width: 1.49em; } .count[data-digits='3'] { --slim: 50%; --give: 22%; } /* always as wide as pressed flat, so the words beside it stay where they are */ body[data-held] .count { font-size: 92px; } body[data-view='rest'] .count { font-size: 72px; }
   .calls { flex-direction: column; gap: 5px; margin: 8px 0 0; font-size: 17px; } .calls li { gap: 8px; } .calls li::before { width: 25px; height: 25px; } .lamps { min-height: 18px; margin-top: 8px; } .lamps li { height: 18px; } .lamps li[data-call='bad'] { height: 10px; }
   .words { margin-top: 6px; font-size: 16px; } .wrong { margin-top: 8px; font-size: 16px; } .wrong strong { font-size: 22px; } .best { gap: 18px; margin-top: 8px; } .best dt { font-size: 14px; } .best dd { font-size: 19px; } .heavier { margin-top: 2px; font-size: 17px; } .heavier output { font-size: 21px; }
   .sheet { top: 56px; bottom: 10px; } .sheet h2, .past h2 { font-size: 34px; } .sheet .go-row { margin-top: 8px; } .todo b { font-size: 20px; } .todo p { font-size: 16px; } .days { flex: 0 1 312px; }

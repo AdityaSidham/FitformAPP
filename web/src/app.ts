@@ -55,7 +55,7 @@ const less = matchMedia('(prefers-reduced-motion: reduce)'); let calm = less.mat
 const params = new URLSearchParams(location.search);
 const tell = (detail: object) => document.dispatchEvent(new CustomEvent('coach', { detail })); // lets tests follow along
 let readout: Readout | null = null; // ?test shows how fast everything runs
-if (params.has('test')) { Object.assign(window, { fitform: () => show, home }); void import('./ui/readout').then(m => { readout = new m.Readout(() => show?.stage ?? null); }); }
+if (params.has('test')) { Object.assign(window, { fitform: () => show, home, workout: () => session ?? free }); void import('./ui/readout').then(m => { readout = new m.Readout(() => show?.stage ?? null); }); }
 type Screen = 'hello' | 'pick' | 'build' | 'live' | 'rest' | 'done' | 'past';
 type Kind = 'workout' | 'free';
 
@@ -128,12 +128,14 @@ function freed(v: Seen, ex: ExerciseId | null, on: Box[]): Seen {
   const wide = ex === 'jack' ? 0.62 : 0.45, parts = ex && lying(ex) ? [{ l: -1.08, r: 1.08, t: 0.95, b: -0.12 }] : [{ l: -wide, r: wide, t: 1.15, b: -0.08 }, { l: -0.62, r: body.dataset.room === 'hall' ? 0.95 : 0.62, t: ex === 'press' || ex === 'jack' ? 2.5 : 1.94, b: 1.15 }], to = fitting({ l: 0, t: 0, r: innerWidth, b: innerHeight }, on, parts, stands(v));
   return to ? { ...v, far: innerHeight / to.size / 0.48, aside: to.x / innerWidth - 0.5, up: 0.5 - (to.y - v.look * to.size) / innerHeight } : v;
 }
+/** Whether the three lights hang over the platform. On an upright phone they're only next to the count. */
+const overhead = () => body.dataset.room === 'hall' && !slim();
 /** When the blue body steps out, the two of them get the biggest place where nothing covers either. The three lights come along unless that would make them much smaller. */
 function both(v: Seen, ex: ExerciseId, on: Box[]): Show['pair'] | null {
   const at = stands(v), win = { l: 0, t: 0, r: innerWidth, b: innerHeight }, apart = slim() ? 0.72 : 0.98, wide = ex === 'jack' ? 0.62 : 0.45;
   const parts = lying(ex) ? [{ l: -1.08, r: 1.08, t: 0.95, b: -0.12 }] : [{ l: -wide, r: apart + wide, t: 1.15, b: -0.08 }, { l: -0.62, r: apart + 0.62, t: ex === 'press' || ex === 'jack' ? 2.5 : 1.94, b: 1.15 }]; // legs, and arms with a bar
   const alone = fitting(win, on, parts, at); if (!alone) return null;
-  const [lit, higher] = [1, 1.4].map(k => lightsAt({ ...v, far: ((v.far * at.size) / alone.size) * k })), under = body.dataset.room === 'hall' ? fitting(win, on, [...parts, { ...lit, t: higher.t }], at) : null, to = under && under.size > alone.size * 0.8 ? under : alone;
+  const [lit, higher] = [1, 1.4].map(k => lightsAt({ ...v, far: ((v.far * at.size) / alone.size) * k })), under = overhead() ? fitting(win, on, [...parts, { ...lit, t: higher.t }], at) : null, to = under && under.size > alone.size * 0.8 ? under : alone;
   return { apart, far: at.size / to.size, aside: to.x / innerWidth - 0.5 - v.aside, up: 0.5 - (to.y - v.look * to.size) / innerHeight - v.up };
 }
 /** Whether all three lights would show. */
@@ -279,7 +281,7 @@ async function begin(what: Kind, demo: boolean) {
   $('end').innerHTML = what === 'free' ? 'Finish' : 'End<span> workout</span>'; $('end').setAttribute('aria-label', what === 'free' ? 'Finish' : 'End workout'); body.toggleAttribute('data-cam', !demo); held(null); $('check').hidden = true; if (what === 'workout') steps('check');
   $('what').textContent = what === 'free' ? 'Free mode' : EXERCISES[plan[0].exercise].name;
   bid(...(demo ? ['Getting the athlete ready'] : ['Starting the camera.', 'Allow it if your browser asks.']));
-  $('words').textContent = ''; $('sight').hidden = true; $('best').hidden = true; $('number').textContent = '0'; wrong(null);
+  $('words').textContent = ''; $('sight').hidden = true; $('best').hidden = true; write('0'); wrong(null);
   const act = () => (what === 'free' ? show?.perform('squat', { how: 'none', kg: 0 }) : show?.perform(plan[0].exercise, load(plan[0]), plan[0].depth)); act();
   if (at.s !== 'live') push('live'); go('live'); document.title = `${$('what').textContent} | FitForm`; $('what').focus({ preventScroll: true });
   const back = () => { stopAll(); visit(what === 'free' || from === 'hello' ? 'hello' : 'build'); };
@@ -543,7 +545,7 @@ function lights(l: Lights | null) {
   }
   referees(l);
 }
-function referees(l: Lights | null) { show?.stage.judge($('calls').childElementCount && body.dataset.room === 'hall' && !slim() ? LIGHTS.map(k => l?.[k] ?? null) : null); }
+function referees(l: Lights | null) { show?.stage.judge($('calls').childElementCount && overhead() ? LIGHTS.map(k => l?.[k] ?? null) : null); }
 function call(good: boolean, l: Lights) {
   const list = $('lamps'), next = [...list.children].find(l => !(l as HTMLElement).dataset.call) as HTMLElement | undefined, open = [...list.children].filter(l => (l as HTMLElement).dataset.call !== 'good').length;
   if (next) next.dataset.call = good ? 'good' : 'bad';
@@ -552,13 +554,15 @@ function call(good: boolean, l: Lights) {
   if (!good && open) list.append(document.createElement('li')); // it didn't count, so there's still one to do
   lights(l); show?.stage.react(good ? 'good' : 'bad');
 }
+/** The big number. The more digits a count has, the narrower they are, so it keeps its height and still fits. */
+function write(t: string, digits = t.length) { const el = $('number'); if (el.textContent !== t) { el.textContent = t; $('count').dataset.digits = String(digits); } }
 function numbers(dt: number, real: number) {
   if (goal) { halo.move(goal.at, goal.fill, real, calm); halo.draw(haloEl, goal.empty); }
   for (let i = 0; i < 3; i++) { speed += ((bent - squash) * 300 - speed * 22) * (dt / 3); squash += speed * (dt / 3); }
   $('count').style.setProperty('--squash', squash.toFixed(3));
   if (judged && bent > 0.35 && performance.now() - judged > 1200) { judged = 0; referees(null); } // the next rep is under way, so the referees are watching again
-  const s = session, el = $('number'), put = (t: string) => { if (el.textContent !== t) el.textContent = t; };
-  if (s?.phase === 'rest') put(clock(s.restLeft(performance.now() / 1000))); else if (s) put(String(s.reps)); else if (free) { put(String(free.reps || (free.counter.maybe ? free.counter.maybe : 0))); $('count').classList.toggle('unsure', !free.reps && free.counter.maybe > 0); }
+  const s = session;
+  if (s?.phase === 'rest') write(clock(s.restLeft(performance.now() / 1000)), 0); else if (s) write(String(s.reps)); else if (free) { write(String(free.reps || (free.counter.maybe ? free.counter.maybe : 0))); $('count').classList.toggle('unsure', !free.reps && free.counter.maybe > 0); }
   if (!free) $('count').classList.remove('unsure');
 }
 
