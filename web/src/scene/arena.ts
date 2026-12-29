@@ -4,6 +4,7 @@ import {
   Points, Quaternion, RepeatWrapping, RingGeometry, ShaderChunk, ShaderMaterial, Sphere, SRGBColorSpace, Vector2, Vector3, type IUniform, type Texture,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { folder } from '../folder';
 import { AISLES, RINGS, seats, type Seat } from './seats';
 import { type Own, type Place, type Shared, RING, SCALE, TOUCH, picture, ringed } from './rooms';
 
@@ -37,7 +38,7 @@ export class Arena implements Place {
   }
 
   private async load() {
-    const at = `${import.meta.env.BASE_URL}room/`;
+    const at = `${folder('room')}/`;
     await Promise.all([
       picture(`${at}wood.webp`, true, this.sharp).then(t => { this.wood.value = t; }),
       new GLTFLoader().loadAsync(`${at}crowd.glb`).then(g => { this.group.add(...this.people(g.scene.children as Mesh[])); }),

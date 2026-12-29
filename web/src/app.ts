@@ -19,6 +19,7 @@ import { LIGHTS, isFault, lightsFor, type LightName, type Lights, type Reason } 
 import { Mirror } from './engine/track';
 import { Hands } from './hands';
 import type { Reading } from './light';
+import { canKeep, keepPage, reached, wish } from './offline';
 import { CameraError, closeCamera, loadPose, openCamera, watch, type Shot, type Tracker } from './pose';
 import { Follow } from './scene/follow';
 import { alongFoot, lowest, type Joints, type Squat } from './engine/loads';
@@ -271,8 +272,8 @@ async function begin(what: Kind, demo: boolean) {
   } catch (e) {
     if (mine !== attempt) return;
     if (!(e instanceof CameraError)) console.error(e);
-    back();
-    note(e instanceof CameraError ? e.message : 'The coach did not load. Check your connection and start again.', demo ? undefined : ['Watch a demo', () => begin(what, true)]);
+    back(); const camera = e instanceof CameraError ? e.message : '', off = !camera && !demo && canKeep() && !(await reached()); if (mine !== attempt) return;
+    note(camera || (off ? 'There’s no internet, and the body tracker isn’t on this device yet. Once you’re online, get it on the home page with “Use it without internet”.' : 'The coach did not load. Check your connection and start again.'), demo ? undefined : ['Watch a demo', () => begin(what, true)]);
   }
 }
 function eachFrame(f: (now: number) => void): () => void { let id = requestAnimationFrame(function next(now) { id = requestAnimationFrame(next); f(now); }); return () => cancelAnimationFrame(id); }
@@ -682,6 +683,7 @@ function note(text: string, action?: [string, () => void], ms = 0) {
 }
 const click = (id: string, f: () => unknown) => { $(id).onclick = () => { void f(); }; };
 click('next', () => visit('build')); click('past-new', () => visit('pick'));
+if (canKeep()) for (const b of document.querySelectorAll<HTMLElement>('.offline')) { b.closest<HTMLElement>('[hidden]')!.hidden = false; b.onclick = () => { void import('./ui/keep').then(k => k.open(t => note(t, undefined, 9000)), () => note('That didn’t load. Check your connection.')); }; }
 /** Where the home page's buttons lead. */
 home.attach((to, from) => {
   if (to === 'top') return void leave('hello', true);
@@ -742,10 +744,15 @@ async function open() {
   endOpening = o.skip; addEventListener('keydown', key); addEventListener('scroll', o.hurry, { once: true, passive: true });
   await o.done; endOpening = null; removeEventListener('keydown', key); removeEventListener('scroll', o.hurry); show.wait = 0;
 }
+/** Keeps what the page opens with, for the next time without internet. Somebody who asked for the big files once also gets the ones that changed, but not on a phone's own connection. */
+async function keepIt() {
+  const net = (navigator as { connection?: { saveData?: boolean; type?: string } }).connection; if (!canKeep() || net?.saveData) return;
+  try { await keepPage(); if (wish.on && net?.type !== 'cellular') await (await import('./ui/keep')).catchUp(); } catch (e) { console.warn('for next time:', e); }
+}
 const idle = (f: () => void) => { if ('requestIdleCallback' in window) requestIdleCallback(f, { timeout: 5000 }); else setTimeout(f, 1500); };
 const up = raise();
 void up.then(open).then(() => {
   tell({ type: 'open' });
-  idle(() => { void show?.prepare().then(async () => { for (const r of ['hall', 'studio'] as Room[]) await show?.stage.prepare(r); }); }); // the blue body, then the other room, so nothing has to wait for them
-  const demo = params.get('demo'); if (demo) void begin(demo === 'free' ? 'free' : 'workout', true);
+  idle(async () => { await show?.prepare(); for (const r of ['hall', 'studio'] as Room[]) await show?.stage.prepare(r); await keepIt(); }); // the blue body, then the other room, so nothing has to wait for them
+  if (params.has('demo')) void begin(params.get('demo') === 'free' ? 'free' : 'workout', true);
 });

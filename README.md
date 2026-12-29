@@ -45,6 +45,7 @@ Prop up a laptop or phone, step back, and train. A 3D athlete does what you do. 
 - **A squat lab.** What if you held your knees back, stood wider or went deeper? Move a slider and see the load shift between knees, hips and lower back. It starts from your own last squat, needs no camera, and [was checked against six studies](#the-squat-lab-next-to-six-studies).
 - **With or without weight.** One switch changes the room, the exercises, the rest times and the coach's words. Lift a barbell with the right plates on it, or a pair of dumbbells.
 - **A video of your set to share.** The 3D athlete does your set again in front of a giant count, with a light for every rep and the coach counting along. It's made on your device, and your camera picture isn't in it.
+- **Works without internet.** Once you've opened it, it opens again with no signal. One download of 67 MB adds the tracker and the coach's voice, and then you can train in any basement. It installs like an app too.
 - **Free mode.** Do any exercise. It learns the movement from your first few reps, counts, names the ones it knows, and compares each rep with your best.
 - **As much coaching as you want.** Full coaching, numbers only, or silent with the count and corrections on screen.
 - **Hands-free between sets.** Hold one hand up for two seconds to start, resume or end your rest.
@@ -166,6 +167,8 @@ Everything runs in your browser. There is no server. The trackers work in the ba
 **It can't make numbers up.** The talk between sets is put together from recorded sentences, and the numbers come straight from the set. A test checks that every line the coach can say has a recording.
 
 **The video isn't a screen recording.** Each picture of your set is drawn by itself and stamped with the time it belongs to. So the video is smooth on a slow phone too, and the coach's counting lands on the right picture. Your browser writes the file, as MP4 where it can and WebM where it can't. If it can't write sound, the video is silent.
+
+**Works offline, but never gets stuck on an old version.** A service worker keeps the 6 MB the page opens with. The big files only come when you ask, and after a break the download goes on where it stopped. Every file's address changes with what's in it, and the page itself comes from the internet first. The kept one only opens when there is none, or when it takes longer than three seconds. A test switches the server off for real, reloads the page and starts the tracker.
 
 **A second model checks the voice.** Speech models can garble very short lines: one take of "Six." came out as a different word. So a speech recogniser listens to each take while recording, and picks one it hears as written.
 
@@ -302,6 +305,7 @@ FitformAPP/
 │   ├── src/scene/         the 3D athlete, bar, rooms and opening
 │   ├── src/ui/            the workout builder and screens
 │   ├── src/voice/         plays the clips
+│   ├── src/sw.ts          opens the site when there's no internet
 │   ├── public/voice/      the recorded clips
 │   ├── tools/body/        turns two Rocketbox characters into the athletes
 │   ├── tools/hands/       shrinks the hand tracker's model to a quarter

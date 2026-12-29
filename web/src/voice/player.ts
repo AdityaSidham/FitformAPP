@@ -1,10 +1,11 @@
 // The coach's mouth. Short lines are decoded ahead of time, so they start at once. The rest load when they're needed.
+import { folder } from '../folder';
 
 export interface Said { line: string; text: string; /** From the coach's decision to the first sound, in ms. */ delay: number; /** From the camera frame, so tracking is included. */ fromFrame: number; /** True when it had to let another line finish. */ waited: boolean }
 interface Clip { file: string; text: string; sound?: Promise<{ audio: AudioBuffer; from: number } | null> }
 interface Item { line: string; expires: number; play(): Promise<void> }
 
-const HOME = `${import.meta.env.BASE_URL}voice/`;
+const HOME = `${folder('voice')}/`;
 const FIRST = /^(count\.\d$|count\.1\d$|ready|frame\.|last)/, LATE = /^(talk\.|intro\.|check\.|free\.name|count\.[2-5]\d)/;
 const WHOLE = /^free\.(got|name|new)/; // introduces a movement, so it's never cut off by a count
 const SHORT = /^(cue\.|praise|grind|last|pause\.)/; // worthless a moment later, so never kept waiting for long

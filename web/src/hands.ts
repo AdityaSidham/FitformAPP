@@ -2,6 +2,7 @@
 import { boxOf, isHand, Pace, Wrists, type Box } from './engine/hands';
 import { scaleOf } from './engine/features';
 import type { Frame } from './engine/geometry';
+import { folder } from './folder';
 import type { HandAnswer, HandAsk } from './hands.worker';
 import type { Shot } from './pose';
 
@@ -32,7 +33,7 @@ export class Hands {
       this.looks++; if (good) this.clear++;
       this.wrists.see(a.frame, a.side, good ? spots : null, scaleOf(a.frame.image, a.frame.world));
     };
-    send({ folder: new URL(`${import.meta.env.BASE_URL}hands`, document.baseURI).href });
+    send({ folder: new URL(folder('hands'), document.baseURI).href });
   }
   private stop(why: string) { console.warn('hand tracker:', why); this.worker?.terminate(); this.worker = null; this.ready = false; this.state = why; this.wrists = new Wrists(); }
   /** Forgets the last person. */

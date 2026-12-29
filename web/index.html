@@ -6,6 +6,9 @@
 <title>FitForm: train with your double</title>
 <meta name="description" content="A 3D athlete copies you through your camera, counts your reps out loud and shows you the right way when you slip. Free, and your video never leaves your device.">
 <meta name="theme-color" content="#20262a">
+<meta name="files" content="">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="FitForm: train with your double">
 <meta property="og:description" content="A 3D athlete copies you through your camera, counts your reps out loud and shows you the right way when you slip.">
@@ -186,6 +189,7 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
       <div><dt>My room is dark.</dt><dd>It cleans up the picture, and tells you if it still can’t see you. A lamp in front of you helps most.</dd></div>
       <div><dt>I don’t have weights.</dt><dd>Then train without them. Seven exercises need nothing but some floor, and free mode counts any movement you repeat.</dd></div>
       <div><dt>Can I use my phone?</dt><dd>Yes, in its browser. Prop it up and step back until it sees all of you.</dd></div>
+      <div hidden><dt>My gym has no signal.</dt><dd>Then download the tracker and the coach’s voice before you go. After that it all works without internet. <button class="plain offline" type="button">Use it without internet</button></dd></div>
       <div><dt>Can it stop me getting hurt?</dt><dd>No. It sees you from one side and it can miss things. If something hurts, stop.</dd></div>
       <div><dt>What does it cost?</dt><dd>Nothing. There’s no account, no card and no ads.</dd></div>
     </dl>
@@ -306,7 +310,7 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
 </main>
 <footer class="foot" data-ground="dark">
   <p>Made by <a href="https://adityasidham.site">Aditya Sidham</a></p>
-  <ul><li><a href="https://github.com/AdityaSidham/FitformAPP">Code</a></li><li><a href="https://adityasidham.site/fitform">Case study</a></li><li><a href="https://github.com/AdityaSidham/FitformAPP/blob/master/web/eval/README.md">Test results</a></li><li><a href="https://github.com/AdityaSidham/FitformAPP#credits">Credits</a></li></ul>
+  <ul><li><a href="https://github.com/AdityaSidham/FitformAPP">Code</a></li><li><a href="https://adityasidham.site/fitform">Case study</a></li><li><a href="https://github.com/AdityaSidham/FitformAPP/blob/master/web/eval/README.md">Test results</a></li><li><a href="https://github.com/AdityaSidham/FitformAPP#credits">Credits</a></li><li hidden><button class="plain offline" type="button">Use it without internet</button></li></ul>
   <p class="fine">Bodies are tracked by MediaPipe and hands by RTMPose. The voice is Kokoro, and the people come from Microsoft Rocketbox. FitForm isn’t medical advice.</p>
 </footer>
 <dialog id="ask" aria-labelledby="ask-title"><h2 id="ask-title"></h2><p id="ask-text"></p><div class="go-row"><button class="go" id="ask-no" type="button"></button><button class="plain" id="ask-yes" type="button"></button></div></dialog>

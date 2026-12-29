@@ -1,6 +1,7 @@
 // The athlete. One mesh, posed bone by bone from a Posture. The red marks and the see-through blue body are drawn by the shader.
 import { BackSide, Color, DoubleSide, FrontSide, Group, Matrix4, MeshBasicMaterial, MeshDepthMaterial, MeshPhysicalMaterial, RGBADepthPacking, SkinnedMesh, ShaderChunk, Vector3, Vector4, type Bone, type BufferGeometry, type Material, type Skeleton as ThreeSkeleton, type Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { folder } from '../folder';
 import { picture } from './rooms';
 import { Surface } from '../engine/contact';
 import { outline, refine } from './refine';
@@ -16,7 +17,7 @@ export interface Mark { at: Vector3; size: number }
 
 const files = new Map<Build, Promise<SkinnedMesh>>();
 function load(build: Build): Promise<SkinnedMesh> {
-  if (!files.has(build)) files.set(build, new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}body/${build}.glb`).then(g => {
+  if (!files.has(build)) files.set(build, new GLTFLoader().loadAsync(`${folder('body')}/${build}.glb`).then(g => {
     let mesh: SkinnedMesh | undefined;
     g.scene.traverse(o => { if (o instanceof SkinnedMesh) mesh = o; });
     if (!mesh) throw new Error(`${build}.glb has no body in it`);
@@ -61,7 +62,7 @@ vArm = uArm[int(skinIndex.x)] * skinWeight.x + uArm[int(skinIndex.y)] * skinWeig
 const CUT = 'if (vRest.y < uCut && vArm < .5) discard;';
 
 const pictures = new Map<string, Promise<Texture>>();
-const look = (name: string, colour = false, wide?: number) => { const k = `${name} ${wide}`; if (!pictures.has(k)) pictures.set(k, picture(`${import.meta.env.BASE_URL}body/${name}.webp`, colour, 4, wide)); return pictures.get(k)!; };
+const look = (name: string, colour = false, wide?: number) => { const k = `${name} ${wide}`; if (!pictures.has(k)) pictures.set(k, picture(`${folder('body')}/${name}.webp`, colour, 4, wide)); return pictures.get(k)!; };
 interface Paint { skin: Texture; bumps: Texture; rough: Texture }
 
 /** `small` takes a quarter of the memory for the skin, for phones and small computers. */

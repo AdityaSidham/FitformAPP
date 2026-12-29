@@ -3,10 +3,11 @@ import '@fontsource-variable/anybody/standard.css';
 import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 import './ui/ui.css';
 import './ui/home.css';
+import { hearOffer } from './offline';
 import { keepHome } from './private';
 import { home } from './ui/home';
 
-keepHome(); home.start();
+keepHome(); hearOffer(); home.start();
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 await Promise.race([wait(2500), Promise.all([document.querySelector<HTMLImageElement>('#still img')!.decode().catch(() => {}), document.fonts.load('900 40px "Anybody Variable"'), document.fonts.load('400 17px "Atkinson Hyperlegible Next Variable"')])]);
 await new Promise(r => requestAnimationFrame(() => setTimeout(r)));

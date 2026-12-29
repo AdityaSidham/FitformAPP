@@ -23,17 +23,17 @@ const root = new URL('..', import.meta.url).pathname, HOME = '/FitformAPP/';
 mkdirSync(opt.shots, { recursive: true });
 if (!opt.built && !opt.live) await build({ root, logLevel: 'error' });
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
-const server = createServer((q, r) => {
-  const path = decodeURIComponent(new URL(q.url, 'http://x').pathname);
-  try {
-    if (!path.startsWith(HOME)) throw new Error('outside');
-    const file = join(root, 'dist', normalize(`/${path.slice(HOME.length) || 'index.html'}`)), data = readFileSync(file);
-    r.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(data);
-  } catch { r.writeHead(404).end(); }
-});
-await new Promise(done => server.listen(0, '127.0.0.1', done));
-const url = opt.live ?? `http://127.0.0.1:${server.address().port}${HOME}`;
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const built = path => readFileSync(join(root, 'dist', normalize(`/${path}`)));
+/** Serves the built site. `edit` can change what's in a file, `wait` holds every file up by so many ms, and `off` really switches it off until `on`, at the same address. */
+async function serve() {
+  const it = { edit: (path, read) => read(path), wait: 0, asked: [] }, s = createServer(async (q, r) => {
+    const path = decodeURIComponent(new URL(q.url, 'http://x').pathname), file = path.slice(HOME.length) || 'index.html'; it.asked.push(file); if (it.wait) await new Promise(done => setTimeout(done, it.wait));
+    try { if (!path.startsWith(HOME)) throw new Error('outside'); const data = it.edit(file, built); r.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(data); } catch { r.writeHead(404).end(); }
+  });
+  it.on = (port = s.port) => new Promise(done => s.listen(port, '127.0.0.1', () => { s.port = s.address().port; done(); })); it.off = () => new Promise(done => { s.close(done); s.closeAllConnections(); }); await it.on(0); it.url = `http://127.0.0.1:${s.port}${HOME}`; return it;
+}
+const server = await serve(), url = opt.live ?? server.url;
 
 const failures = [];
 const check = (name, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${got === undefined ? '' : `: ${got}`}`); if (!ok) failures.push(name); };
@@ -58,9 +58,9 @@ function through(to, socket, head) {
 }
 
 /** Opens the page. Without a graphics card, drawing 3D takes most of the machine, so the stage only draws for pictures. Everything else runs as normal. */
-async function open({ args = [], context = big, search = '?still', quiet = /$^/, init, before, early = false } = {}) {
+async function open({ at = url, args = [], context = big, search = '?still', quiet = /$^/, init, before, early = false } = {}) {
   const world = await outside(), browser = await chromium.launch({ args: [...GL, `--proxy-server=127.0.0.1:${world.port}`, '--autoplay-policy=no-user-gesture-required', ...args] }), errors = [], missing = []; browser.on('disconnected', world.close);
-  const c = await browser.newContext(context), page = await c.newPage();
+  const c = await browser.newContext({ serviceWorkers: 'block', ...context }), page = await c.newPage(); // only the checks without internet keep files for the next visit
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/TfLite|INFO|GPU stall|GL Driver/.test(m.text()) && !quiet.test(`${m.text()} ${m.location().url}`)) errors.push(m.text()); });
   page.on('response', r => { if (r.status() >= 400 && !quiet.test(r.url())) missing.push(r.url()); });
@@ -78,7 +78,7 @@ async function open({ args = [], context = big, search = '?still', quiet = /$^/,
     window.heard = []; document.addEventListener('coach', e => window.heard.push({ ...e.detail, at: performance.now() }));
   });
   if (init) await page.addInitScript(init);
-  await page.goto(url + search, { waitUntil: early ? 'commit' : 'load' });
+  await page.goto(at + search, { waitUntil: early ? 'commit' : 'load' });
   const until = (f, arg, timeout = 60000) => page.waitForFunction(f, arg, { timeout, polling: 60 });
   const pen = on => page.evaluate(v => { window.pen = v; }, on);
   return {
@@ -258,7 +258,7 @@ const tests = {
     await workout('demo without 3D', { args: ['--disable-3d-apis'], quiet: /WebGL/ }, true, async t => check('demo without 3D: shows the camera picture instead', (await t.page.evaluate(() => document.body.dataset.flat)) === '' && await t.page.isVisible('#camera')) || await t.until(() => Number(document.getElementById('number').textContent) > 0) && check('demo without 3D: the count still shows', true));
   },
   async silent() {
-    await workout('demo without sound files', { quiet: /mp3|voice/, before: p => p.route('**/voice/*.mp3', r => r.abort()) }, true, async t => {
+    await workout('demo without sound files', { quiet: /mp3|voice/, before: p => p.route('**/voice.*/*.mp3', r => r.abort()) }, true, async t => {
       await t.until(() => heard.some(e => e.type === 'rep')); await t.page.waitForTimeout(300);
       check('demo without sound files: the words still show', (await t.text('words')).length > 2, await t.text('words'));
     });
@@ -651,6 +651,52 @@ const tests = {
     }
   },
 
+  /** Really switches the server off and uses the site without it. */
+  async offline() {
+    const quiet = /ERR_CONNECTION|Failed to fetch|net::|the tracker’s files didn’t load/, home = '?still&test', count = () => { window.spoken = 0; const { start } = AudioBufferSourceNode.prototype; AudioBufferSourceNode.prototype.start = function (...a) { window.spoken++; return start.apply(this, a); }; };
+    /** What's kept on the device right now. */
+    const kept = async t => { const k = await t.page.evaluate(async () => { const out = {}; for (const n of await caches.keys()) { const c = await caches.open(n), all = await c.keys(); let size = 0; for (const f of all) size += (await (await c.match(f)).blob()).size; out[n.replace('fitform-', '')] = { files: all.map(f => f.url.slice(new URL('./', location.href).href.length)), mb: Math.round(size / 1e5) / 10 }; } return out; }); return { ...k, said: Object.entries(k).map(([n, v]) => `${n}: ${v.files.length} files, ${v.mb} MB`).join(', ') || 'nothing' }; };
+    /** The window as it is right now. */
+    const box = t => t.page.evaluate(() => { const b = document.getElementById('keep'), id = n => document.getElementById(`keep-${n}`), on = e => e.checkVisibility(); return b && { at: b.dataset.at, title: id('title').textContent, text: id('text').textContent, much: on(id('much')) ? id('much').textContent : '', done: id('done').value, buttons: [...b.querySelectorAll('button')].filter(on).map(e => e.textContent), focus: document.activeElement.textContent, phone: on(b.querySelector('.phone')) }; });
+    const at = (t, ...states) => t.until(s => s.includes(document.getElementById('keep')?.dataset.at), states, 90000), soon = async (t, f) => { for (const end = Date.now() + 60000; Date.now() < end; await t.page.waitForTimeout(100)) if (await t.page.evaluate(f)) return; throw new Error(`waited a minute for ${f}`); }; // for questions that take a moment to answer: waitForFunction takes the promise itself for a yes
+    const itself = t => soon(t, async () => !!navigator.serviceWorker.controller && (await caches.has('fitform-start')) && !!(await (await caches.open('fitform-start')).match(location.pathname)));
+
+    const computer = async () => {
+      const { args, context } = filmed(), site = await serve(), t = await open({ at: site.url, args, context: { ...context, serviceWorkers: 'allow' }, search: home, quiet, init: count }), again = async () => { await t.page.goto(site.url + home); await t.ready(); }, start = async () => { await t.page.click('#to-build'); await t.page.click('#next'); await t.page.click('#start'); };
+      await t.ready(); await itself(t); let now = await kept(t); check('offline: the page keeps itself after one visit, and leaves the big files alone', now.start?.mb > 4 && now.start.mb < 9 && !now.all, now.said);
+      await site.off(); await again(); check('offline: it opens with the server switched off, 3D and all', await t.page.evaluate(() => document.body.dataset.flat === undefined && document.fonts.check('900 40px "Anybody Variable"') && document.querySelector('#still img').naturalWidth > 0));
+      await start(); await t.until(() => document.getElementById('alert').textContent, null, 60000); const missing = await t.text('alert'); check('offline: with the camera it says what’s missing and what to do', /tracker isn’t on this device/.test(missing), missing);
+      await t.page.click('#alert button'); await t.until(() => heard.some(e => e.type === 'rep') && document.getElementById('words').textContent.length > 2, null, 90000); check('offline: the demo runs, and you can read what the coach says', (await t.page.evaluate(() => spoken)) === 0, await t.text('words'));
+
+      await site.on(); await again(); const button = t.page.locator('#worries .offline'); await button.scrollIntoViewIfNeeded(); await button.click(); await at(t, 'none'); const first = await box(t); check('offline: it says how big the download is before it starts', first.text.includes('67 MB') && first.focus === 'Download 67 MB' && !first.much, JSON.stringify(first)); const runs = await clash(t); check('offline: everything in the window has room', !runs.length, runs.join('; ')); await t.shot('offline-window');
+      site.wait = 12; await t.page.click('#keep-go'); await t.until(() => document.getElementById('keep-done').value > 0.1); await t.shot('offline-going'); await t.page.click('#keep-close'); await t.until(() => /without internet now/.test(document.getElementById('alert').textContent), null, 90000); site.wait = 0; now = await kept(t);
+      check('offline: it carries on with the window closed, and says when it’s done', now.all?.files.length > 700 && now.all.mb > 60, `${now.said}; “${await t.text('alert')}”`); await t.shot('offline-done');
+      await site.off(); await again(); await start(); await t.until(() => / ms each/.test(document.querySelector('#readout p + p')?.textContent ?? ''), null, 60000).catch(() => {}); await t.until(() => /^Hands on/.test([...document.querySelectorAll('#readout p')].map(p => p.textContent).find(s => /^Hands/.test(s)) ?? ''), null, 20000).catch(() => {}); const read = await t.page.$$eval('#readout p', l => l.map(p => p.textContent));
+      check('offline: now the tracker runs with the server switched off, hands too', /in the background.* ms each/.test(read[1]) && read.some(s => /^Hands on/.test(s)), read.join('; ')); await t.page.goto(`${site.url}${home}&demo`); await t.ready(); await t.until(() => heard.some(e => e.type === 'rep') && spoken > 2, null, 90000).catch(() => {}); check('offline: and the coach talks', (await t.page.evaluate(() => spoken)) > 2, `${await t.page.evaluate(() => spoken)} lines so far`);
+
+      // A new version comes out: another list of files, and another title to know it by. One small and one big file aren't in it any more.
+      const old = (await kept(t)).start.files.find(f => /^files\./.test(f)), next = 'files.00000000.json', list = JSON.parse(built(old)), gone = [list.start.find(f => /vietnamese/.test(f)), list.all.find(([f]) => /mp3$/.test(f))[0]];
+      const edit = (path, read) => (path === next ? JSON.stringify({ start: list.start.filter(f => f !== gone[0]), all: list.all.filter(([f]) => f !== gone[1]) }) : /^(index\.html|sw\.js)$/.test(path) ? read(path).toString().replaceAll(old, next).replace(/<title>[^<]*/, '<title>The next version') : read(path));
+      site.edit = edit; await site.on(); await again(); check('offline: a new version is there at once', (await t.page.title()) === 'The next version', await t.page.title()); await soon(t, async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
+      await t.page.goto('about:blank'); await t.page.waitForTimeout(500); await again(); const tidy = async () => { now = await kept(t); return !gone.some(f => now.start.files.includes(f) || now.all.files.includes(f)) && !now.start.files.includes(old); }; for (let i = 0; i < 40 && !(await tidy()); i++) await t.page.waitForTimeout(250); check('offline: the old version’s files are gone after that, and the rest stays', await tidy() && now.all.files.length === list.all.length - 1, now.said);
+      site.edit = (path, read) => (path === 'index.html' ? '<html><title>README</title></html>' : edit(path, read)); await again(); check('offline: if something else answers, you still get FitForm', (await t.page.title()) === 'The next version', await t.page.title());
+      await clean('offline', t); await t.browser.close(); await site.off();
+    };
+
+    const phone = async () => {
+      const site = await serve(), t = await open({ at: site.url, context: { ...small, serviceWorkers: 'allow', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1' }, search: home, quiet }); await t.ready();
+      await t.page.evaluate(() => { dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: async () => { window.offered = true; } })); }); const button = t.page.locator('.foot .offline'); await button.scrollIntoViewIfNeeded(); await button.focus(); await t.page.keyboard.press('Enter'); await at(t, 'none'); const first = await box(t); check('offline on a phone: an iPhone is told to add it to the Home Screen first', first.phone && first.buttons.join() === 'Download 67 MB,Install it as an app,Close', JSON.stringify(first));
+      let runs = await clash(t); check('offline on a phone: everything in the window has room', !runs.length, runs.join('; ')); await t.shot('offline-phone'); await t.page.click('#keep-app'); check('offline on a phone: it can be installed like an app', await t.page.evaluate(() => window.offered) && (await box(t)).buttons.join() === 'Download 67 MB,Close');
+      site.asked = []; site.wait = 20; await t.page.dblclick('#keep-go'); /* by then the button says Stop */ await t.until(() => document.getElementById('keep-done').value > 0.25); const going = await box(t); runs = await clash(t); await t.shot('offline-phone-going'); await t.page.click('#keep-go'); await at(t, 'part'); const part = await box(t);
+      check('offline on a phone: it shows how far it is, and stops when you ask', going.title === 'Downloading' && / of 67 MB$/.test(going.much) && going.buttons.join() === 'Stop,Close' && part.done > 0.2 && part.buttons.join() === 'Get the rest,Delete it,Close' && !runs.length, `${JSON.stringify(going)} ${JSON.stringify(part)} ${runs.join('; ')}`);
+      await t.page.keyboard.press('Escape'); await t.until(() => !document.getElementById('keep'), null, 5000).catch(() => {}); const left = await t.page.evaluate(() => `${document.getElementById('keep') ? 'still open' : 'closed'}, on ${document.activeElement.textContent.trim().slice(0, 40)}${document.activeElement.matches('.foot .offline') ? ' in the foot' : ''}`); check('offline on a phone: closing it puts you back where you were', /^closed.* in the foot$/.test(left), left); await t.page.goto(site.url + home); await t.ready(); await button.scrollIntoViewIfNeeded(); await t.page.waitForTimeout(400); site.wait = 0;
+      await button.click(); await at(t, 'part', 'going', 'whole'); if ((await box(t)).at === 'part') await t.page.click('#keep-go'); await at(t, 'whole'); const whole = await box(t), big = site.asked.filter(f => /^(pose|hands|voice)\.|\.wasm$/.test(f) && !/manifest\.json$/.test(f)), twice = big.length - new Set(big).size; check('offline on a phone: after a break it goes on from there', whole.title === 'Ready without internet' && whole.focus === 'Close' && twice <= 8, `${big.length} files asked for, ${twice} of them twice`);
+      await t.page.waitForTimeout(300); runs = await clash(t); await t.shot('offline-phone-ready'); await t.page.click('#keep-drop'); await at(t, 'none'); const now = await kept(t); check('offline on a phone: you can delete it again', !now.all && now.start.mb > 4 && !runs.length, `${now.said} ${runs.join('; ')}`);
+      await clean('offline on a phone', t); await t.browser.close(); await site.off();
+    };
+    await Promise.all([computer(), phone()]);
+  },
+
   /** When the blue body steps out, you see all of both, in every window. Time stands still while the window changes, so it's the same moment in each. */
   async both() {
     const browser = await launch();
@@ -919,6 +965,6 @@ try {
   // A few at a time, so timings stay honest on a small machine.
   const queue = [...names]; for (const n of ['homeSpeed', 'homeFirst', 'homeStory']) if (queue.includes(n)) { queue.splice(queue.indexOf(n), 1); await run(n); } // these measure time, so nothing else runs beside them
   await Promise.all(Array.from({ length: 3 }, async () => { for (let n; (n = queue.shift()); ) await run(n); }));
-} finally { server.close(); }
+} finally { await server.off(); }
 console.log(failures.length ? `\n${failures.length} failed: ${failures.join(', ')}` : '\nAll passed');
 process.exit(failures.length ? 1 : 0);

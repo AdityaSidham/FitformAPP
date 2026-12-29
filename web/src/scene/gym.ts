@@ -2,6 +2,7 @@
 // (tools/rooms/gym.py), except for the sun, which is live so the athlete can stand in it and cast a shadow.
 import { type BufferGeometry, CircleGeometry, DoubleSide, Group, type IUniform, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, ShaderChunk, type Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { folder } from '../folder';
 import GYM from './gym.json';
 import { type Own, type Place, type Shared, SCALE, TOUCH, picture, ringed, unpacked } from './rooms';
 
@@ -18,7 +19,7 @@ export class Gym implements Place {
   constructor(private shared: Shared, private sharp: number) { this.group.visible = false; this.ready = this.load().catch(e => { console.warn('gym:', e); this.plain(); }); }
 
   private async load() {
-    const at = `${import.meta.env.BASE_URL}room/`, get = async (name: string, colour = false) => { const t = await picture(at + name, colour, this.sharp); t.channel = colour ? 0 : 1; return t; };
+    const at = `${folder('room')}/`, get = async (name: string, colour = false) => { const t = await picture(at + name, colour, this.sharp); t.channel = colour ? 0 : 1; return t; };
     const [file, walls, light, planks] = await Promise.all([unpacked(`${at}gym.glb.gz`).then(b => new GLTFLoader().parseAsync(b, '')), get('gym-walls.webp'), get('gym-floor.webp'), get('planks.webp', true)]);
     planks.wrapS = planks.wrapT = RepeatWrapping;
     const part = (name: string, m: Material) => { const from = file.scene.getObjectByName(name) as Mesh<BufferGeometry>, o = new Mesh(from.geometry, m); o.position.copy(from.position); o.scale.copy(from.scale); this.group.add(o); return o; };

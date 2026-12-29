@@ -1,5 +1,6 @@
 // The camera and the body tracker. The video is processed here in the browser and goes nowhere else.
 import type { Frame } from './engine/geometry';
+import { folder } from './folder';
 import { reading, type Reading } from './light';
 import type { Answer, Ask } from './pose.worker';
 import type { Body, Chip } from './tracker';
@@ -15,12 +16,12 @@ export interface Tracker {
 }
 
 const asked = new URLSearchParams(location.search).get('tracker'); // page, cpu or gpu, for testing
-const folder = () => new URL(`${import.meta.env.BASE_URL}pose`, document.baseURI).href;
+const files = () => new URL(folder('pose'), document.baseURI).href;
 const fixed: Chip | undefined = asked === 'cpu' ? 'CPU' : asked === 'gpu' ? 'GPU' : undefined;
 let tracker: Promise<Tracker> | null = null;
 
 export function loadPose(): Promise<Tracker> {
-  return (tracker ??= (asked === 'page' ? onPage() : inBackground().catch(e => { console.warn('tracker: running on the page instead,', e); return onPage(); })).catch(e => { tracker = null; throw e; }));
+  return (tracker ??= (asked === 'page' ? onPage() : inBackground().catch(e => { console.warn('tracker: running on the page instead,', e); return onPage(); })).catch(e => { tracker = null; throw e instanceof Error ? e : new Error('the tracker’s files didn’t load'); /* a script tag only says that something went wrong */ }));
 }
 
 /** One worker with the tracker running on one chip. */
@@ -31,7 +32,7 @@ async function runner(chip: Chip): Promise<Runner> {
   worker.onmessage = (e: MessageEvent<Answer>) => { const h = heard; heard = null; h?.(e.data); };
   worker.onerror = e => { e.preventDefault(); const h = heard; heard = null; h?.({ failed: e.message || 'the worker did not start' }); };
   const ask = <T extends Answer>(m: Ask, hand: Transferable[] = []) => new Promise<T>((yes, no) => { heard = a => ('failed' in a ? no(new Error(a.failed)) : yes(a as T)); worker.postMessage(m, hand); });
-  const started = await ask<{ ready: Chip }>({ folder: folder(), chip }).catch(e => { worker.terminate(); throw e; }), times: number[] = [];
+  const started = await ask<{ ready: Chip }>({ folder: files(), chip }).catch(e => { worker.terminate(); throw e; }), times: number[] = [];
   return {
     chip: started.ready, times, stop: () => worker.terminate(),
     look: async (video, at) => {
@@ -63,7 +64,7 @@ async function inBackground(): Promise<Tracker> {
 }
 
 async function onPage(): Promise<Tracker> {
-  const { start } = await import('./tracker'), finder = await start(folder(), fixed), shot = document.createElement('canvas'), ctx = shot.getContext('2d')!;
+  const { start } = await import('./tracker'), finder = await start(files(), fixed), shot = document.createElement('canvas'), ctx = shot.getContext('2d')!;
   return {
     place: 'page', chip: finder.chip,
     look: async (video, at) => {

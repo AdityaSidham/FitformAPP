@@ -160,7 +160,7 @@ body[data-view='hello'][data-over='dark'] .top { background: var(--rubber); }
 .last::before { content: ''; position: absolute; z-index: -1; inset: 0; background: radial-gradient(74% 66% at 6% 100%, rgb(14 18 20 / 0.8), rgb(14 18 20 / 0.5) 48%, rgb(14 18 20 / 0) 80%); }
 body:is([data-flat], :not([data-drawn])) .last { background: url('/home/arena-empty.webp') 72.5% 50% / cover; }
 
-.foot { padding-block: 44px; display: flex; flex-wrap: wrap; gap: 6px 40px; align-items: baseline; } .foot ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0 26px; } .foot a { display: inline-flex; align-items: center; min-height: 44px; } .foot .fine { flex-basis: 100%; font-size: 16px; color: var(--soft); max-width: 78ch; }
+.foot { padding-block: 44px; display: flex; flex-wrap: wrap; gap: 6px 40px; align-items: baseline; } .foot ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0 26px; } .foot :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 4px; } .foot .fine { flex-basis: 100%; font-size: 16px; color: var(--soft); max-width: 78ch; }
 
 @media (max-width: 1080px) {
   .results, .worries, .begin { grid-template-columns: minmax(0, 1fr); } .worries h2 { position: static; max-width: 15ch; } .begin { padding-right: var(--pad); } .begin img { border-radius: 6px; }
