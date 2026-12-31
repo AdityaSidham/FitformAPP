@@ -65,7 +65,7 @@ describe('the line-up', () => {
 });
 
 describe('numbers', () => {
-  const { coached, free } = results.test, { calm } = results.validation, near = (r: { clips: number; exact: number; offByOne: number }) => ({ exact: Math.round(r.exact * r.clips), within: Math.round(r.offByOne * r.clips), of: r.clips });
+  const { coached, free, calm } = results.test, near = (r: { clips: number; exact: number; offByOne: number }) => ({ exact: Math.round(r.exact * r.clips), within: Math.round(r.offByOne * r.clips), of: r.clips });
   const rows = between('<table class="scores"', '</table>').split('<tr').slice(1).filter(r => /data-of/.test(r));
   test('are the measured ones, one light for every video', () => {
     const want = { 'Jumping jack': near(coached['jumping jack']), Squat: near(coached.squat), 'Push-up': near(coached['push-up']), 'Sit-up': near(coached['sit-up']), 'Free mode': near(free.all) }, got: typeof want = {} as typeof want;
@@ -74,7 +74,8 @@ describe('numbers', () => {
   });
   test('about twitching and the dark match too', () => {
     const six = ['push-up', 'front raise', 'jumping jack', 'squat', 'pull-up', 'sit-up'] as const, rate = (by: Record<string, { minutes: number; jumpsPerMinute: number }>) => Math.round(six.reduce((n, k) => n + by[k].jumpsPerMinute * by[k].minutes, 0) / six.reduce((n, k) => n + by[k].minutes, 0));
-    const was = rate(results['validation, how the athlete moved before the person check'].by), now = rate(calm.by); expect([was, now]).toEqual([62, 7]); expect(said).toContain(`from ${was} a minute to ${now}`);
+    const was = rate(results['test, how the athlete moved before the person check'].by), now = rate(calm.by), read = (f: string) => readFileSync(`${root}${f}`, 'utf8'); expect([was, now]).toEqual([15, 4]); expect(said).toContain(`from ${was} a minute to ${now}`); // never seen ones as well
+    expect(read('../README.md')).toContain(`| ${now} a minute, down from ${was} |`); expect(read('eval/README.md')).toContain(`| **These six** | **${was}** | **${now}** |`);
     const { dark, empty } = results.light, pc = (x: number) => `${Math.round(x * 100)}%`; expect(said).toContain(`${pc(dark.now.found)} of pictures`); expect(said).toContain(`up from ${pc(dark.before.found)}`); expect(empty.now.sure).toBe(0);
   });
 });

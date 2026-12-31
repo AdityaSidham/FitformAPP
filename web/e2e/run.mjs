@@ -133,6 +133,13 @@ const tests = {
       check(`${name}: ends with him in the light, under a sign that says who he is`, end.risen === 99 && !end.points && end.lamps > 170 && end.sign === 'Your double', JSON.stringify(end)); const long = run.at(-1).at - begin.at; check(`${name}: takes two and a half seconds`, long > 2200 && long < 3300, `${Math.round(long)} ms`);
     };
     const t = await start(); await plays('opening', t, 'arena-dark');
+    // The words run past behind him, so they start clear of his arm. Drawn four times in the same moment: with and without him, with and without the words.
+    await t.pen(true); const words = await t.page.evaluate(() => {
+      const s = fitform(), { stage } = s, canvas = stage.renderer.domElement, { width: w, height: h } = canvas, quiet = stage.hall.led.uQuiet, now = quiet.value, from = Math.round(w * 0.775);
+      const draw = (him, on) => { s.hero.group.visible = s.weight.group.visible = him; quiet.value = on ? now : 2; stage.draw(0); const g = new OffscreenCanvas(w, h).getContext('2d'); g.drawImage(canvas, 0, 0); return g.getImageData(from, 0, w - from, h).data; }, count = him => { const a = draw(him, true), b = draw(him, false); let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i] - b[i] > 60) n++; return n; };
+      const all = count(false), seen = count(true); draw(true, true); return { all, seen };
+    }); await t.pen(false);
+    check('opening: nothing of “Your double” is behind his arm when the sign lights up', words.all > 500 && words.seen > words.all * 0.97, `${words.seen} of ${words.all} pixels of the words are free`);
     await t.page.reload(); await t.until(() => film.length > 8); const again = await filmed(t); check('opening: plays once a visit, and after that he stands there from the first picture on', again.every(f => f.risen === 99 && f.lamps > 170 && f.held) && (await picture(t)).startsWith('arena-man-bar'), await picture(t));
     const anew = async () => { await t.page.evaluate(() => sessionStorage.clear()); await t.page.reload(); await t.pen(false); await t.until(() => film.length > 3); return Date.now(); };
     await anew(); await t.until(() => film.at(-1).points); await t.page.click('#to-build'); await t.page.waitForTimeout(400); const cut = (await filmed(t)).at(-1); check('opening: a button works in the middle of it, and the next screen shows the whole athlete in the light', cut.risen === 99 && cut.lamps > 170 && !cut.points && await t.page.isVisible('#next'), JSON.stringify(cut));

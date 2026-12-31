@@ -190,8 +190,8 @@ export class Stage {
     };
     if (this.env[room]) go(); else void this.prepare(room).then(go); // it's still on its way
   }
-  /** Changes what the sign round the arena says. */
-  sign(text: string, quiet?: number) { this.hall.write(text); if (quiet !== undefined) this.quiet = quiet; }
+  /** Changes what the sign round the arena says. `ahead` starts the writing further right, because it runs to the left. */
+  sign(text: string, quiet?: number, ahead?: number) { this.hall.write(text); if (quiet !== undefined) this.quiet = quiet; if (ahead !== undefined) this.hall.ahead = ahead; }
   /** Keeps the sign dark on the left, where the words are, up to this share of the screen. */
   set quiet(share: number) { this.hall.quiet = share; }
   /** The arena answers a rep: the sign lights up, and people get on their feet. */

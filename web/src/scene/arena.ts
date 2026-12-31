@@ -153,6 +153,8 @@ export class Arena implements Place {
   }
   /** Changes what the sign says. */
   write(text: string, again = false) { if (text === this.words && !again) return; this.words = text; this.led.uText.value.dispose(); this.led.uText.value = this.letters(text); }
+  /** The writing runs to the left. This puts it this far right of its usual place, as a share of a quarter of the way round. */
+  set ahead(share: number) { this.led.uSlide.value = -share; }
   /** Leaves this much of the picture free of writing, from the left, because the page's own words are there. 0 to 1. */
   set quiet(share: number) { this.led.uQuiet.value = share; }
   /** Lights the sign up for a moment, and gets some of the people on their feet: 0 nobody, 1 everybody. */

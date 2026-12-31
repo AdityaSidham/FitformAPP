@@ -42,7 +42,7 @@ export function opening(show: Show, seat: () => Seat): { done: Promise<void>; hu
     const m = moment(at), to = seat(), from = beside(to);
     show.direct({ k: m.down, found: m.found, clear: m.clear, bare: true, red: 0, blue: 0 }); show.rise(m.risen, m.glow); stage.dim(m.lamps);
     stage.see(Object.fromEntries(Object.entries(to).map(([k, v]) => [k, mix(from[k as keyof Seat], v, m.back)])), true);
-    if (m.named && !named) { named = true; stage.sign('Your double', to.aside ? quiet(0) : 0); stage.react('good', 0.8); }
+    if (m.named && !named) { named = true; stage.sign('Your double', to.aside ? quiet(0) : 0, to.aside ? 0.016 : undefined); /* clear of his arm */ stage.react('good', 0.8); }
   };
   const finish = () => { if (!show.script) return; show.script = null; put(END); show.direct(null); show.wait = 0.6; over(); };
   show.rise(-1, 0); // he and the bar are there all along, only out of sight

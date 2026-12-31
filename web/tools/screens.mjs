@@ -46,7 +46,7 @@ const shoot = async a => { await look(a); return `data:image/png;base64,${(await
 
 if (does('home')) {
   const a = await app(browser, server.url, { context: COMPUTER }), shots = []; await a.freeze();
-  for (const beat of [0, 2, 3, 4]) { await a.page.evaluate(i => window.home.show(i), beat); for (let i = 0; i < 70; i++) await a.step(66); shots.push(await shoot(a)); } await a.page.close();
+  for (const beat of [0, 2, 3, 4]) { await a.page.evaluate(i => window.home.show(i), beat); for (let i = 0; i < 70; i++) await a.step(66); if (!beat) await a.page.evaluate(() => window.fitform().stage.sign('Your double', undefined, 0)); /* a moment after the opening, when all of it can be read */ shots.push(await shoot(a)); } await a.page.close();
   await sheet('home', shots, { width: 1600, height: 1005, style: 'display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } img { width: 795px; display: block; }' });
 }
 if (does('lab')) {

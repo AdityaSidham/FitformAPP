@@ -7,7 +7,7 @@ This folder measures how often FitForm counts right on real people, how calmly t
 The clips are from [RepCount](https://arxiv.org/abs/2204.01018): real workout videos from the internet, with labelled counts. There are two sets of them here:
 
 - **Tuned on:** the 130 videos of its validation set. Settings were chosen on these.
-- **Never seen:** the 151 videos of its test set. This version ran on them once, on 28 December 2026, when its counting and tracking were finished, and neither was changed afterwards. An earlier version, without the rep network, had been run on them once before and got 53% within one rep in free mode. One more video in that set has no reps at all, so it isn't scored.
+- **Never seen:** the 151 videos of its test set. This version ran on them once, on 28 December 2026, when its counting was finished. On 31 December the athlete learned to follow you more closely, so it ran on them once more. Every count came out the same, and only the parts about [how the athlete moves](#how-calmly-the-athlete-moves) changed. An earlier version, without the rep network, had been run on them once before and got 53% within one rep in free mode. One more video in that set has no reps at all, so it isn't scored.
 
 So the last number in each table is the one to go by.
 
@@ -79,23 +79,37 @@ It also says what you're doing once it's sure. Of the 110 never seen sets it cou
 
 ### How calmly the athlete moves
 
-A body tracker is often wrong about an arm it can't see, and the wrong answer changes from picture to picture. This counts how often that shows. A jump is a limb more than 15° off its own smooth path. A spin is the whole body turning more than 20° off for a moment.
+A body tracker is often wrong about an arm it can't see, and the wrong answer changes from picture to picture. This counts how often that shows on the athlete as he's drawn, 60 times a second. A jump is a limb more than 15° off its own smooth path. A spin is the whole body turning more than 20° off for a moment. "Before" is the version that trusted every joint the same.
 
-| Movement | Jumps a minute, before | Now | Spins a minute, before | Now | Impossible postures, before | Now |
+| Movement, never seen | Jumps a minute, before | Now | Spins a minute, before | Now | Impossible postures, before | Now |
 |---|---|---|---|---|---|---|
-| Push-up | 21 | **2** | 0 | 0 | 0.7% | 0.0% |
-| Front raise | 16 | **5** | 2.0 | 0 | 1.0% | 0.1% |
-| Jumping jack | 32 | **5** | 4.6 | 0 | 0.9% | 0.0% |
-| Squat | 65 | **6** | 6.5 | 0 | 2.5% | 0.7% |
-| Pull-up | 80 | **9** | 14.5 | 0 | 2.9% | 0.9% |
-| Sit-up | 145 | **18** | 11.0 | 0 | 5.0% | 1.8% |
-| **These six** | **62** | **7** | **6.5** | **0** | **2.3%** | **0.6%** |
+| Push-up | 7 | **0** | 1.0 | 0 | 1.2% | 0.1% |
+| Front raise | 10 | **3** | 1.4 | 0 | 1.1% | 0.0% |
+| Jumping jack | 21 | **12** | 5.0 | 0 | 0.8% | 0.2% |
+| Squat | 15 | **2** | 0.9 | 0 | 0.8% | 0.1% |
+| Pull-up | 8 | **1** | 2.0 | 0 | 1.5% | 0.5% |
+| Sit-up | 28 | **3** | 1.2 | 0 | 1.7% | 0.5% |
+| **These six** | **15** | **4** | **2.1** | **0** | **1.2%** | **0.2%** |
+| These six, tuned on | 26 | 3 | 2.4 | 0 | 2.1% | 0.6% |
 
-These are the tuned on videos, and "before" is the version that trusted every joint the same. The price is delay: on joints the tracker is sure of, the athlete is 9.8° behind it on average, and was 9.1° before.
+Of the 154 jumps left in the never seen videos, 94 are in one clip of jumping jacks at over two reps a second, where real movement looks like a jump to this measure. Without that clip it's under 2 a minute.
 
-On the never seen videos the same six come to 14 jumps a minute. More than half of those are in one clip of jumping jacks at over two reps a second, where real movement looks like a jump to this measure. Without that clip it's 6.
+Until 30 December this table showed the tuned on videos and left out the last smoothing before he's drawn. It said 62 jumps a minute before and 7 after. Those can't be compared with the numbers above.
 
 Three things did this. Nothing moves until it has been at least 70% sure of a person for a full second. After that each joint follows only as fast as the tracker is sure of it. And knees, hips and the back can't bend in ways a body can't.
+
+### How far the athlete is behind you
+
+Every filter that takes a twitch out also holds him back, and there were two in a row. Since 31 December the counting keeps the first one, and he only gets the second. This is how far he was behind the person in the 113 tuned on videos of gym exercises, on the joints the tracker is sure of. The tracker's own time comes on top.
+
+| | Before | Now |
+|---|---|---|
+| Camera at 30 pictures a second | 96 ms | **75 ms** |
+| At 15 | 118 ms | **94 ms** |
+
+It didn't cost any calm: on the never seen videos, the six movements above went from 4.6 jumps a minute to 4.0. In the demo the person is drawn and never shakes, so there he can stay 19 ms behind.
+
+The goal was 50 ms. The fastest setting that was tried came to 57 ms, with almost three times the jumps. Guessing ahead from how fast each joint moves didn't help either. On real people it won less than 10 ms, was less exact and added jumps. So neither is in there.
 
 ### In the dark
 
