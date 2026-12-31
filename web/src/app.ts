@@ -497,6 +497,7 @@ function clockAt(now: number) { return (latest = Math.max(latest, now / 1000)); 
 setInterval(() => { const now = performance.now(); if (stop && session?.phase === 'rest' && now - lastFrame > 400) handle(session.tick(clockAt(now), null), now); }, 250);
 
 function handle(events: SessionEvent[], since: number) {
+  if (events.some(e => e.type === 'phase' && (e.phase === 'rest' || e.phase === 'done'))) shownSet = null; // a set that ends before its first rep has no summary
   for (const e of events) if (e.type === 'summary') { shownSet = e.summary; keep(e.summary); } // the rest screen needs it before anything else
   for (const e of events) {
     const s = session; if (!s) return;
@@ -604,14 +605,14 @@ function best(c: Compared) {
 
 function rest() {
   tracking?.pause();
-  const s = session!, set = shownSet!, next = s.set < s.current.sets ? `Set ${s.set + 1} of ${s.current.sets} is next` : `${EXERCISES[s.plan[s.block + 1]?.exercise ?? s.current.exercise].name} is next`;
+  const s = session!, set = shownSet, { exercise, sets } = s.current, next = s.set < sets ? `Set ${s.set + 1} of ${sets} is next` : `${EXERCISES[s.plan[s.block + 1]?.exercise ?? exercise].name} is next`, did = EXERCISES[exercise].timed ? `Held for ${set?.reps ?? 0} seconds` : set ? `${plural(set.reps, 'rep')} counted${set.notCounted ? `, ${set.notCounted} didn’t` : ''}` : 'No reps counted';
   body.dataset.phase = 'rest'; body.dataset.big = 'athlete'; wrong(null); fix = null; bid();
   $('what').replaceChildren('Rest', Object.assign(document.createElement('small'), { textContent: `${set.timed ? `Held for ${set.reps} seconds` : `${plural(set.reps, 'rep')} counted${set.notCounted ? `, ${set.notCounted} didn’t` : ''}`}. ${next}.` }));
   show?.stage.judge(null); $('check').hidden = true; raised.reset(); hint('Or hold one hand up for two seconds.'); heavier();
-  const top = worth(set), has = top && again(set, top.rep); replayed = !!has && !!top!.why && isFault(top!.why); $('live-replay').append($('replay'));
+  const top = set && worth(set), has = set && top && again(set, top.rep); $('replay').hidden = !has; replayed = !!has && !!top!.why && isFault(top!.why); $('live-replay').append($('replay'));
   if (has) $('replay-title').replaceChildren(...(top!.why ? [`Rep ${top!.rep + 1} in slow motion: `, Object.assign(document.createElement('em'), { textContent: REASONS[top!.why][0].toLowerCase() })] : has.next !== null ? [`Rep ${top!.rep + 1}, next to your best in blue: rep\u00a0${has.next + 1}`] : [`Rep ${top!.rep + 1} in slow motion${top!.next === null ? ': your fullest one' : ''}`]));
-  else show?.perform(set.exercise, load(s.current), s.current.depth);
-  go('rest'); if (has) face(set, top!.rep, true); playing(!calm);
+  else show?.perform(exercise, load(s.current), s.current.depth);
+  go('rest'); if (has) face(set!, top!.rep, true); playing(!calm);
 }
 /** The film of a rep, if there is one. */
 const filmOf = (set: SetSummary | FreeSet, i: number) => shelf.get('list' in set ? set.list[i] : set.reps[i]);

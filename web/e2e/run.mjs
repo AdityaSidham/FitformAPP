@@ -266,6 +266,14 @@ const tests = {
   async demo() { // after a lighter workout last week, so this one sets a new best
     await workout('demo on a computer', { search: '?still&as-real', init: () => { localStorage.setItem('fitform.past', JSON.stringify([{ at: Date.now() - 6e8, kind: 'workout', room: 'hall', reps: 5, rows: [{ name: 'Squat, set 1', count: '5 of 5', more: '60 kg.' }], sets: [{ ex: 'squat', reps: 5, kg: 60, kit: 'bar', marks: 'ggggg' }] }])); } }); await mistake('demo on a computer', {});
   },
+  /** A set that ends before its first rep, because somebody stood still for too long. The rest screen says so, and doesn't show the set before. */
+  async early() {
+    const visit = async () => { const t = await open({ search: '?still&test' }); await t.ready(); await t.page.click('#to-demo'); return t; }, begun = t => t.until(() => ['ready', 'set'].includes(document.body.dataset.phase), null, 40000);
+    const end = async t => { await t.page.evaluate(() => { document.getElementById('skip').click(); }); await t.until(() => document.body.dataset.view === 'rest', null, 4000).catch(() => {}); return t.page.evaluate(() => ({ view: document.body.dataset.view, says: document.getElementById('what').textContent, replay: document.getElementById('replay').checkVisibility(), he: fitform().act.kind })); };
+    const a = await visit(); await begun(a); const first = await end(a); check('early: the first set ends without a rep, and the rest screen says so', isDeepStrictEqual(first, { view: 'rest', says: 'RestNo reps counted. Set 2 of 2 is next.', replay: false, he: 'perform' }), JSON.stringify(first)); await clean('early, first set', a); await a.browser.close();
+    const b = await visit(); await begun(b); await b.until(() => heard.filter(e => e.type === 'rep').length > 1, null, 40000); const some = await end(b); check('early: a set with reps still shows them, and one again', some.view === 'rest' && /[1-9] reps? counted/.test(some.says) && some.replay && some.he === 'replay', JSON.stringify(some));
+    await b.page.click('#skip'); await begun(b); const next = await end(b); check('early: the next one ends without a rep, and nothing is left of the set before', isDeepStrictEqual(next, { view: 'rest', says: 'RestNo reps counted. Curl is next.', replay: false, he: 'perform' }), JSON.stringify(next)); await clean('early, second set', b); await b.browser.close();
+  },
   async phone() { await workout('demo on a phone', { context: small }); await mistake('demo on a phone', { context: small }); },
   async calm() { await workout('demo with reduced motion', { context: { ...big, reducedMotion: 'reduce' }, search: '' }, true); },
   async flat() {
