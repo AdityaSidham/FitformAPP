@@ -236,7 +236,9 @@ builder.onChange = what => { pose(); if (what === 'depth') show?.linger(); if (w
 
 /* The workout */
 
-let player: Player | null = null, session: Session | null = null, free: FreePlay | null = null, mirror: Mirror | null = null, eyes = new Eyes();
+let player: Player | null = null, session: Session | null = null, free: FreePlay | null = null, /** Your double, and a calmer one nobody sees. Replays are slow, so they'd show every twitch, and it can take its time. */ mirror: Mirror | null = null, filmed: Mirror | null = null, eyes = new Eyes();
+/** Makes the demo's next picture. It runs just before the stage is drawn, so what you see there is never one picture old. */
+let feed: ((now: number) => void) | null = null;
 const hands = new Hands();
 let tracking: Tracker | null = null; // once it has loaded
 let stop: (() => void) | null = null, isDemo = false, kind: Kind = 'workout', lastFrame = 0, fps = 0, wake: WakeLockSentinel | null = null, attempt = 0;
@@ -302,7 +304,7 @@ async function begin(what: Kind, demo: boolean) {
     }
     await Promise.all([ready, player.load(what === 'free' ? 'free.intro' : `intro.${plan[0].exercise}`, plan.slice(1).map(b => `intro.${b.exercise}`)), up.then(() => show?.prepare())]);
     if (mine !== attempt) return; if (late) act();
-    eyes = new Eyes(); mirror = show ? new Mirror(cast) : null; moments = []; shelf.clear(); finished = picked = null; bid(); $('words').textContent = '';
+    eyes = new Eyes(); mirror = show ? new Mirror(cast, demo) : null; filmed = show ? new Mirror(cast) : null; moments = []; shelf.clear(); finished = picked = null; bid(); $('words').textContent = '';
     const start = performance.now() / 1000;
     if (what === 'workout') { session = new Session(plan, null); live(); }
     else { free = new FreePlay(); body.dataset.phase = 'ready'; if (mirror) show?.copy(mirror, null, { how: 'none', kg: 0 }); fit(); aim(); lamps(); board(); }
@@ -311,7 +313,8 @@ async function begin(what: Kind, demo: boolean) {
       sized(CAMERA.width, CAMERA.height);
       const lifter = session && new DrawnLifter(session, DEMO.sets, CAMERA);
       let last = 0;
-      stop = eachFrame(now => { if (now - last < 30) return; last = now; onFrame(lifter ? lifter.frame(now / 1000, player!.talking) : wander(now / 1000 - start, CAMERA), now); });
+      feed = now => { const f = lifter ? lifter.frame(now / 1000, player!.talking) : wander(now / 1000 - start, CAMERA); if (now - last >= 30) { last = now; onFrame(f, now); } else if (mirror?.frame) mirror.update(f); }; // the coach gets as many pictures as from a camera, and the double all of them
+      stop = () => { feed = null; };
     }
     wake = (await navigator.wakeLock?.request('screen').catch(() => null)) ?? null;
     tell({ type: 'started', kind: what, demo, plan: what === 'workout' ? plan : null });
@@ -326,7 +329,7 @@ function eachFrame(f: (now: number) => void): () => void { let id = requestAnima
 
 function stopAll() {
   stop?.(); stop = null; player?.hush(); closeCamera(video);
-  void wake?.release().catch(() => {}); wake = null; session = null; free = null; mirror = null; fix = null; show?.correct(null); show?.stage.judge(null);
+  void wake?.release().catch(() => {}); wake = null; session = null; free = null; mirror = filmed = null; fix = null; show?.correct(null); show?.stage.judge(null);
 }
 
 /* Moving between screens. Each one is a step in the browser's history, so its Back button works like ours. */
@@ -476,8 +479,8 @@ function onFrame(raw: Frame | null, now: number, shot?: Shot, took = 0, light: R
   // Nothing moves and nothing counts until it's sure of you.
   const was = person.state, f = eyes.look(now / 1000, raw), t = clockAt(now), ex = session ? withDepth(EXERCISES[session.current.exercise], session.current.depth) : null, why = help(person, raw, light, !!ex && lying(ex.id), ex), copy = !!f && eyes.clear, clear = copy && (!ex || confidence(ex, f!.world) >= MIN_CONFIDENCE);
   if (person.state !== was) tell({ type: 'person', state: person.state });
-  if (copy) missed = now; else if (mirror && now - missed > 1500 && mirror.frame) mirror.idle();
-  if (copy && mirror) { mirror.update(f!); const m = Show.moment(mirror, f!.t); /* reps are timed by their pictures, so the film is too */ if (m && (free || session?.phase === 'set')) { moments.push(m); if (moments.length > 5400) moments.shift(); } }
+  if (copy) missed = now; else if (mirror && now - missed > 1500 && mirror.frame) { mirror.idle(); filmed!.idle(); }
+  if (copy && mirror) { mirror.update(eyes.fresh!); filmed!.update(f!); const m = Show.moment(filmed!, f!.t); /* reps are timed by their pictures, so the film is too */ if (m && (free || session?.phase === 'set')) { moments.push(m); if (moments.length > 5400) moments.shift(); } }
   const began = performance.now(), set = session?.tick(t, f, why), loose = !session && free && !freeHeld ? free.tick(t, f, why) : null, reps = performance.now() - began; if (set) handle(set, now); else if (loose) played(loose, now);
   if (shot) hand(f); if (placing()) checking(raw, light, now / 1000); else if (goal) { goal = null; halo.clear(haloEl); }
   const said = session?.counter?.said, all = panel() ? { fine, clean } : undefined; if (said) strip.add(said.t, said.far); else if (free?.set && f) strip.add(f.t, free.progress);
@@ -776,7 +779,7 @@ coach(mode); been();
 /* Setting the stage */
 
 /** Runs all that moves, once a picture. */
-const play = (f: (dt: number, took: number, quick: boolean) => void, most = 0.1) => { let was = performance.now(); eachFrame(now => { const quick = body.dataset.view === 'hello' && home.moves && !!show?.stage.quick; if (!due(now - was, quick)) return; const took = (now - was) / 1000, dt = Math.min(most, took); was = now; f(dt, took, quick); if ((session || free) && !body.dataset.held) numbers(Math.min(dt, 0.04), dt); if (panel()) see!.draw(now / 1000, calm); }); };
+const play = (f: (dt: number, took: number, quick: boolean) => void, most = 0.1) => { let was = performance.now(); eachFrame(now => { const quick = body.dataset.view === 'hello' && home.moves && !!show?.stage.quick; if (!due(now - was, quick)) return; const took = (now - was) / 1000, dt = Math.min(most, took); was = now; feed?.(now); f(dt, took, quick); if ((session || free) && !body.dataset.held) numbers(Math.min(dt, 0.04), dt); if (panel()) see!.draw(now / 1000, calm); }); };
 /** Puts the athlete on the platform. Without 3D, everything else still works. */
 async function raise() {
   room('hall', true); builder.enter('hall');

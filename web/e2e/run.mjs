@@ -380,6 +380,17 @@ const tests = {
     const b = await start({ high: false, context: { viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true } }); await go(0.3, 'rep', b); await pass(120, 1000 / 120, b); const tablet = await count(60, 14, b); check('follow: a tablet stays at 60 a second', tablet >= 29 && tablet <= 31, `${tablet} of 60`); await browser.close();
   },
 
+  /** The double keeps up with whoever he copies: measured in the free demo, whose drawn person squats from 6.5 seconds on. */
+  async demoFollow() {
+    const browser = await launch(), a = await app(browser, url.slice(0, -1), { context: big, search: '&still&demo=free' }); await a.until(() => fitform()?.act.kind === 'mirror'); await a.freeze();
+    await a.page.evaluate(() => { const { stage, act: { mirror } } = fitform(), { draw } = stage, { update } = mirror; window.fed = 0; window.age = 0; mirror.update = f => { fed = performance.now(); return update.call(mirror, f); }; stage.draw = (...x) => { age = performance.now() - fed; return draw(...x); }; }); for (let i = 0; i < 210; i++) await a.step(1000 / 30);
+    const film = []; for (let i = 0; i < 270; i++) { await a.step(1000 / 60); film.push(await a.page.evaluate(() => { const s = fitform(), p = s.now.at, w = s.act.mirror.frame.world, bend = (a, b, c) => { const u = [a.x - b.x, a.y - b.y, a.z - b.z], v = [c.x - b.x, c.y - b.y, c.z - b.z], d = u.reduce((s, x, i) => s + x * v[i], 0); return Math.acos(d / Math.hypot(...u) / Math.hypot(...v)) * 180 / Math.PI; }; return { t: performance.now(), age, seen: fed, his: bend(p['thigh.R'], p['shin.R'], p['foot.R']), yours: bend(w[23], w[25], w[27]) }; })); } await browser.close();
+    const seen = film.filter((f, i) => !i || f.seen !== film[i - 1].seen), yours = t => { const i = seen.findIndex(f => f.seen >= t); if (i < 1) return null; const [a, b] = [seen[i - 1], seen[i]]; return a.yours + (b.yours - a.yours) * (t - a.seen) / (b.seen - a.seen); };
+    let best = Infinity, late = 0; for (let ms = 0; ms < 200; ms++) { const off = film.map(f => [f.his, yours(f.t - ms)]).filter(x => x[1] !== null).map(([a, b]) => a - b), mean = off.reduce((a, x) => a + x, 0) / off.length, left = off.reduce((a, x) => a + (x - mean) ** 2, 0) / off.length; if (left < best) { best = left; late = ms; } }
+    const sum = l => l.reduce((a, x) => a + Math.abs(x), 0), uneven = l => { const v = l.slice(1).map((x, i) => x - l[i]); return 100 * sum(v.slice(1).map((x, i) => x - v[i])) / sum(v); }, of = uneven(film.map(f => f.his)), own = uneven(film.map(f => yours(f.t - late)).filter(x => x !== null)), range = Math.max(...film.map(f => f.yours)) - Math.min(...film.map(f => f.yours));
+    check('demo: the double is at most 0.05 s behind the drawn person', range > 60 && late <= 50, `${late} ms over ${Math.round(range)} degrees`); check('demo: he moves as evenly as the person does', of - own < 1, `${of.toFixed(1)}% against ${own.toFixed(1)}%`); const oldest = Math.max(...film.map(f => f.age)); check('demo: every picture shows where the person is right then', oldest < 1, `up to ${oldest.toFixed(1)} ms old`);
+  },
+
   /** The squat lab: the athlete does what the sliders say, and the lines, numbers and words go along. */
   async homeLab() {
     const t = await open({ search: '?still&test' }), bar = async on => { await t.page.evaluate(on => { freeze.on = on; if (on) freeze.ours = 0; }, on); return t.page.evaluate(() => freeze); }; await t.ready();

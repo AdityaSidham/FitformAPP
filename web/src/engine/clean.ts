@@ -82,6 +82,7 @@ export class Level {
   /** Degrees the camera seems to be tipped. */
   tilt = 0;
   private up = new Vector3(0, 1, 0); private last = 0; private sure = 0;
+  /** Learns from this picture which way is up, and straightens it. */
   apply(f: Frame): Frame {
     const w = f.world, dt = clamp(f.t - this.last, 0, 0.2); this.last = f.t;
     const seen = Math.min(...[11, 12, 23, 24, 25, 26, 27, 28].map(i => w[i].visibility));
@@ -90,11 +91,13 @@ export class Level {
       const a = mid(w[27], w[28]), b = mid(w[11], w[12]), now = new Vector3(b.x - a.x, a.y - b.y, a.z - b.z).normalize();
       if (now.y > 0.82) { this.sure += dt; this.up.lerp(now, 1 - Math.exp(-dt / Math.min(4, 0.3 + this.sure))).normalize(); }
     }
-    this.tilt = (this.up.angleTo(UP) * 180) / Math.PI;
+    this.tilt = (this.up.angleTo(UP) * 180) / Math.PI; return this.straighten(f);
+  }
+  straighten(f: Frame): Frame {
     if (this.tilt < 1) return f;
     const q = new Quaternion().setFromUnitVectors(this.up, UP), v = new Vector3();
     if (this.tilt > 25) q.slerp(new Quaternion(), 1 - 25 / this.tilt);
-    return { ...f, world: w.map(p => { v.set(p.x, -p.y, -p.z).applyQuaternion(q); return { x: v.x, y: -v.y, z: -v.z, visibility: p.visibility }; }) };
+    return { ...f, world: f.world.map(p => { v.set(p.x, -p.y, -p.z).applyQuaternion(q); return { x: v.x, y: -v.y, z: -v.z, visibility: p.visibility }; }) };
   }
 }
 const UP = new Vector3(0, 1, 0);
@@ -103,5 +106,10 @@ const UP = new Vector3(0, 1, 0);
 export class Clean {
   readonly level = new Level();
   private facing = new Facing(); private legs = new Untangle(); private steady = new PoseFilter();
-  apply(raw: Frame): Frame { const f = this.facing.apply(raw), out = this.level.apply(this.steady.apply(this.legs.apply(f))); return { ...out, ...(f.size && { size: f.size }), ...(f.hands && { hands: f.hands, curl: f.curl }) }; }
+  /** The last picture without the smoothing. That makes counting surer, but the athlete smooths his own movement, and with both he'd only be late. */
+  fresh: Frame | null = null;
+  apply(raw: Frame): Frame {
+    const f = this.facing.apply(raw), mended = this.legs.apply(f), more = { ...(f.size && { size: f.size }), ...(f.hands && { hands: f.hands, curl: f.curl }) }, calm = this.level.apply(this.steady.apply(mended));
+    this.fresh = { ...this.level.straighten(mended), ...more }; return { ...calm, ...more };
+  }
 }

@@ -2,7 +2,7 @@
 // round for a moment, how far it trails behind, and how often it's in a position no body can take.
 import { Vector3 } from 'three';
 import type { Frame } from '../src/engine/geometry';
-import type { BoneName, Posture } from '../src/engine/skeleton';
+import { copyPosture, type BoneName, type Posture } from '../src/engine/skeleton';
 import { Mirror } from '../src/engine/track';
 import { held, known, type Looks } from './coached';
 import type { Clip } from './count';
@@ -35,18 +35,19 @@ export function impossible({ at, turn }: Posture): boolean {
 export interface Calm { minutes: number; jumps: number; spins: number; trail: number; trailed: number; odd: number; frames: number }
 export function calm(clip: Clip, eyes: Looks = known(clip)): Calm {
   const out: Calm = { minutes: 0, jumps: 0, spins: 0, trail: 0, trailed: 0, odd: 0, frames: 0 }; if (!clip.frames.length) return out;
-  const from = clip.frames[0].t, frames = held(clip.frames, undefined, 0), mirror = new Mirror('man'), ways: (Vector3 | null)[][] = LIMBS.map(() => []), sides: Vector3[][] = [[], []]; let k = 0, last: Frame | null = null, seen = -Infinity;
+  const from = clip.frames[0].t, frames = held(clip.frames, undefined, 0), mirror = new Mirror('man'), ways: (Vector3 | null)[][] = LIMBS.map(() => []), sides: Vector3[][] = [[], []]; let k = 0, last: Frame | null = null, seen = -Infinity, p: Posture | null = null;
   for (let t = frames[0].t; t < Math.min(frames.at(-1)!.t, from + MOST); t += 1 / HZ) {
     let looked = false;
-    while (k < frames.length && frames[k].t <= t) { const f = eyes.look(frames[k].t, last = frames[k]); k++; looked = true; if (f && eyes.clear !== false) { mirror.update(f); seen = t; } }
+    while (k < frames.length && frames[k].t <= t) { const f = eyes.look(frames[k].t, last = frames[k]); k++; looked = true; if (f && eyes.clear !== false) { mirror.update(eyes.fresh ?? f); seen = t; } }
     if (!looked && last && t - last.t > 0.1) eyes.look(t, null); // the tracker found nobody
     if (mirror.frame && t - seen > IDLE) mirror.idle();
-    const p = mirror.step(1 / HZ); if (!p || !last || t < from) continue;
+    const to = mirror.step(1 / HZ); if (!to) continue; if (p) mirror.sk.glide(p, to, 1 - Math.exp(-mirror.close[1] / HZ)); else p = copyPosture(to); // as on the stage
+    if (!last || t < from) continue;
     out.frames++; if (impossible(p)) out.odd++;
-    (['hips', 'chest'] as const).forEach((b, n) => sides[n].push(new Vector3(1, 0, 0).applyQuaternion(p.turn[b])));
+    (['hips', 'chest'] as const).forEach((b, n) => sides[n].push(new Vector3(1, 0, 0).applyQuaternion(p!.turn[b])));
     LIMBS.forEach(([a, b, i, j], n) => {
       if (n > 3 && mirror.legs < 0.5) { ways[n].push(null); return; } // legs out of sight aren't drawn
-      const way = p.at[b].clone().sub(p.at[a]).normalize(), w = last!.world; ways[n].push(way);
+      const way = p!.at[b].clone().sub(p!.at[a]).normalize(), w = last!.world; ways[n].push(way);
       if (Math.min(w[i].visibility, w[j].visibility) > SURE) { out.trail += deg(way.angleTo(new Vector3(w[i].x - w[j].x, w[i].y - w[j].y, w[i].z - w[j].z))); out.trailed++; }
     });
   }

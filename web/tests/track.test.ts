@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { EXERCISES, measure, type ExerciseId, type Measures } from '../src/engine/exercises';
 import { toWorld } from '../src/engine/correct';
 import { PEAK, film, perform, still, type ScriptedRep } from '../src/engine/figure';
-import type { Frame } from '../src/engine/geometry';
-import { BONES } from '../src/engine/skeleton';
+import { angleAt, type Frame } from '../src/engine/geometry';
+import { BONES, copyPosture, type Posture } from '../src/engine/skeleton';
 import { Clean } from '../src/engine/clean';
+import { Eyes } from '../src/engine/person';
 import { Mirror } from '../src/engine/track';
 import { VIEW } from './wrong';
 import { squatClip } from './clip';
@@ -28,7 +29,23 @@ function copy(frames: Iterable<Frame>) {
 }
 const usual = (v: number[]) => v.sort((a, b) => a - b)[Math.floor(v.length * 0.5)], worst = (v: number[]) => v.sort((a, b) => a - b)[Math.floor(v.length * 0.95)];
 
+/** Somebody squats in front of the camera, with so many pictures a second. How many milliseconds is the athlete on screen behind, and how unevenly does he move? */
+function behind(m: Mirror, rate: number) {
+  const e = new Eyes(), reps: ScriptedRep[] = Array.from({ length: 4 }, () => ({ peak: 85, down: 1.2, up: 1 })), bend = (t: number) => film(t, (t > 0 ? perform('squat', reps, t) : null) ?? still('squat'), { yaw: 20, width: 640, height: 720 });
+  const knee = (f: Frame) => angleAt(f.world[23], f.world[25], f.world[27]), his = ({ at }: Posture) => angleAt(at['thigh.R'], at['shin.R'], at['foot.R']), seen: [number, number][] = []; let now: Posture | null = null, next = -2;
+  for (let i = -120; i < 480; i++) {
+    const t = i / 60; if (t >= next - 1e-6) { next += 1 / rate; if (e.look(t, bend(t))) m.update(e.fresh!); }
+    const p = m.step(1 / 60); if (!p) continue; if (now) m.sk.glide(now, p, 1 - Math.exp(-m.close[1] / 60)); else now = copyPosture(p); if (t > 0.5) seen.push([t, his(now)]);
+  }
+  let best = Infinity, late = 0; for (let ms = 0; ms < 200; ms++) { const off = seen.map(([t, a]) => a - knee(bend(t - ms / 1000))), mean = off.reduce((a, x) => a + x, 0) / off.length, left = off.reduce((a, x) => a + (x - mean) ** 2, 0); if (left < best) { best = left; late = ms; } }
+  const v = seen.slice(1).map(([, a], i) => a - seen[i][1]), sum = (l: number[]) => l.reduce((a, x) => a + Math.abs(x), 0); return { late, uneven: sum(v.slice(1).map((x, i) => x - v[i])) / sum(v) };
+}
+
 describe('the athlete who copies you', () => {
+  it('is no more than 0.08 s behind you, and 0.04 s behind a drawn person, who never shakes', () => {
+    const you = behind(new Mirror(), 30), drawn = behind(new Mirror('man', true), 60);
+    expect(you.late).toBeLessThanOrEqual(80); expect(you.uneven).toBeLessThan(0.2); expect(drawn.late).toBeLessThanOrEqual(40); expect(drawn.uneven).toBeLessThan(0.05);
+  });
   it.each(Object.keys(EXERCISES) as ExerciseId[])('%s: joints within 5 degrees of the tracker', ex => {
     // The athlete's shoulders are wider than the drawn lifter's, which turns the line from hip to shoulder by a few degrees. In a bridge the hands rest on the floor.
     const most = { knee: 5, elbow: ex === 'bridge' ? 10 : 5, arm: 6.5, hip: 5, lean: 5 };

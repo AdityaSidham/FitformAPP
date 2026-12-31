@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { partway, pose } from '../src/engine/figure';
 import { Skeleton } from '../src/engine/skeleton';
 import { calmer, Trail, type Spot } from '../src/scene/trail';
-import { copyPosture, during, facing, furthest, turnedBy, type Moment } from '../src/scene/show';
+import { copyPosture } from '../src/engine/skeleton';
+import { during, facing, furthest, turnedBy, type Moment } from '../src/scene/show';
 
 const flat = new Quaternion(), v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 /** A bar that goes straight down, a few centimetres lower every moment. */

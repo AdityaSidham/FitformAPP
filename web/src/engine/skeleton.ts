@@ -17,6 +17,9 @@ export const AVERAGE: Shape = { trunk: 1, shoulders: 1, upperArm: 1, foreArm: 1,
 
 /** Where every bone is and how it is turned from its starting pose. `stretch` makes a limb longer or shorter along itself. */
 export interface Posture { at: Record<BoneName, Vector3>; turn: Record<BoneName, Quaternion>; stretch: Record<BoneName, number> }
+export const copyPosture = (p: Posture): Posture => ({
+  at: Object.fromEntries(Object.entries(p.at).map(([b, v]) => [b, v.clone()])) as Posture['at'], turn: Object.fromEntries(Object.entries(p.turn).map(([b, q]) => [b, q.clone()])) as Posture['turn'], stretch: { ...p.stretch },
+});
 
 const v = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
 const UP = v(0, 1, 0), FRONT = v(0, 0, 1), LEFT = v(1, 0, 0);
@@ -214,6 +217,11 @@ export class Skeleton {
     turn[b('toes')] = new Quaternion().setFromAxisAngle(UP.clone().cross(this.ahead[s]).applyQuaternion(turn[b('foot')]), -clamp(dip, 0, 1.1)).multiply(turn[b('foot')]);
   }
 
+  /** Moves a posture this far towards another one, from 0 to 1. */
+  glide(p: Posture, to: Posture, k: number) {
+    for (const b of Object.keys(to.turn) as BoneName[]) { p.turn[b].slerp(to.turn[b], k); p.stretch[b] += (to.stretch[b] - p.stretch[b]) * k; }
+    this.place(p.at, p.turn, p.stretch, this.shape, p.at.hips.clone().lerp(to.at.hips, k));
+  }
   /** Walks out from the hips, one bone at a time, using this body's own lengths. The hips start at the origin. */
   place(at: Posture['at'], turn: Posture['turn'], stretch: Posture['stretch'], shape = this.shape, from = v()) {
     const { rest } = this, step = (to: BoneName, by: BoneName, size = 1) => { at[to] = between(rest[by], rest[to]).multiplyScalar(size).applyQuaternion(turn[by]).add(at[by]); };

@@ -93,6 +93,8 @@ function reachable(a: Place, b: Place, dt: number): boolean {
 /** What the camera sees of you: nothing until it's sure it's you, and then a body with its mistakes cleaned up. `clear` says whether the athlete may copy it. */
 export class Eyes {
   readonly person = new Person(); private clean = new Clean();
+  /** The same body as `look` gives back, but without its smoothing: for the athlete, who does his own. */
+  fresh: Frame | null = null;
   get clear() { return !this.person.doubt || (this.person.trusting && this.person.doubt === 'unsure'); }
-  look(t: number, raw: Frame | null): Frame | null { const f = this.person.check(t, raw); return f && this.clean.apply(f); }
+  look(t: number, raw: Frame | null): Frame | null { const f = this.person.check(t, raw), calm = f && this.clean.apply(f); this.fresh = f && this.clean.fresh; return calm; }
 }

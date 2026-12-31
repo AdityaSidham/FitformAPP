@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ExerciseId } from '../src/engine/exercises';
 import { EXERCISES } from '../src/engine/exercises';
 import { PEAK, film, perform, still, type ScriptedRep } from '../src/engine/figure';
-import type { Frame } from '../src/engine/geometry';
+import { angleAt, type Frame } from '../src/engine/geometry';
 import { Eyes, Person } from '../src/engine/person';
 import { VIEW } from './wrong';
 
@@ -98,6 +98,15 @@ describe('eyes', () => {
     for (let t = 0; t < 3; t += 1 / FPS) { const f = e.look(t, stand(t)); if (f) { n++; first = Math.min(first, t); expect(f.size).toEqual([640, 720]); } }
     expect(first).toBeGreaterThan(0.95); expect(n).toBeGreaterThan(1.8 * FPS); expect(e.person.state).toBe('sure');
     expect(e.look(3.1, null)).toBeNull();
+  });
+  it('keep a fresh view of you for the athlete, and a calm one for counting', () => {
+    const e = new Eyes(), knee = (f: Frame) => angleAt(f.world[23], f.world[25], f.world[27]), calm: number[] = [], fresh: number[] = []; expect(e.look(0, null)).toBeNull(); expect(e.fresh).toBeNull();
+    for (let t = 0.04; t < 4; t += 1 / FPS) {
+      const raw = see(film(t, (t > 2 && perform('squat', [{ peak: 85, down: 0.9, up: 0.9 }], t - 2)) || still('squat'), CAM), 0.95), f = e.look(t, raw); if (!f) { expect(e.fresh).toBeNull(); continue; }
+      expect(e.fresh).toMatchObject({ t: f.t, size: [640, 720] }); calm.push(Math.abs(knee(f) - knee(raw))); fresh.push(Math.abs(knee(e.fresh!) - knee(raw)));
+    }
+    expect(Math.max(...calm)).toBeGreaterThan(4); expect(Math.max(...fresh)).toBeLessThan(0.01);
+    e.look(4.1, null); expect(e.fresh).toBeNull();
   });
   it('clean what they see', () => {
     // The tracker takes your back for your front in a single picture.

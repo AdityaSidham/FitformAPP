@@ -19,7 +19,7 @@ export function held(frames: Frame[], before = BEFORE, after = 0.8, step = 1 / 1
 
 /** The app finds you before your set starts, so in these recordings it already has. How well it finds people is measured on its own. */
 export function known(clip: Clip): Eyes { const e = new Eyes(); e.person.believe((clip.frames[0]?.t ?? 0) - BEFORE); return e; }
-export interface Looks { look(t: number, f: Frame | null): Frame | null; /** Whether the athlete may copy the last picture. */ clear?: boolean }
+export interface Looks { look(t: number, f: Frame | null): Frame | null; /** Whether the athlete may copy the last picture. */ clear?: boolean; /** The same body without the smoothing, for the athlete. */ fresh?: Frame | null }
 /** The pictures the app would count from: those where it's sure it sees you. Between them it was told that nobody was found. */
 export function watched(frames: Frame[], eyes: Looks): Frame[] {
   const out: Frame[] = []; let last = Infinity;

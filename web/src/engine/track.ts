@@ -7,6 +7,8 @@ import { Sight, seen as inView } from './sight';
 import { Skeleton, toPoints, type BoneName, type Build, type Posture, type Shape, type Side } from './skeleton';
 import { Steady } from './steady';
 
+/** How quickly the athlete closes in on you, per second: once here and once more on the stage. The two together keep the tracker's twitches out. A drawn person has none, so he can stay closer. */
+const YOU = [26, 30] as const, DRAWN = [60, 60] as const;
 const GAP = 0.25, CATCH = 0.7; // seconds without you before the athlete eases back in, and how long that takes
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), SIDES: Side[] = ['L', 'R'];
 const ease = (x: number, a: number, b: number) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
@@ -37,7 +39,8 @@ export class Mirror {
   private was: Frame | null = null; private scale = 0; private prone = false;
   private sizes: Record<keyof Shape, { sum: number; n: number }> = { trunk: { sum: 0, n: 0 }, shoulders: { sum: 0, n: 0 }, upperArm: { sum: 0, n: 0 }, foreArm: { sum: 0, n: 0 }, thigh: { sum: 0, n: 0 }, shin: { sum: 0, n: 0 } };
 
-  constructor(build: Build = 'man') { this.sk = new Skeleton(build); }
+  readonly close: readonly [number, number];
+  constructor(build: Build = 'man', readonly drawn = false) { this.sk = new Skeleton(build); this.close = drawn ? DRAWN : YOU; }
 
   /** Nobody is in view, so the athlete stands and waits. */
   idle() {
@@ -45,7 +48,7 @@ export class Mirror {
     p.at.hips.set(0, p.at.hips.y - sk.lowest(p), 0); sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips.clone());
     this.target = p; this.was = null; this.planted = {}; this.prone = false; this.root.set(0, 0, 0); this.sight = new Sight(); this.standing = 0; this.steady.reset(); this.curl = { L: 0, R: 0 }; this.frame = null;
   }
-  /** Takes a camera frame that has already been smoothed and levelled. */
+  /** Takes a camera frame whose mistakes have been mended. */
   update(f: Frame) {
     if (Math.max(f.world[11].visibility, f.world[12].visibility) < 0.5) return; // it isn't sure there's anybody at all
     const gone = this.was ? f.t - this.was.t : 9, since = this.was ? clamp(gone, 0, 0.2) : 9; f = this.steady.apply(f); if (gone > GAP && this.shown) this.pace = 0;
@@ -144,7 +147,7 @@ export class Mirror {
     if (!target) return null;
     if (!this.shown) this.shown = { at: { ...target.at }, turn: Object.fromEntries(Object.entries(target.turn).map(([b, q]) => [b, q.clone()])) as Posture['turn'], stretch: { ...target.stretch } };
     this.pace = Math.min(1, this.pace + dt / CATCH); const slow = 0.12 + 0.88 * ease(this.pace, 0, 1);
-    const p = this.shown, k = 1 - Math.exp(-dt * 22 * slow), feet = SIDES.map(s => p.at[`foot.${s}`].clone().lerp(target.at[`foot.${s}`], k));
+    const p = this.shown, k = 1 - Math.exp(-dt * this.close[0] * slow), feet = SIDES.map(s => p.at[`foot.${s}`].clone().lerp(target.at[`foot.${s}`], k));
     for (const b of Object.keys(target.turn) as BoneName[]) {
       // A hidden forearm can flip right over from one frame to the next. Nobody turns that fast.
       const far = p.turn[b].angleTo(target.turn[b]), most = (/hand|foreArm|finger/.test(b) ? 9 : /hips|spine|chest/.test(b) ? 7 : 13) * slow * dt;

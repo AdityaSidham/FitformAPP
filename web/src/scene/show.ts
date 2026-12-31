@@ -5,7 +5,7 @@ import { PEAK, partway, pose } from '../engine/figure';
 import { LOW, type Joints } from '../engine/loads';
 import { right, SHOW } from '../engine/correct';
 import { together, type Beats } from '../engine/review';
-import { fingers, Skeleton, type BoneName, type Build, type Points, type Posture } from '../engine/skeleton';
+import { copyPosture, fingers, Skeleton, type BoneName, type Build, type Points, type Posture } from '../engine/skeleton';
 import type { Mirror } from '../engine/track';
 import { Athlete, type Mark } from './athlete';
 import type { Surface } from '../engine/contact';
@@ -49,10 +49,6 @@ export function bends(film: Moment[]): number[] { const from = film[0].p.turn, o
 export function furthest(film: Moment[]): number { const all = bends(film); return film[all.indexOf(Math.max(...all))].t; }
 /** The lines a weight draws in the air have this many places, and the first. */
 const MOMENTS = 56;
-
-export const copyPosture = (p: Posture): Posture => ({
-  at: Object.fromEntries(Object.entries(p.at).map(([b, v]) => [b, v.clone()])) as Posture['at'], turn: Object.fromEntries(Object.entries(p.turn).map(([b, q]) => [b, q.clone()])) as Posture['turn'], stretch: { ...p.stretch },
-});
 
 /** The weight in the athlete's hands. It drops in from above, and lifts away again. */
 class Weight {
@@ -281,11 +277,8 @@ export class Show {
       // Everything glides from one posture to the next, so a new exercise or a cut never jumps.
       if (!this.now || this.calm && this.act.kind === 'perform') this.now = copyPosture(goal);
       else {
-        const k = this.act.kind === 'mirror' ? near(40, dt) : near(this.act.kind === 'replay' ? 26 : this.glide, dt), p = this.now, sk = this.body;
-        for (const b of Object.keys(goal.turn) as BoneName[]) { p.turn[b].slerp(goal.turn[b], k); p.stretch[b] += (goal.stretch[b] - p.stretch[b]) * k; }
-        const hips = p.at.hips.clone().lerp(goal.at.hips, k);
-        sk.place(p.at, p.turn, p.stretch, sk.shape, hips);
-        if (this.act.kind === 'perform') { p.at.hips.y -= Math.min(0, sk.lowest(p)); sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips.clone()); }
+        const { act, body: sk } = this, p = this.now; sk.glide(p, goal, near(act.kind === 'mirror' ? act.mirror.close[1] : act.kind === 'replay' ? 26 : this.glide, dt));
+        if (act.kind === 'perform') { p.at.hips.y -= Math.min(0, sk.lowest(p)); sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips.clone()); }
       }
       this.dress(dt, copyPosture(this.now));
     }
@@ -431,7 +424,7 @@ export class Show {
     if (two && source && (a.kind !== 'mirror' || source !== this.from)) { this.from = source; this.ghostGoal = this.aimed(source, a.kind === 'replay' ? a.at : 0, p); }
     if (!this.ghostGoal) return;
     if (!this.ghostAt) this.ghostAt = copyPosture(p);
-    const q = this.ghostAt, k = near(20, dt);
+    const q = this.ghostAt, k = near(a.kind === 'mirror' && a.mirror.drawn ? 30 : 20, dt); // in step with him
     for (const b of Object.keys(this.ghostGoal.turn) as BoneName[]) { q.turn[b].slerp(this.ghostGoal.turn[b], k); q.stretch[b] = this.ghostGoal.stretch[b]; }
     sk.place(q.at, q.turn, q.stretch, sk.shape, q.at.hips.clone().lerp(this.ghostGoal.at.hips, k));
     const shown = copyPosture(q), how = held.length ? a.load.how : 'none', mine = hold(sk, shown, how, this.around(0, shown, sk));
