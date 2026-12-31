@@ -35,7 +35,7 @@ function split(h: HTMLElement): HTMLElement[] {
 }
 
 class Home {
-  /** How far the rep has gone, from 0 to 1. It follows the scroll a moment later, so a flick of the wheel never makes it jump. */
+  /** How far the rep has gone, from 0 to 1. It follows the scroll a moment later, so a flick of the wheel never makes it jump. That's the only delay there is: the athlete and the view go right along. */
   at = 0;
   readonly bands = BANDS;
   /** Whether the words follow the scroll. If not, they stand still beside pictures. */
@@ -48,7 +48,7 @@ class Home {
   private top = 0; private long = 1; private tall = 1; private end = 0; private lastTop = 0; private baseline = [0, 0]; private under = [0, 0]; private between = 0;
   private parts: Part[] = all('.beat').map(el => ({ el, letters: [], way: null })); private ready = false;
   private grounds: { from: number; to: number; name: string }[] = [];
-  private was = new Map<string, number>(); private drawn = ''; private fresh = true; private id = 0; private driven = false; private still = true;
+  private was = new Map<string, number>(); private drawn = ''; private fresh = true; private id = 0; private driven = false; private still = true; private y = 0;
   private go: ((to: string, from: HTMLElement) => void) | null = null; private waiting: HTMLElement | null = null;
 
   start() {
@@ -70,13 +70,15 @@ class Home {
   /** Moves the page on by one frame. The stage calls this once it's there; until then the page does it by itself. */
   frame(dt: number): Beat {
     const goal = this.scrolls ? clamp((scrollY - this.top) / this.long) : 0, y = scrollY;
-    const on = this.scrolls ? clamp((y - this.end + this.tall) / this.tall) : 0, near = (is: number, to: number) => { const v = is + (to - is) * (1 - 0.84 ** (dt * 60)); return this.fresh || Math.abs(to - v) < 2e-4 ? to : v; };
-    this.at = near(this.at, goal); this.into = near(this.into, on); this.fresh = false; this.still = this.at === goal && this.into === on;
+    const on = this.scrolls ? clamp((y - this.end + this.tall) / this.tall) : 0, near = (is: number, to: number) => { const v = is + (to - is) * (1 - Math.exp(-dt / 0.045)); return this.fresh || Math.abs(to - v) < 2e-4 ? to : v; };
+    this.at = near(this.at, goal); this.into = near(this.into, on); this.fresh = false; this.y = y; this.still = this.at === goal && this.into === on;
     this.scene = y < this.end - (this.live ? this.tall : 0) ? 'rep' : this.live && y < this.labEnd ? 'lab' : y + this.tall > this.lastTop ? 'last' : null;
     // The lab's lines are drawn once the athlete is nearly there, and go when the page moves on.
     this.lines = this.live ? clamp((this.into - 0.8) / 0.19) * (1 - clamp((y - this.labEnd + this.tall) / (0.3 * this.tall))) : 0; if (this.changed('lines', this.lines)) this.lab.style.setProperty('--lines', this.lines.toFixed(3));
     const b = beat(this.at), key = `${this.at} ${this.into}`; if (key !== this.drawn) { this.drawn = key; if (this.scrolls) this.words(b); } return b;
   }
+  /** Whether the page moves the athlete right now. */
+  get moves() { return this.scrolls && (this.scene === 'rep' || this.scene === 'lab') && (!this.still || scrollY !== this.y); }
   /** Puts the two lines and the words that ride on them where the athlete's hip and knee are. */
   after(levels: Levels | null, b = beat(this.at)) {
     if (!this.scrolls || (this.at < 0.3 || this.at > 0.67) && this.was.get('levels') === 0) return; // nothing rides on them anywhere else

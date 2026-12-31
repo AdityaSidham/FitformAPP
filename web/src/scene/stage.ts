@@ -195,7 +195,7 @@ export class Stage {
   private jolt = 0;
   /** A knock, in metres. It dies away by itself. */
   shake(by: number) { this.jolt = by; }
-  /** How quickly the view glides to where it should be. The home page raises it, so the view keeps up with the scroll. */
+  /** How quickly the view glides to where it should be. */
   glide = 3.4;
   /** How many pixels are drawn for each of the page's. */
   get fine() { return this.part.wide / this.box.x; }
@@ -293,8 +293,10 @@ export class Stage {
     finally { renderer.setRenderTarget(null); camera.layers.set(0); one.layers.disable(1); one.frustumCulled = culled; hidden.forEach(o => { o.visible = false; }); }
   }
 
-  /** Draws one frame, `dt` seconds on. `took` is how long the last one really took, when that was too long for one step. */
-  draw(dt: number, took = dt) {
+  /** Whether it's worth drawing every picture of a fast screen while the page moves. */
+  get quick() { return this.quality === 'high' && this.pace.quick; }
+  /** Draws one frame, `dt` seconds on. `took` is how long the last one really took, when that was too long for one step. `quick` when they come one right after the other, because the page moves. */
+  draw(dt: number, took = dt, quick = false) {
     const v = this.view, g = this.goal, k = Math.min(dt, 0.1);
     this.clock += dt; this.u.uTime.value = this.clock;
     let turn = (g.turn - v.turn) % 360; if (turn > 180) turn -= 360; if (turn < -180) turn += 360;
@@ -317,7 +319,7 @@ export class Stage {
     this.pulled = spring(this.pulled, this.hung ? 0 : 1, 4, k); this.board.visible = this.lit && this.room === 'hall' && this.pulled < 0.9;
     this.board.position.set(-Math.sin(a) * BACK, HANG + this.pulled * 2.5, -Math.cos(a) * BACK); this.board.rotation.y = a;
     this.camera.near = closest(v.far); this.camera.setViewOffset(size.x, size.y, -v.aside * size.x, v.up * size.y, size.x, size.y);
-    const next = this.sharp || this.page ? null : this.pace.beat(took); if (next !== null && Math.abs(next - this.ratio) > 0.01) { if (next > this.ratio) this.most = this.top; this.ratio = next; this.fit(); void this.refit(); }
+    const next = this.sharp || this.page ? null : this.pace.beat(took, quick); if (next !== null && Math.abs(next - this.ratio) > 0.01) { if (next > this.ratio) this.most = this.top; this.ratio = next; this.fit(); void this.refit(); }
     this.renderer.render(this.scene, this.camera);
   }
   /** How many pixels each picture has. */
@@ -352,32 +354,50 @@ export const canvasFor = (box: Size, ratio: number): Size => ({ x: Math.round(bo
 /** How many pixels a picture starts with, and the most it can grow to. */
 const FIRST = 2.0e6, MOST = 4.2e6, LEAST = 0.6;
 
+/** Whether it's time for the next picture, `since` milliseconds after the last one. 60 a second are plenty, even on a fast screen. Only while the page moves under your hand, and so is `quick`, every picture the screen can show is worth it, up to about 190. */
+export const due = (since: number, quick: boolean) => since >= (quick ? 5.2 : 10.5);
+
 /** Keeps the picture smooth: fewer pixels when frames come late, more when there's time to spare. */
 export class Pace {
+  /** Whether it can draw every picture of a fast screen while the page moves. */
+  quick = true;
+  /** The size to draw at now, and the most it can be while the page moves. That's no limit until the first time it's too much. */
+  private now = 0; private swift = Infinity; private first = 1; private run: number[] = []; private ran = 0; private running = false;
   private at = 0; private top = 1; private clock = 0; private n = 0; private late = 0; private skip = true;
   private good = 0; private held = 0; private stuck = 0; private wait = 30; private drops: { from: number; share: number; each: number }[] = []; private long = false;
   /** Sets the range for a new size. What it learned about this device still holds. */
-  fit(first: number, top: number): number { this.top = top; this.at = this.at ? Math.min(this.at, top) : first; return this.at; }
-  /** Takes the time since the last picture. Gives the new size once a second, or null. */
-  beat(dt: number): number | null {
-    const long = dt > 0.25, hidden = long && !this.long; this.long = long; if (dt <= 0 || hidden) return null; // one long wait is a tab that was hidden. More of them are a slow device
+  fit(first: number, top: number): number { this.top = top; this.first = first; this.at = this.at ? Math.min(this.at, top) : first; if (this.swift < Infinity) this.swift = first; return (this.now = this.at); }
+  /** Takes the time since the last picture, and whether they come one right after the other because the page moves. Gives the size to draw at when it changes, or null. */
+  beat(dt: number, quick = false): number | null {
+    this.judge(dt); if (quick && this.running) this.hurry(dt); this.running = quick;
+    const was = this.now; this.now = quick ? Math.min(this.at, this.swift) : this.at; return this.now === was ? null : this.now;
+  }
+  /** Looks at a second of pictures that came one right after the other. If too many had to wait, there'll be fewer pixels while the page moves. If that's not enough, it goes back to 60 a second. */
+  private hurry(dt: number) {
+    this.run.push(dt); this.ran += dt; if (this.ran < 1) return;
+    const all = this.run.sort((a, b) => a - b), usual = all[all.length >> 2], late = all.filter(x => x > usual * 1.5).length / all.length; this.run = []; this.ran = 0;
+    if (usual > 1 / 80 || late <= 0.1) return; // on an ordinary screen there's nothing to win
+    if (Math.min(this.at, this.swift) > this.first) this.swift = this.first; else this.quick = false;
+  }
+  private judge(dt: number) {
+    const long = dt > 0.25, hidden = long && !this.long; this.long = long; if (dt <= 0 || hidden) return; // one long wait is a tab that was hidden. More of them are a slow device
     this.clock += dt; this.n++; if (dt > 1 / 45) this.late++;
-    if (this.clock < 1) return null;
+    if (this.clock < 1) return;
     const share = this.late / this.n, each = this.clock / this.n, was = this.at; this.clock = this.n = this.late = 0; this.held = Math.max(0, this.held - 1); this.stuck = Math.max(0, this.stuck - 1);
-    if (this.skip) { this.skip = false; return null; } // the second after a change isn't typical
+    if (this.skip) { this.skip = false; return; } // the second after a change isn't typical
     if (share > 0.2) {
       this.good = 0;
       const first = this.drops[0];
       // As few pixels as it goes, and still no better: something else is slow, or the browser holds back. A blurry picture won't help.
-      if (first && this.at <= LEAST) { if (share < first.share * 0.8 || each < first.each * 0.9) return null; this.at = first.from; this.drops = []; this.stuck = this.held = this.wait; this.wait *= 20; this.skip = true; return this.at; }
-      if (this.stuck) return null;
+      if (first && this.at <= LEAST) { if (share < first.share * 0.8 || each < first.each * 0.9) return; this.at = first.from; this.drops = []; this.stuck = this.held = this.wait; this.wait *= 20; this.skip = true; return; }
+      if (this.stuck) return;
       this.drops.push({ from: this.at, share, each }); this.at = Math.max(LEAST, this.at * 0.8);
     } else if (share < 0.03) {
       this.drops = [];
       if (++this.good >= 5 && !this.held && this.at < this.top) { this.at = Math.min(this.top, this.at * 1.12); this.good = 0; }
     } else { this.good = 0; this.drops = []; }
-    if (this.at === was) return null;
+    if (this.at === was) return;
     if (this.at < was) this.held = 30; // don't try more again for a while
-    this.skip = true; return this.at;
+    this.skip = true;
   }
 }

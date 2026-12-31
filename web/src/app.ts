@@ -29,7 +29,7 @@ import { WhatIf } from './ui/whatif';
 import { paired } from './scene/hold';
 import { opening } from './scene/opening';
 import { furthest, lying, Show, type Angle, type Beside, type Fix, type Moment } from './scene/show';
-import { lightsAt, type Room, type View } from './scene/stage';
+import { due, lightsAt, type Room, type View } from './scene/stage';
 import type { FreeSet } from './engine/freeplay';
 import { ask, asking } from './ui/ask';
 import { Builder } from './ui/builder';
@@ -192,17 +192,17 @@ function room(to: Room, quick = calm) {
 let follow: Follow | null = null, set: { scene: typeof home.scene; scrolls: boolean } | null = null, endOpening: (() => void) | null = null;
 const SQUAT = { how: 'back' as const, kg: 100 };
 /** Every frame of the home page. The rep follows the scroll, and further down there may be nothing to draw. */
-function onHome(dt: number, took: number) {
+function onHome(dt: number, took: number, quick: boolean) {
   const s = show!, b = home.frame(dt), { scene, scrolls } = home;
   if (!set || scene !== set.scene || scrolls !== set.scrolls) {
     const was = set?.scene, near = was === 'lab' && scene === 'rep' || was === 'rep' && scene === 'lab'; set = { scene, scrolls }; lab.who(cast); lab.stage(home.live);
     if (scene && scene !== 'lab' && s.posed) s.perform('squat', SQUAT, LOW);
-    if (scene) { follow!.stop(); s.empty = scene === 'last'; s.hold(calm ? 0 : null); if (!near) s.view(scene === 'lab' ? beside() : seat(b), true); if (scene !== 'rep') s.stage.sign(scene === 'lab' ? '' : 'Your turn', innerWidth < innerHeight ? 0 : 0.72); else if (!s.script) s.stage.sign(SIGNS[0], innerWidth < innerHeight ? 0 : quiet(0)); }
+    if (scene) { follow!.stop(); if (!near) s.letGo(); s.empty = scene === 'last'; s.hold(calm ? 0 : null); if (!near) s.view(scene === 'lab' ? beside() : seat(b), true); if (scene !== 'rep') s.stage.sign(scene === 'lab' ? '' : 'Your turn', innerWidth < innerHeight ? 0 : 0.72); else if (!s.script) s.stage.sign(SIGNS[0], innerWidth < innerHeight ? 0 : quiet(0)); }
   }
   if (!scene) return;
   if (scene === 'rep' && scrolls && !s.script) follow!.tick(home.at, b, seat(b), dt);
   if (scene === 'lab') onLab(s, dt);
-  s.tick(dt, took); if (scene === 'rep') home.after(s.levels); else if (scene === 'lab' && home.lines) overLab(s);
+  s.tick(dt, took, quick); if (scene === 'rep') home.after(s.levels); else if (scene === 'lab' && home.lines) overLab(s);
   if (body.dataset.drawn === undefined) body.dataset.drawn = ''; // the live stage takes the picture's place
 }
 /* The squat lab, further down the same page. The athlete does what its sliders say. */
@@ -216,7 +216,7 @@ function beside(): Omit<View, 'x' | 'z'> {
 /** They come over from the end of the rep as you scroll, and sink into the squat on the way. */
 function onLab(s: Show, dt: number) {
   const k = ease(home.into / 0.7), a = seat(beat(1)), b = beside(), mix = (n: keyof typeof a) => a[n] + (b[n] - a[n]) * k, to = lab.at(ease((home.into - 0.25) / 0.6));
-  s.stage.glide += (14 - s.stage.glide) * (1 - Math.exp(-3 * dt)); s.follow({ turn: mix('turn'), rise: mix('rise'), far: mix('far'), look: mix('look'), aside: mix('aside'), up: mix('up') }, 1); s.stand(to.points, lab.is.bar);
+  s.keepUp(dt, home.moves ? 70 : 26); /* a click on a slider shouldn't make him jump */ s.follow({ turn: mix('turn'), rise: mix('rise'), far: mix('far'), look: mix('look'), aside: mix('aside'), up: mix('up') }, 1); s.stand(to.points, lab.is.bar);
 }
 let start: { of: Squat; at: Joints } | null = null;
 /** The lines between the joints and the weight, on top of them. */
@@ -225,7 +225,7 @@ function overLab(s: Show) {
   lab.lay(now, v => { const q = v.clone().project(s.stage.camera); return [((q.x + 1) / 2) * innerWidth, ((1 - q.y) / 2) * innerHeight]; }, start.at);
 }
 /** Hands the stage to the other screens. */
-function offHome() { if (body.dataset.view !== 'hello') return; endOpening?.(); follow?.stop(); set = null; if (show) show.empty = false; }
+function offHome() { if (body.dataset.view !== 'hello') return; endOpening?.(); follow?.stop(); set = null; if (show) { show.letGo(); show.empty = false; } }
 less.addEventListener('change', () => { calm = less.matches; if (show) show.calm = calm; if (calm) endOpening?.(); set = null; });
 
 /** The athlete does whatever the builder is set to. */
@@ -775,16 +775,17 @@ coach(mode); been();
 
 /* Setting the stage */
 
-const running60 = (f: (dt: number, took: number) => void, most = 0.1) => { let was = performance.now(); eachFrame(now => { if (now - was < 10.5) return; /* fast screens ask for 120 a second, and 60 is plenty */ const took = (now - was) / 1000, dt = Math.min(most, took); was = now; f(dt, took); if ((session || free) && !body.dataset.held) numbers(Math.min(dt, 0.04), dt); if (panel()) see!.draw(now / 1000, calm); }); };
+/** Runs all that moves, once a picture. */
+const play = (f: (dt: number, took: number, quick: boolean) => void, most = 0.1) => { let was = performance.now(); eachFrame(now => { const quick = body.dataset.view === 'hello' && home.moves && !!show?.stage.quick; if (!due(now - was, quick)) return; const took = (now - was) / 1000, dt = Math.min(most, took); was = now; f(dt, took, quick); if ((session || free) && !body.dataset.held) numbers(Math.min(dt, 0.04), dt); if (panel()) see!.draw(now / 1000, calm); }); };
 /** Puts the athlete on the platform. Without 3D, everything else still works. */
 async function raise() {
   room('hall', true); builder.enter('hall');
   try { show = await Show.make(stageEl.querySelector('canvas')!, cast, calm, quality, params.has('sharp'), 'hall'); }
-  catch (e) { console.warn('stage:', e); window.ARENA.light(); body.dataset.flat = ''; body.dataset.big = 'camera'; home.flat(); running60(() => {}); return; }
+  catch (e) { console.warn('stage:', e); window.ARENA.light(); body.dataset.flat = ''; body.dataset.big = 'camera'; home.flat(); play(() => {}); return; }
   show.onReplay = k => { scrub.value = String(Math.round(k * 1000)); track(k); }; follow = new Follow(show);
   show.room(body.dataset.room as Room, true); fit(); aim(true);
   if (body.dataset.view === 'hello') { show.perform('squat', SQUAT, LOW); show.weight.set(SQUAT, true); show.weight.grip = 1; /* it's on his back in the picture, too */ } else if (!running()) pose(); // somebody was quicker than the athlete
-  home.drive(); running60((dt, took) => { readout?.drawn(performance.now()); if (filming) return; if (body.dataset.view === 'hello') onHome(dt, took); else if (!(panel() && phone())) /* the panel is in front of him there */ show!.tick(dt, took); });
+  home.drive(); play((dt, took, quick) => { readout?.drawn(performance.now()); if (filming) return; if (body.dataset.view === 'hello') onHome(dt, took, quick); else if (!(panel() && phone())) /* the panel is in front of him there */ show!.tick(dt, took); });
 }
 /** The first visit's opening: the tracker's points squat in the dark, and the athlete fills in around them. Scrolling hurries it along, and Escape ends it. */
 async function open() {

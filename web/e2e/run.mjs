@@ -364,6 +364,22 @@ const tests = {
     check('home: nothing blocks for 50 ms while it scrolls', froze.ours < 50 && caught > 70, `at most ${Math.round(froze.ours)} ms${froze.what && ` (${froze.what})`}. A block of 80 ms on purpose shows up as ${Math.round(caught)}`); await clean('home story', t); await t.browser.close();
   },
 
+  /** How long everything takes to follow the scroll. Time only goes by in steps here, so it doesn't matter how fast this machine is. */
+  async homeFollow() {
+    const browser = await launch(), start = async more => { const a = await app(browser, url.slice(0, -1), { context: big, search: '&still', ...more }); await a.freeze(); await a.page.evaluate(() => { const { stage } = fitform(), { draw } = stage; window.drawn = 0; stage.draw = (...x) => { drawn++; return draw(...x); }; }); return a; }, a = await start();
+    const go = (p, of = 'rep', a_ = a) => a_.page.evaluate(([p, of]) => { const r = document.getElementById(of); scrollTo({ top: r.offsetTop + p * (r.offsetHeight - innerHeight), behavior: 'instant' }); }, [p, of]), pass = async (n, ms = 1000 / 60, a_ = a) => { for (let i = 0; i < n; i++) await a_.step(ms); };
+    const now = () => a.page.evaluate(() => { const s = fitform(), { levels, stage } = s; return { words: home.at + home.into, body: levels.left, camera: stage.heading }; }), follows = async (name, from, to) => {
+      await from(); await pass(150); const begin = await now(), film = []; await to(); for (let i = 0; i < 60; i++) { await pass(1); film.push(await now()); } const end = film.at(-1), moved = Object.keys(end).filter(k => Math.abs(end[k] - begin[k]) > { words: 0.01, body: 0.05, camera: 3 }[k]);
+      const late = moved.map(k => [k, Math.round((film.findIndex(f => Math.abs(f[k] - end[k]) <= 0.1 * Math.abs(begin[k] - end[k])) + 1) * 1000 / 60)]); check(`follow: ${name}, everything is there after 0.12 s`, late.length > 1 && late.every(([, ms]) => ms <= 120), late.map(([k, ms]) => `${k} ${ms} ms`).join(', '));
+    };
+    await follows('when the view swings round and he goes down', () => go(0.24), () => go(0.4)); await follows('down to the bottom', () => go(0.45), () => go(0.6)); await follows('standing up again', () => go(0.63), () => go(0.77)); await follows('over to the squat lab', () => go(1), () => go(0.2, 'whatif'));
+    // On a screen with 120 pictures a second, each of them counts while the page moves. The rest of the time every other one will do, and so it does on a tablet.
+    const count = async (n, by, a_ = a) => { await a_.page.evaluate(() => { window.drawn = 0; }); for (let i = 0; i < n; i++) { if (by) await a_.page.evaluate(by => scrollBy({ top: by, behavior: 'instant' }), by); await pass(1, 1000 / 120, a_); } return a_.page.evaluate(() => window.drawn); };
+    await go(0.3); await pass(120, 1000 / 120); const rest = await count(60, 0), moving = await count(60, 14); await pass(60, 1000 / 120); const after = await count(60, 0); check('follow: on a fast screen it draws every picture while the page moves, and half of them when it rests', rest === 30 && moving >= 59 && after === 30, `${rest}, ${moving}, then ${after} of 60`);
+    await a.page.evaluate(() => { const r = document.getElementById('whatif'); scrollTo({ top: r.offsetTop + r.offsetHeight + 200, behavior: 'instant' }); }); await pass(60, 1000 / 120); const below = await a.page.evaluate(async () => { let n = 0; const { frame } = home; home.frame = dt => { n++; return frame.call(home, dt); }; for (let i = 0; i < 60; i++) { scrollBy({ top: 2, behavior: 'instant' }); await step(1000 / 120); } delete home.frame; return [n, home.scene]; }); check('follow: further down, where nothing follows the scroll, it stays at 60 a second', below[0] === 30 && !below[1], JSON.stringify(below));
+    const b = await start({ high: false, context: { viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true } }); await go(0.3, 'rep', b); await pass(120, 1000 / 120, b); const tablet = await count(60, 14, b); check('follow: a tablet stays at 60 a second', tablet >= 29 && tablet <= 31, `${tablet} of 60`); await browser.close();
+  },
+
   /** The squat lab: the athlete does what the sliders say, and the lines, numbers and words go along. */
   async homeLab() {
     const t = await open({ search: '?still&test' }), bar = async on => { await t.page.evaluate(on => { freeze.on = on; if (on) freeze.ours = 0; }, on); return t.page.evaluate(() => freeze); }; await t.ready();

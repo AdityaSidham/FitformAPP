@@ -1,7 +1,7 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { Light } from '../src/light';
 import { pack, Recorder, unpack } from '../src/recorder';
-import { Pace } from '../src/scene/stage';
+import { due, Pace } from '../src/scene/stage';
 import { shoot } from '../src/engine/figure';
 
 /** Plays a device that needs `base` ms a picture plus `each` ms per million pixels, on a screen with `hz` pictures a second. */
@@ -23,6 +23,29 @@ test('a browser limited to 30 pictures a second keeps its sharpness', () => { co
 
 test('a very slow device gets as few pixels as it goes, and keeps them because they help', () => { const d = device(() => 60, 150); expect(d.at).toBe(0.6); expect(d.changes).toBeLessThan(6); }); // 360 ms a picture at first and 130 in the end: late both times, but not the same
 test('a tab that was hidden now and then keeps its sharpness', () => { const pace = new Pace(); let at = pace.fit(1.24, 2); for (let i = 1; i < 9000; i++) at = pace.beat(i % 150 ? 1 / 60 : 8) ?? at; expect(at).toBe(2); });
+
+/** A page that's scrolled for two seconds out of every five. The graphics card needs `base` ms a picture plus `each` ms per million pixels, and once it's more than one picture behind, the browser waits for it. */
+function scrolled(base: number, each: number, { hz = 120, seconds = 60, stall = 0, moves = (t: number) => t % 5 < 2 } = {}) {
+  const area = 1512 * 860, pace = new Pace(), cost = () => (base + (each * area * at * at) / 1e6) / 1000; let at = pace.fit(1.24, 2), busy = 0, was = 0; const film: { t: number; took: number; at: number; moving: boolean }[] = [];
+  for (let i = 1; i < seconds * hz; i++) {
+    const t = i / hz, moving = moves(t); if (busy - t > cost()) continue; if (stall && moving && i % hz === hz >> 1) busy = t + stall / 1000;
+    const quick = moving && pace.quick; if (!due((t - was) * 1000, quick)) continue;
+    const took = t - was; was = t; at = pace.beat(took, quick) ?? at; busy = Math.max(busy, t) + cost(); film.push({ t, took, at, moving: moving && t % 5 > 0.1 });
+  }
+  /** What it's like after the first half: pictures a second, how many of them come later than the others, and how sharp they are. */
+  const like = (moving: boolean) => { const f = film.filter(x => x.t > seconds / 2 && x.moving === moving && (moving || x.t % 5 > 2.1)), all = f.reduce((n, x) => n + x.took, 0), usual = f.map(x => x.took).sort((a, b) => a - b)[f.length >> 1]; return { rate: Math.round(f.length / all), uneven: f.filter(x => x.took > usual * 1.4).length / f.length, at: Math.min(...f.map(x => x.at)) }; };
+  return { moving: like(true), resting: like(false), quick: pace.quick, sizes: film.map(x => x.at) };
+}
+
+describe('on a fast screen', () => {
+  test('a strong graphics card draws every picture while the page moves, as sharp as it gets, and rests in between', () => { const d = scrolled(1, 1); expect(d.moving).toEqual({ rate: 120, uneven: 0, at: 2 }); expect(d.resting).toEqual({ rate: 60, uneven: 0, at: 2 }); });
+  test('one that can only do that with fewer pixels has fewer while the page moves, and all of them when it rests', () => { const d = scrolled(1, 2.5); expect(d.moving.rate).toBe(120); expect(d.moving.uneven).toBeLessThan(0.02); expect(d.moving.at).toBeCloseTo(1.24, 2); expect(d.resting).toEqual({ rate: 60, uneven: 0, at: 2 }); });
+  test('a weak one goes back to 60 a second, all of them on time', () => { const d = scrolled(3, 3.5); expect(d.quick).toBe(false); expect(d.moving.rate).toBeGreaterThan(57); expect(d.moving.rate).toBeLessThan(61); expect(d.moving.uneven).toBeLessThan(0.05); expect(d.moving.at).toBeGreaterThan(1.2); });
+  test('it takes a weak one two seconds of scrolling to find that out', () => { const d = scrolled(3, 3.5, { seconds: 6 }); expect(d.quick).toBe(false); });
+  test('a short stall now and then doesn’t end it', () => { const d = scrolled(1, 1, { stall: 60 }); expect(d.quick).toBe(true); expect(d.moving.at).toBe(2); });
+  test('others get what suits them: 144 a second is fine, and 240 would be a waste', () => { expect(scrolled(1, 0.5, { hz: 144 }).moving.rate).toBe(144); expect(scrolled(1, 0.5, { hz: 165 }).moving.rate).toBe(165); expect(scrolled(1, 0.5, { hz: 240 }).moving.rate).toBe(120); });
+  test('nothing changes on a screen with 60 a second', () => { const d = scrolled(2, 1, { hz: 60 }); expect(d.moving).toEqual({ rate: 60, uneven: 0, at: 2 }); expect(d.resting).toEqual(d.moving); for (const [base, each] of [[2, 1], [4, 9], [12, 3.2], [30, 0.2]]) expect(scrolled(base, each, { hz: 60, moves: () => true }).sizes).toEqual(scrolled(base, each, { hz: 60, moves: () => false }).sizes); });
+});
 
 test('the movement file gives back what the tracker saw, without any picture', () => {
   const f = shoot(1.234, Array.from({ length: 33 }, (_, i): [number, number, number] => [i / 40, 1 + i / 50, i / 90]), { yaw: 20, width: 960, height: 720 }), g = unpack(JSON.parse(JSON.stringify(pack(1234.4, f))))!;

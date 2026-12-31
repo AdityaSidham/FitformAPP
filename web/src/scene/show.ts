@@ -125,6 +125,12 @@ export class Show {
   wait = 0;
   /** The scrubber follows the replay through this. */
   onReplay: (at: number) => void = () => {};
+  /** How quickly the athlete glides from one posture to the next. */
+  private glide = 11;
+  /** The page moves the athlete and the view itself, and smoothly already. So after a soft start they go right along. `body` when he has to take it slower. */
+  keepUp(dt: number, body = 70) { const k = near(6, dt); this.glide += (body - this.glide) * k; this.stage.glide += (70 - this.stage.glide) * k; }
+  /** From now on they glide by themselves again. */
+  letGo() { this.glide = 11; this.stage.glide = 3.4; }
   /** Nobody on the platform, only the bar. */
   empty = false;
   private gone = false; private still = false;
@@ -267,15 +273,15 @@ export class Show {
 
   /* Every frame */
 
-  tick(dt: number, took = dt) {
+  tick(dt: number, took = dt, quick = false) {
     if (this.gone || !this.sk) return;
-    if (this.empty) { this.vacate(dt); this.stage.draw(dt, took); return; }
+    if (this.empty) { this.vacate(dt); this.stage.draw(dt, took, quick); return; }
     const goal = this.goal(dt);
     if (goal) {
       // Everything glides from one posture to the next, so a new exercise or a cut never jumps.
       if (!this.now || this.calm && this.act.kind === 'perform') this.now = copyPosture(goal);
       else {
-        const k = this.act.kind === 'mirror' ? near(40, dt) : near(this.act.kind === 'replay' ? 26 : 11, dt), p = this.now, sk = this.body;
+        const k = this.act.kind === 'mirror' ? near(40, dt) : near(this.act.kind === 'replay' ? 26 : this.glide, dt), p = this.now, sk = this.body;
         for (const b of Object.keys(goal.turn) as BoneName[]) { p.turn[b].slerp(goal.turn[b], k); p.stretch[b] += (goal.stretch[b] - p.stretch[b]) * k; }
         const hips = p.at.hips.clone().lerp(goal.at.hips, k);
         sk.place(p.at, p.turn, p.stretch, sk.shape, hips);
@@ -284,7 +290,7 @@ export class Show {
       this.dress(dt, copyPosture(this.now));
     }
     if (this.script && !this.script(dt)) this.script = null;
-    this.stage.draw(dt, took);
+    this.stage.draw(dt, took, quick);
   }
   /** The bar lies on the platform, waiting for somebody. */
   private vacate(dt: number) {

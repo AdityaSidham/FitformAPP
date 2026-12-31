@@ -16,11 +16,11 @@ export class Follow {
     // Nobody stands perfectly still.
     const sway = show.calm ? 0 : 0.012 * (0.5 - 0.5 * Math.cos(this.clock * 1.4)) * (1 - b.k);
     show.direct({ k: b.k + sway, found: b.found, red: b.red, blue: b.blue });
-    stage.glide += (14 - stage.glide) * (1 - Math.exp(-0.9 * dt)); show.follow(seat, 1 - Math.exp(-moved * 36));
+    show.keepUp(dt); show.follow(seat, 1 - Math.exp(-moved * 36));
     if (i !== was) { this.band = i; stage.sign(SIGNS[i], quiet(i)); if (i !== 2 && was >= 0) stage.react('calm'); /* the opening ends with a cheer, and that goes on */ }
     if (i === 2) stage.react('bad'); // it stays red for as long as he's too high
     if (b.lights !== this.lit) { stage.judge([0, 1, 2].map(n => (n < b.lights ? true : null))); if (b.lights === 3 && this.lit >= 0) stage.react('good', 1); else if (i === BANDS.length - 1) stage.react(b.lights ? 'good' : 'calm'); this.lit = b.lights; }
   }
   /** Hands the stage back. */
-  stop() { const { stage } = this.show; this.at = this.band = this.lit = -1; stage.glide = 3.4; this.show.direct(null); stage.judge(null); stage.react('calm'); stage.sign('FitForm', 0); }
+  stop() { const { stage } = this.show; this.at = this.band = this.lit = -1; this.show.direct(null); stage.judge(null); stage.react('calm'); stage.sign('FitForm', 0); }
 }
