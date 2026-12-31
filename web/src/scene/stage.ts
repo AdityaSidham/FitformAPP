@@ -209,6 +209,8 @@ export class Stage {
   ground(spots: [Vector3, number][]) { this.u.uBlobs.value.forEach((b, i) => { const s = spots[i]; if (s) b.set(s[0].x, s[0].y, s[0].z, s[1]); else b.set(0, -9, 0, 0); }); }
 
   private settle() { this.wave = 1; this.light(this.room, 1); }
+  /** How far the light is up, from nearly nothing to all of it. The opening starts in the dark. */
+  dim(k: number) { const l = LIGHT[this.room]; this.light(this.room, k); this.sky.intensity = l.sky * (0.02 + 0.98 * k); this.scene.environmentIntensity = l.env * (0.05 + 0.95 * k); }
   private light(room: Room, k: number) {
     const l = LIGHT[room], key = this.key;
     if (this.lamp !== room) {

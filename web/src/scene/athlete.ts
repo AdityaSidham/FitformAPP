@@ -5,6 +5,7 @@ import { folder } from '../folder';
 import { picture } from './rooms';
 import { Surface } from '../engine/contact';
 import { outline, refine } from './refine';
+import { rising } from './rise';
 import { along, BONES, REST, type BoneName, type Build, type Posture } from '../engine/skeleton';
 
 /** How the main light's shadows measure depth: near times far, over far minus near. The stage sets it for each room. */
@@ -100,7 +101,7 @@ export class Athlete {
     const cut = (m: Material) => { m.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, this.u);
       shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${CUT_VERTEX(bones.length)}`).replace('#include <begin_vertex>', `#include <begin_vertex>${CUT_AT}`);
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uCut; varying vec3 vRest; varying float vArm;').replace('void main() {', `void main() {\n${CUT}`);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uCut; varying vec3 vRest; varying float vArm;').replace('void main() {', `void main() {\n${CUT}`); if (!ghost) rising(shader, false);
     }; return m; };
     if (!ghost) mesh.customDepthMaterial = cut(new MeshDepthMaterial({ depthPacking: RGBADepthPacking }));
     mesh.updateMorphTargets();
@@ -128,14 +129,14 @@ export class Athlete {
           ${this.ghost ? '' : 'vec3 kind = texture2D(roughnessMap, vRoughnessMapUv).rgb; ofSkin = kind.r; ofCloth = kind.b; float thread = weave(vMapUv) * ofCloth; diffuseColor.rgb *= 1. + .12 * thread;'}
           float speck = grain(vRest * 420.), dust = grain(vRest * 38.);
           ${CUT}
-          ${this.ghost ? '' : 'if (!gl_FrontFacing && uCut < -.4) discard;'}
+          ${this.ghost ? '' : 'if (!gl_FrontFacing && uCut < -.4 && uRise > 9.) discard;'}
           if (uShow < .985 && hash3(floor(vRest * 260.)) * .98 > uShow) discard;
           float hot = 0.;
           for (int i = 0; i < ${MARKS}; i++) if (uMarks[i].w != 0.) { float d = distance(vRest, uMarks[i].xyz) / abs(uMarks[i].w); hot = max(hot, ss(1., .25, d + (dust - .5) * .5 + (speck - .5) * .25)); }
           diffuseColor.rgb = mix(diffuseColor.rgb, uRed, hot);`)
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 1. + .3 * ofSkin;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uRed * hot * .55;')
-        .replace('#include <opaque_fragment>', `float rimGlow = pow(1. - saturate(dot(normalize(vViewPosition), normal)), 2.2);\nif (uGhost > .5) { outgoingLight += diffuseColor.rgb * rimGlow * 1.6; diffuseColor.a *= .34 + .6 * rimGlow; }\n${this.ghost ? '' : 'outgoingLight += diffuseColor.rgb * ofCloth * pow(1. - saturate(dot(normalize(vViewPosition), normal)), 3.) * dot(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, vec3(1.)) * .9; if (!gl_FrontFacing) outgoingLight = vec3(.055, .07, .08);'}\n#include <opaque_fragment>`);
+        .replace('#include <opaque_fragment>', `float rimGlow = pow(1. - saturate(dot(normalize(vViewPosition), normal)), 2.2);\nif (uGhost > .5) { outgoingLight += diffuseColor.rgb * rimGlow * 1.6; diffuseColor.a *= .34 + .6 * rimGlow; }\n${this.ghost ? '' : 'outgoingLight += diffuseColor.rgb * ofCloth * pow(1. - saturate(dot(normalize(vViewPosition), normal)), 3.) * dot(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, vec3(1.)) * .9; if (!gl_FrontFacing) outgoingLight = mix(vec3(.055, .07, .08), vec3(.93, .97, 1.) * 1.5, uGlow);'}\n#include <opaque_fragment>`); if (!this.ghost) rising(shader);
     };
     return m;
   }

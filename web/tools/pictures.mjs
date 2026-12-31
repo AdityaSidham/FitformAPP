@@ -26,9 +26,9 @@ async function athlete() {
 const ATHLETE = async () => {
   Object.defineProperty(window, 'devicePixelRatio', { value: 2 }); // everything is drawn twice as big, which smooths the edges
   await import('/node_modules/@fontsource-variable/anybody/standard.css'); await document.fonts.load('800 40px "Anybody Variable"');
-  const [{ Show }, { beat, LOW }, { gear }] = await Promise.all([import('/src/scene/show.ts'), import('/src/ui/rep.ts'), import('/src/engine/exercises.ts')]), show = await Show.make(document.querySelector('#c'), 'man', false, 'high', true, 'hall'), { stage } = show, draw = stage.draw.bind(stage);
+  const [{ Show }, { beat, LOW, SIGNS }, { gear }, { quiet }] = await Promise.all([import('/src/scene/show.ts'), import('/src/ui/rep.ts'), import('/src/engine/exercises.ts'), import('/src/scene/follow.ts')]), show = await Show.make(document.querySelector('#c'), 'man', false, 'high', true, 'hall'), { stage } = show, draw = stage.draw.bind(stage);
   await show.prepare();
-  Object.assign(window, { show, beat, LOW, gear,
+  Object.assign(window, { show, beat, LOW, SIGNS, quiet, gear,
     size(w, h) { show.resize(w, h); },
     /** Lets everything come to rest without drawing it. */
     settle(n = 70) { stage.draw = () => {}; for (let i = 0; i < n; i++) show.tick(0.03); stage.draw = draw; },
@@ -42,13 +42,17 @@ const ATHLETE = async () => {
 const save = (name, data) => { const b = Buffer.from(data, 'base64'); writeFileSync(`${root}public/home/${name}.webp`, b); console.log(`${name}.webp  ${Math.round(b.length / 1024)} KB`); };
 const file = `${root}src/ui/pictures.json`; let facts = {}; try { facts = JSON.parse(readFileSync(file, 'utf8')); } catch { /* the first time */ }
 
-/* The arena before the bar comes down. It's on screen while the 3D loads, so it has to line up with it. */
-part('arena', async page => { for (const who of ['man', 'woman']) for (const bar of [false, true]) for (const [name, w, h, more] of [['arena', 2200, 1000, { aside: 0.225, up: 0 }], ['arena-tall', 800, 1067, { aside: 0, up: 0.2, far: 5.7 * 1.45, rise: 8 }]]) {
-  save(`${name}-${who}${bar ? '-bar' : ''}`, await page.evaluate(async ([who, bar, w, h, more]) => { await show.cast(who); size(w, h); const held = bar ? { how: 'back', kg: 100 } : { how: 'none', kg: 0 }; show.perform('squat', held, LOW); show.weight.set(held, true); show.weight.grip = bar ? 1 : 0; show.hold(0); show.view({ ...beat(0).view, ...more }, true); settle(); show.view({ ...beat(0).view, ...more }, true); show.tick(0.001); return take(0.74); }, [who, bar, w, h, more]));
+/* The arena, on screen while the 3D loads, so it has to line up with it: dark and empty where the opening is about to play, or with the athlete. */
+part('arena', async page => { for (const who of [null, 'man', 'woman']) for (const [name, w, h, more] of [['arena', 2200, 1000, { aside: 0.225, up: 0 }], ['arena-tall', 800, 1067, { aside: 0, up: 0.2, far: 5.7 * 1.45, rise: 8 }]]) {
+  save(`${name}-${who ? `${who}-bar` : 'dark'}`, await page.evaluate(async ([who, w, h, more]) => {
+    const seat = { ...beat(0).view, ...more }, kit = { how: 'back', kg: 100 }; await show.cast(who ?? 'man'); size(w, h); show.perform('squat', kit, LOW); show.weight.set(kit, true); show.weight.grip = 1;
+    if (!who) { const { opening } = await import('/src/scene/opening.ts'), o = opening(show, () => seat); show.tick(0.001); const picture = await take(0.74); o.skip(); return picture; }
+    show.hold(0); show.view(seat, true); show.stage.sign(SIGNS[0], more.aside ? quiet(0) : 0); settle(); show.view(seat, true); show.tick(0.001); return take(0.74);
+  }, [who, w, h, more]));
 } });
 
 /* The rep, one picture a beat, for phones and for people who don't want things to move. */
-part('beats', async page => { await page.evaluate(async () => { await show.cast('man'); await show.prepare(); show.dots.size = 38; }); for (const [i, p] of [[2, 0.25], [3, 0.42], [4, 0.6], [5, 0.77], [6, 0.95]]) {
+part('beats', async page => { await page.evaluate(async () => { await show.cast('man'); await show.prepare(); }); for (const [i, p] of [[2, 0.25], [3, 0.42], [4, 0.6], [5, 0.77], [6, 0.95]]) {
   const got = await page.evaluate(async p => {
     size(960, 1080); show.perform('squat', { how: 'back', kg: 100 }, LOW); show.weight.grip = 1; const b = beat(p), view = { ...b.view, far: b.view.far * (b.lights ? 0.92 : 1.02), look: b.view.look + (b.lights ? 0.1 : 0.08), aside: 0, up: 0 };
     show.direct(b); show.view(view, true); stage_(b); settle(); show.view(view, true); show.tick(0.001); const { hip, knee } = show.levels;

@@ -27,8 +27,19 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
 </head>
 <body data-view="hello" data-room="hall" data-big="athlete" data-over="stage">
 <a class="skip" href="#main">Skip to the content</a>
-<picture id="still"><source media="(orientation: portrait)" srcset="/home/arena-tall-man.webp" width="800" height="1067"><img src="/home/arena-man.webp" width="2200" height="1000" alt="" fetchpriority="high"></picture>
-<script>try { const who = localStorage.getItem('athlete') === 'woman' ? 'woman' : 'man', bar = sessionStorage.getItem('opened') || matchMedia('(prefers-reduced-motion: reduce)').matches || /[?&]still/.test(location.search) ? '-bar' : ''; if (who + bar !== 'man') for (const e of document.querySelectorAll('#still *')) for (const a of ['srcset', 'src']) if (e.hasAttribute(a)) e.setAttribute(a, e.getAttribute(a).replace('man.webp', who + bar + '.webp')); } catch { /* private window */ }</script>
+<div id="still"><picture><source media="(orientation: portrait)" srcset="/home/arena-tall-dark.webp" width="800" height="1067"><img src="/home/arena-dark.webp" width="2200" height="1000" alt="" fetchpriority="high"></picture></div>
+<script>
+// The first visit opens in a dark, empty arena. Everybody else sees the athlete at once, and so does somebody whose 3D takes longer than four seconds or never comes.
+{
+  const box = document.getElementById('still'), kept = (where, key) => { try { return window[where].getItem(key); } catch { return null; /* private window */ } };
+  const light = picture => { for (const e of picture.children) for (const a of ['srcset', 'src']) if (e.hasAttribute(a)) e.setAttribute(a, e.getAttribute(a).replace('dark', `${kept('localStorage', 'athlete') === 'woman' ? 'woman' : 'man'}-bar`)); };
+  const arena = window.ARENA = {
+    dark: !kept('sessionStorage', 'opened') && !matchMedia('(prefers-reduced-motion: reduce)').matches && !/[?&]still/.test(location.search),
+    light() { if (!arena.dark) return; arena.dark = false; const lit = box.firstElementChild.cloneNode(true), img = lit.lastElementChild, show = () => { img.className = 'lit'; box.append(lit); }; light(lit); img.decode().then(show, show); },
+  };
+  if (!arena.dark) light(box.firstElementChild); else (function wait() { if (document.hidden) document.addEventListener('visibilitychange', wait, { once: true }); else setTimeout(arena.light, 4000); })();
+}
+</script>
 <div id="stage" aria-hidden="true"><canvas></canvas></div>
 <div id="camera-box"><canvas id="camera" width="640" height="480" role="img" aria-label="Your camera picture"></canvas><svg id="halo" aria-hidden="true"><path/><path/><path pathLength="1"/><path pathLength="1"/></svg></div>
 <button id="swap" type="button">Swap views</button>
@@ -60,7 +71,7 @@ if (!GATES.some(q => matchMedia(q).matches)) document.documentElement.dataset.sc
     <div class="pin">
       <div class="levels" data-tone="red" aria-hidden="true"><div class="level" id="hip"><i></i><span>Hip</span></div><div class="level" id="knee"><i></i><span>Knee</span></div></div>
       <div class="beat" data-beat="0">
-        <h1 class="say" id="title" tabindex="-1"><span class="line" id="line">Train with<i></i></span> <span class="line">your double.</span></h1>
+        <h1 class="say" id="title" tabindex="-1"><span class="line">Train with</span> <span class="line">your double.</span></h1>
         <p class="lead">It copies you through your camera, counts your reps out loud, and shows you the right way when you slip.</p>
         <div class="go-row"><button class="go" id="to-build" type="button" data-go="build">Set up a workout</button><button class="plain" id="repeat" type="button" data-go="repeat" hidden>Repeat last workout</button><button class="plain" id="to-demo" type="button" data-go="demo">Watch a demo</button></div>
       </div>

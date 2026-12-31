@@ -1,5 +1,6 @@
 // The weight: a competition barbell that loads itself, or a pair of dumbbells.
-import { BoxGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, Group, LatheGeometry, Mesh, MeshStandardMaterial, type Object3D, RepeatWrapping, SRGBColorSpace, Vector2 } from 'three';
+import { BoxGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, Group, LatheGeometry, type Material, Mesh, MeshDepthMaterial, MeshStandardMaterial, type Object3D, RepeatWrapping, RGBADepthPacking, SRGBColorSpace, Vector2 } from 'three';
+import { rising } from './rise';
 
 /** Kilograms, colour, radius and thickness in metres. These are the real competition sizes and colours. */
 export const PLATES = [
@@ -19,8 +20,10 @@ export const rimOf = (total: number): number => PLATES[platesFor(total)[0]]?.r ?
 /** A dumbbell's ends: how thick they are, how long, and how far their middles are from the hand. */
 export function sizeOf(kg: number) { const w = 0.035 + 0.0026 * kg ** 0.75; return { size: 0.036 + 0.0151 * Math.cbrt(kg), w, out: 0.066 + w / 2 }; }
 
-const steel = new MeshStandardMaterial({ color: '#c3cacc', metalness: 1, roughness: 0.24 });
-const dark = new MeshStandardMaterial({ color: '#4a5257', metalness: 0.9, roughness: 0.42 });
+/** The barbell fills in along with the athlete, shadow and all. */
+const filling = <T extends Material>(m: T, light = true): T => { m.onBeforeCompile = shader => { rising(shader, light); }; return m; }, shade = filling(new MeshDepthMaterial({ depthPacking: RGBADepthPacking }), false);
+const steel = filling(new MeshStandardMaterial({ color: '#c3cacc', metalness: 1, roughness: 0.24 }));
+const dark = filling(new MeshStandardMaterial({ color: '#4a5257', metalness: 0.9, roughness: 0.42 }));
 let knurl: MeshStandardMaterial | undefined;
 function knurled() {
   if (knurl) return knurl;
@@ -28,7 +31,7 @@ function knurled() {
   x.fillStyle = '#888'; x.fillRect(0, 0, 64, 64); x.strokeStyle = '#222'; x.lineWidth = 5;
   for (let i = -64; i < 128; i += 16) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 64, 64); x.moveTo(i + 64, 0); x.lineTo(i, 64); x.stroke(); }
   const t = new CanvasTexture(c); t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(5, 26);
-  return (knurl = new MeshStandardMaterial({ color: '#aeb6b9', metalness: 1, roughness: 0.42, bumpMap: t, bumpScale: 0.6 }));
+  return (knurl = filling(new MeshStandardMaterial({ color: '#aeb6b9', metalness: 1, roughness: 0.42, bumpMap: t, bumpScale: 0.6 })));
 }
 
 const faces = new Map<number, MeshStandardMaterial[]>();
@@ -47,7 +50,7 @@ function plateLook(i: number) {
   ring('FitForm', size * 0.345, size * 0.07, Math.PI / 2); ring('FitForm', size * 0.345, size * 0.07, -Math.PI / 2);
   x.strokeStyle = ink; x.globalAlpha = 0.55; x.lineWidth = size * 0.006; x.beginPath(); x.arc(0, 0, size * 0.435, 0, 7); x.stroke();
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8;
-  const look = [new MeshStandardMaterial({ color: new Color(colour), roughness: 0.62 }), new MeshStandardMaterial({ map: t, roughness: 0.58 })];
+  const look = [filling(new MeshStandardMaterial({ color: new Color(colour), roughness: 0.62 })), filling(new MeshStandardMaterial({ map: t, roughness: 0.58 }))];
   faces.set(i, look);
   return look;
 }
@@ -66,7 +69,7 @@ function makePlate(i: number): Group {
   }
   g.rotation.z = -Math.PI / 2;
   const out = new Group(); out.add(g);
-  out.traverse(o => { if (o instanceof Mesh) o.castShadow = o.receiveShadow = true; });
+  out.traverse(o => { if (o instanceof Mesh) { o.castShadow = o.receiveShadow = true; o.customDepthMaterial = shade; } });
   return out;
 }
 
@@ -88,7 +91,7 @@ export class Barbell {
       this.group.add(clip);
       this.sides.push({ sign, loaded: [], clip });
     }
-    this.load(EMPTY_BAR, true);
+    this.group.traverse(o => { if (o instanceof Mesh) o.customDepthMaterial = shade; }); this.load(EMPTY_BAR, true);
   }
 
   /** Slides plates on or off to reach `total` kilograms. */

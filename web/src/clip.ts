@@ -31,7 +31,7 @@ export async function makeClip(show: Show, order: Order, paint: Paint, to: HTMLC
   const pictures = Math.round(long * RATE), flat = lying(order.exercise), tall = order.exercise === 'press' || order.exercise === 'jack', mid = facing(set.moments[0].p) + (flat ? 84 : 0), swing = flat ? 22 : 46, digits = new Digits(paint.ink, paint.show, flat ? { tall: 1.7, wide: 2.1 } : tall ? { tall: 2.3, wide: 2.7 } : { tall: 1.95, wide: 2.35 });
   let squash = 0, speed = 0, counted = 0, at = 0;
   try {
-    await output.start(); const voice = spoken?.source.add(spoken.audio).then(() => spoken.source.close()); voice?.catch(() => {}); show.film(set.moments, order.exercise, order.load); show.weight.set(order.load, true); show.catchBar(); stage.film({ x: wide, y: high }); stage.quiet = 0; stage.judge(null); show.look('mirror'); digits.write('0'); stage.scene.add(digits.mesh); await stage.warm();
+    await output.start(); const voice = spoken?.source.add(spoken.audio).then(() => spoken.source.close()); voice?.catch(() => {}); show.film(set.moments, order.exercise, order.load); show.weight.set(order.load, true); show.weight.grip = 1; stage.film({ x: wide, y: high }); stage.quiet = 0; stage.judge(null); show.look('mirror'); digits.write('0'); stage.scene.add(digits.mesh); await stage.warm();
     show.scrub(0); see(0); show.tick(1); // everybody's in place before it starts
     for (let i = 0; i < pictures; ) {
       for (const from = performance.now(); i < pictures && performance.now() - from < 12; i++) {

@@ -12,6 +12,7 @@ import type { Surface } from '../engine/contact';
 import { Barbell, makeDumbbell, rimOf, sizeOf } from './bar';
 import { Steady, carries, hold, paired, spread, type Around, type Held, type Hold } from './hold';
 import { Marks } from './points';
+import { GLOW, RISE } from './rise';
 import { Trail } from './trail';
 import { Stage, type Quality, type Room, type View, frame } from './stage';
 
@@ -23,7 +24,7 @@ export const lying = (ex: ExerciseId) => LYING.has(ex);
 export function middle(all: Posture[]): { x: number; z: number } { const each = (k: 'x' | 'z') => { const v = all.flatMap(p => Object.values(p.at).map(q => q[k])); return (Math.min(...v) + Math.max(...v)) / 2; }; return { x: each('x'), z: each('z') }; }
 
 /** A rep that's directed from outside, like the home page does as you scroll. `k` is how far down the athlete is; the rest goes from 0, hidden, to 1. */
-export interface Scene { k: number; /** Points on the joints. */ found: number; /** Hips marked as wrong. */ red: number; /** The blue body, at the bottom of the rep. */ blue: number }
+export interface Scene { k: number; /** Points on the joints, how clear they are, and whether they're all there is. */ found: number; clear?: number; bare?: boolean; /** Hips marked as wrong. */ red: number; /** The blue body, at the bottom of the rep. */ blue: number }
 export interface Levels { hip: number; knee: number; left: number }
 /** One moment of a rep that has been kept for the replay. */
 export interface Moment { t: number; p: Posture }
@@ -118,14 +119,12 @@ export class Show {
   private spin = 0; private tiltBy = 0; private base: Partial<View> = {}; private angle: Angle = 'mirror'; private squeeze = 0;
   /** Holds the athlete at the bottom while you drag the depth slider. */
   private dwell = 0;
-  /** Takes over the weight for the opening. Returns false when it's done. */
+  /** Runs the opening, once a picture. Returns false when it's done. */
   script: ((dt: number) => boolean) | null = null;
   /** Seconds the athlete waits, standing, before the first rep. */
   wait = 0;
   /** The scrubber follows the replay through this. */
   onReplay: (at: number) => void = () => {};
-  /** How bent the athlete is now, 0 to 1. The opening's letters follow it. */
-  effort = 0;
   /** Nobody on the platform, only the bar. */
   empty = false;
   private gone = false; private still = false;
@@ -308,14 +307,13 @@ export class Show {
     if (this.wait > 0) { this.wait -= dt; a.t = 0; }
     if (this.dwell > 0) { this.dwell -= dt; a.t += (down - (a.t % all)) * near(9, dt); } else a.t += dt;
     const t = a.t % all, k = a.at ?? (EXERCISES[a.exercise].timed ? 0 : this.calm ? 0.55 : t < down ? smooth(t / down) : t < down + up ? 1 - smooth((t - down) / up) : 0);
-    this.effort = k;
     return this.act_(a.exercise, k, a.depth ?? (a.exercise === 'deadlift' ? this.pull(a.load) : undefined), a.load.how);
   }
 
   /** The drawn athlete, `k` of the way into a rep. */
   private act_(ex: ExerciseId, k: number, depth: number | undefined, how: Hold): Posture {
     const pts = pose(partway(ex, k, { peak: depth ?? DEEP[ex] ?? PEAK[ex], from: FLAT[ex] })).map(p => new Vector3(...p));
-    if (ex === 'squat' && (how === 'none' || (this.script && this.weight.grip < 0.2))) for (const s of [0, 1]) { // no bar to hold, so the arms reach forward for balance
+    if (ex === 'squat' && how === 'none') for (const s of [0, 1]) { // no bar to hold, so the arms reach forward for balance
       const side = s ? -1 : 1, a = 0.16 + 1.36 * smooth(k * 1.6), dir = new Vector3(side * 0.1, -Math.cos(a), Math.sin(a)).normalize(), sh = pts[11 + s];
       pts[13 + s] = sh.clone().addScaledVector(dir, 0.28).add(new Vector3(side * 0.02, 0, -0.01)); pts[15 + s] = pts[13 + s].clone().addScaledVector(dir, 0.25);
       for (const h of [17, 19, 21]) pts[h + s] = pts[15 + s].clone().addScaledVector(dir, 0.08).add(new Vector3(side * (h === 17 ? 0.03 : -0.03), 0, 0));
@@ -373,30 +371,33 @@ export class Show {
   }
 
   private dress(dt: number, p: Posture) {
-    const a = this.act, sk = this.body, load = a.load, wanted = load.how !== 'none' && !this.script && (a.kind !== 'mirror' || this.ready(a.mirror, load.how));
+    const a = this.act, sk = this.body, load = a.load, wanted = load.how !== 'none' && (a.kind !== 'mirror' || this.ready(a.mirror, load.how));
     let held: Held[] = [];
-    if (load.how !== 'none' && (wanted || this.weight.grip > 0 || this.script)) {
+    if (load.how !== 'none' && (wanted || this.weight.grip > 0)) {
       // The hands close on the weight as it arrives.
       const k = this.calm ? 1 : smooth((this.weight.grip - 0.45) / 0.5), loose = k < 1 ? copyPosture(p) : null;
       if (a.kind === 'mirror') this.steady.apply(sk, p, this.fits, dt);
       held = hold(sk, p, load.how, this.around(dt, p, sk));
       if (loose) { hold(sk, loose, 'none'); for (const b of Object.keys(p.turn) as BoneName[]) p.turn[b] = loose.turn[b].clone().slerp(p.turn[b], k); sk.place(p.at, p.turn, p.stretch, sk.shape, p.at.hips.clone()); for (const s of ['L', 'R'] as const) fingers(sk, p, s, 0.22 + 0.7 * k, 1 - k); }
     } else hold(sk, p, 'none', a.kind === 'mirror' ? { curl: a.mirror.curl } : {});
-    if (!this.script) this.weight.tick(dt, wanted, held, this.calm);
+    this.weight.tick(dt, wanted, held, this.calm);
     this.held = held;
     this.hero.group.visible = true; this.hero.pose(p); this.hero.eyes = this.calm ? 0 : this.blink(dt);
     this.hero.legs = a.kind === 'mirror' ? a.mirror.legs : 1; if (this.ghost) this.ghost.legs = a.kind === 'mirror' ? a.mirror.legs : 1;
     this.closer(a.kind === 'mirror' && a.mirror.legs < 0.5 ? { at: p.at.chest.y, flat: Math.abs(new Vector3(0, 1, 0).applyQuaternion(p.turn.chest).y) < 0.6 } : null);
 
-    const scene = a.kind === 'perform' ? this.scene : null; this.dots.update(p, scene?.found ?? 0);
+    const scene = a.kind === 'perform' ? this.scene : null; this.dots.size = 18 * this.stage.fine; this.dots.update(p, scene?.found ?? 0, scene?.clear, scene?.bare);
     this.red += ((scene ? scene.red : this.fix ? 1 : 0) - this.red) * near(7, dt);
     this.hero.marks = this.red > 0.02 ? this.marks.flatMap((b): Mark[] => { const spot = MARK[b.split('.')[0]] ?? { bone: b, size: 0.15 }, bone = (b.includes('.') ? `${spot.bone}.${b.split('.')[1]}` : spot.bone) as BoneName; return sk.rest[bone] ? [{ at: spot.off ? this.hero_(bone).clone().add(spot.off) : this.hero_(bone), size: spot.size * this.red }] : []; }) : [];
     if (scene) this.guide(scene.blue); else this.shadow(dt, p, held); this.trail.tick(dt, this.stage.camera.position, this.stage.fine, this.calm);
 
     const spots: [Vector3, number][] = (['foot.L', 'foot.R', 'toes.L', 'toes.R', 'hips', 'chest', 'hand.L', 'hand.R'] as BoneName[]).filter(b => p.at[b].y < (b === 'hips' || b === 'chest' ? 0.6 : 0.3)).sort((x, y) => p.at[x].y - p.at[y].y).slice(0, 5).map(b => [p.at[b].clone().setY(0.03), b === 'hips' || b === 'chest' ? 0.2 : b.startsWith('toes') ? 0.07 : 0.09]);
-    this.stage.ground(spots);
+    this.stage.ground(this.risen > 0 ? spots : []);
   }
-  held: Held[] = [];
+  private held: Held[] = [];
+  /** Up to here, in metres over the floor, the athlete and the weight are there. `glow` is how bright the edge is. */
+  rise(to: number, glow: number) { RISE.value = Math.min(to, 99); GLOW.value = glow; }
+  get risen() { return RISE.value; }
   /** What the hands need to know about the weight and the body they carry it past. */
   private around(dt: number, p: Posture, sk: Skeleton): Around {
     const a = this.act, { how, kg } = a.load, own = (WIDE[a.exercise ?? 'row'] ?? 1.35) * sk.rest['upperArm.L'].x, g = this.grip, bar = how === 'over' || how === 'under';
@@ -447,10 +448,6 @@ export class Show {
 
   /** The posture the camera saw, for keeping. */
   static moment(m: Mirror, t: number): Moment | null { return m.target ? { t, p: copyPosture(m.target) } : null; }
-  /** The bar in the opening is moved by hand. */
-  placeBar(at: Vector3, turn: Quaternion, size: number) { const g = this.weight.bar.group; g.visible = true; g.position.copy(at); g.quaternion.copy(turn); g.scale.setScalar(size); }
-  /** Hands the bar over to the athlete. */
-  catchBar() { this.weight.grip = 1; }
 }
 /** How far each hand is from the middle of the bar, in shoulder widths. */
 const WIDE: Partial<Record<ExerciseId, number>> = { press: 1.8, curl: 1.1, deadlift: 1.35, row: 1.35 };

@@ -22,7 +22,7 @@ import { Hands } from './hands';
 import type { Reading } from './light';
 import { canKeep, keepPage, reached, wish } from './offline';
 import { CameraError, closeCamera, loadPose, openCamera, watch, type Shot, type Tracker } from './pose';
-import { Follow } from './scene/follow';
+import { Follow, quiet } from './scene/follow';
 import { alongFoot, lowest, type Joints, type Squat } from './engine/loads';
 import { lastSquat } from './ui/ifs';
 import { WhatIf } from './ui/whatif';
@@ -45,7 +45,7 @@ import type { News, See } from './ui/see';
 import { story } from './ui/story';
 import { keepFree, keepSet, newBests, type Lift } from './ui/progress';
 import { Results, cards, freeCards, lifted, type Card } from './ui/results';
-import { beat, LOW } from './ui/rep';
+import { beat, LOW, SIGNS } from './ui/rep';
 import { bestText, clock, COACH, HELD, LIGHT, lightName, NEEDS, PART, PLACE, plural, REASONS, toDo } from './ui/words';
 import { Player, type Mode, type Said } from './voice/player';
 
@@ -197,7 +197,7 @@ function onHome(dt: number, took: number) {
   if (!set || scene !== set.scene || scrolls !== set.scrolls) {
     const was = set?.scene, near = was === 'lab' && scene === 'rep' || was === 'rep' && scene === 'lab'; set = { scene, scrolls }; lab.who(cast); lab.stage(home.live);
     if (scene && scene !== 'lab' && s.posed) s.perform('squat', SQUAT, LOW);
-    if (scene) { follow!.stop(); s.empty = scene === 'last'; s.hold(calm ? 0 : null); if (!near) s.view(scene === 'lab' ? beside() : seat(b), true); if (scene !== 'rep') s.stage.sign(scene === 'lab' ? '' : 'Your turn', innerWidth < innerHeight ? 0 : 0.72); }
+    if (scene) { follow!.stop(); s.empty = scene === 'last'; s.hold(calm ? 0 : null); if (!near) s.view(scene === 'lab' ? beside() : seat(b), true); if (scene !== 'rep') s.stage.sign(scene === 'lab' ? '' : 'Your turn', innerWidth < innerHeight ? 0 : 0.72); else if (!s.script) s.stage.sign(SIGNS[0], innerWidth < innerHeight ? 0 : quiet(0)); }
   }
   if (!scene) return;
   if (scene === 'rep' && scrolls && !s.script) follow!.tick(home.at, b, seat(b), dt);
@@ -780,19 +780,19 @@ const running60 = (f: (dt: number, took: number) => void, most = 0.1) => { let w
 async function raise() {
   room('hall', true); builder.enter('hall');
   try { show = await Show.make(stageEl.querySelector('canvas')!, cast, calm, quality, params.has('sharp'), 'hall'); }
-  catch (e) { console.warn('stage:', e); body.dataset.flat = ''; body.dataset.big = 'camera'; home.flat(); running60(() => {}); return; }
+  catch (e) { console.warn('stage:', e); window.ARENA.light(); body.dataset.flat = ''; body.dataset.big = 'camera'; home.flat(); running60(() => {}); return; }
   show.onReplay = k => { scrub.value = String(Math.round(k * 1000)); track(k); }; follow = new Follow(show);
   show.room(body.dataset.room as Room, true); fit(); aim(true);
-  if (body.dataset.view === 'hello') show.perform('squat', SQUAT, LOW); else if (!running()) pose(); // somebody was quicker than the athlete
+  if (body.dataset.view === 'hello') { show.perform('squat', SQUAT, LOW); show.weight.set(SQUAT, true); show.weight.grip = 1; /* it's on his back in the picture, too */ } else if (!running()) pose(); // somebody was quicker than the athlete
   home.drive(); running60((dt, took) => { readout?.drawn(performance.now()); if (filming) return; if (body.dataset.view === 'hello') onHome(dt, took); else if (!(panel() && phone())) /* the panel is in front of him there */ show!.tick(dt, took); });
 }
-/** The first visit's opening: the bar drops onto the headline. Scrolling hurries it along, and Escape ends it. */
+/** The first visit's opening: the tracker's points squat in the dark, and the athlete fills in around them. Scrolling hurries it along, and Escape ends it. */
 async function open() {
-  let been = calm || params.has('still') || scrollY > 8 || body.dataset.view !== 'hello'; try { been ||= !!sessionStorage.getItem('opened'); sessionStorage.setItem('opened', '1'); } catch { /* private window */ }
-  if (been || !show) return;
-  show.wait = home.scrolls ? Infinity : 2.9; /* where the page scrolls, he stands until you do */ show.weight.set(SQUAT, true); const o = opening(show, $('title'), $('line')), key = (e: KeyboardEvent) => { if (e.key === 'Escape') o.skip(); };
-  endOpening = o.skip; addEventListener('keydown', key); addEventListener('scroll', o.hurry, { once: true, passive: true });
-  await o.done; endOpening = null; removeEventListener('keydown', key); removeEventListener('scroll', o.hurry); show.wait = 0;
+  const due = window.ARENA.dark && !calm && scrollY <= 8 && body.dataset.view === 'hello'; window.ARENA.dark = false; try { sessionStorage.setItem('opened', '1'); } catch { /* private window */ }
+  if (!due || !show) return;
+  const o = opening(show, seat), key = (e: KeyboardEvent) => { if (e.key === 'Escape') o.skip(); };
+  body.dataset.opens = ''; endOpening = o.skip; addEventListener('keydown', key); addEventListener('scroll', o.hurry, { once: true, passive: true });
+  await o.done; endOpening = null; delete body.dataset.opens; removeEventListener('keydown', key); removeEventListener('scroll', o.hurry);
 }
 /** Keeps what the page opens with, for the next time without internet. Somebody who asked for the big files once also gets the ones that changed, but not on a phone's own connection. */
 async function keepIt() {

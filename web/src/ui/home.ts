@@ -4,7 +4,7 @@ import type { Levels } from '../scene/show';
 import { drop, gatherIn, plates, punch, type Put } from './enter';
 import { BANDS, bandAt, beat, clear, gather, type Beat } from './rep';
 
-declare global { interface Window { /** When the page keeps still: small screens and less motion. Set in index.html, before the first paint. */ GATES: string[] } }
+declare global { interface Window { /** When the page keeps still: small screens and less motion. Set in index.html, before the first paint. */ GATES: string[]; /** Whether the arena in the picture is still dark, because the opening is about to play, and what puts the lights on without it. Set in index.html too. */ ARENA: { dark: boolean; light(): void } } }
 
 const root = document.documentElement, body = document.body;
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T, all = (q: string, from: ParentNode = document) => [...from.querySelectorAll<HTMLElement>(q)];

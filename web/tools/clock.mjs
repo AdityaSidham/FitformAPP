@@ -20,10 +20,10 @@ export async function studio(browser, url, { size = [960, 720], quality = 'high'
   return bend => page.evaluate(b => window.shoot(b), bend);
 }
 
-/** The app. `high` shows it the way a computer with a good graphics card does. */
-export async function app(browser, url, { context = {}, size = [960, 720], search = '', high = true, saved = {} } = {}) {
+/** The app. `high` shows it the way a computer with a good graphics card does. On a `first` visit the clock stops just before the opening. */
+export async function app(browser, url, { context = {}, size = [960, 720], search = '', high = true, saved = {}, first = false } = {}) {
   const page = await browser.newPage(context); page.on('pageerror', e => { console.error(e); process.exitCode = 1; });
-  await page.addInitScript(([[w, h], high, saved]) => {
+  await page.addInitScript(([[w, h], high, saved, first]) => {
     for (const [k, v] of Object.entries(saved)) localStorage.setItem(k, v); if (high) Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 8 });
     const later = setTimeout.bind(window), again = setInterval.bind(window), onDraw = requestAnimationFrame.bind(window), clock = performance.now.bind(performance), zero = Date.now() - clock(), timers = new Map(), draws = new Map(), looks = [], born = new Map();
     let still = false, now = clock(), id = 0, open = 0; const time = () => (still ? now : (now = clock()));
@@ -34,7 +34,7 @@ export async function app(browser, url, { context = {}, size = [960, 720], searc
     window.requestAnimationFrame = f => { draws.set(++id, f); return id; }; window.cancelAnimationFrame = i => { draws.delete(i); };
     const ring = () => { for (let next; (next = [...timers].filter(([, t]) => t.at <= now).sort((a, b) => a[1].at - b[1].at)[0]); ) { const [i, t] = next; if (t.every) t.at = Math.max(t.at + t.every, now - 1000); else timers.delete(i); t.run(); } };
     const draw = () => { const list = [...draws.values()]; draws.clear(); for (const f of list) f(now); };
-    again(() => { if (!still) { time(); ring(); } }, 4); (function live() { onDraw(() => { if (!still) { time(); draw(); } live(); }); })();
+    again(() => { if (!still) { time(); ring(); } }, 4); (function live() { onDraw(() => { still ||= first && document.body?.dataset.opens === ''; if (!still) { time(); draw(); } live(); }); })();
 
     // The camera. It only sends a picture when something is drawn, so until the clock stops it's drawn over and over.
     const film = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = film.getContext('2d'); let last = null; g.fillRect(0, 0, w, h);
@@ -54,12 +54,13 @@ export async function app(browser, url, { context = {}, size = [960, 720], searc
         for (const a of document.getAnimations()) { if (a.timeline !== document.timeline) continue; if (!born.has(a)) { born.set(a, now); a.pause(); } const at = now - born.get(a), end = Number(a.effect.getComputedTiming().endTime); if (at >= end) a.finish(); else a.currentTime = at; }
       },
     });
-  }, [size, high, saved]);
+  }, [size, high, saved, first]);
   await page.goto(`${url}/?test&sharp${search}`); await page.addStyleTag({ content: '#readout { display: none !important; }' });
-  await page.waitForFunction(() => window.home && window.fitform?.(), null, { timeout: 120_000, polling: 100 });
+  const until = async (f, most = 120_000) => { for (const end = Date.now() + most; !(await page.evaluate(f)); ) { if (Date.now() > end) throw new Error(`waited too long for ${f}`); await new Promise(r => setTimeout(r, 60)); } }; // Playwright's own waiting uses the page's clock
+  await until(first ? () => document.body.dataset.opens === '' : () => !!(window.home && window.fitform?.()));
   return {
     page,
-    until: (f, most = 120_000) => page.waitForFunction(f, null, { timeout: most, polling: 100 }),
+    until,
     /** What the camera sees from now on. */
     show: src => page.evaluate(src => window.show_(src), src),
     /** From here on, time only goes by in steps. */

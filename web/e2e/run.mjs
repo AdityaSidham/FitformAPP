@@ -123,24 +123,33 @@ const inOrder = (keys, order) => { let at = -1; return order.find(k => (at = key
 
 const tests = {
   async opening() {
-    const t = await open({ search: '' }), over = () => heard.some(e => e.type === 'open'), squash = () => t.page.evaluate(() => Number(document.getElementById('title').style.getPropertyValue('--squash') || 0));
-    await t.pen(false); await t.until(() => Number(document.getElementById('title').style.getPropertyValue('--squash')) > 0.3); check('opening: the bar lands on the headline, and the letters give', true, `${Math.round((await squash()) * 100)}% flatter`);
-    check('opening: you can already press everything', await t.page.isVisible('#to-build') && await t.page.isEnabled('#to-build')); await t.until(over, null, 20000); check('opening: the letters are upright again when it ends', Math.abs(await squash()) < 0.02);
-    await t.page.reload(); await t.until(over); check('opening: plays once a visit', (await squash()) === 0);
-    const again = async () => { await t.page.evaluate(() => sessionStorage.clear()); await t.page.reload(); await t.pen(false); await t.until(() => Number(document.getElementById('title').style.getPropertyValue('--squash')) > 0.3); return Date.now(); };
-    let from = await again(); await t.page.keyboard.press('Escape'); await t.until(over, null, 5000); const skipped = Date.now() - from; from = await again(); await t.page.mouse.move(400, 400); await t.page.mouse.wheel(0, 400); await t.until(over, null, 8000); const hurried = Date.now() - from;
-    check('opening: Escape skips it, and scrolling hurries it', skipped < 1500 && hurried < 2500 && (await t.page.evaluate(() => scrollY)) > 300, `${skipped} and ${hurried} ms`);
-    await clean('opening', t); await t.browser.close();
-    // The flattest letters are also the widest, so that's when a line could break. And the bar has to come from above, not hang in the air first.
-    const f = await open({ search: '?still&test' }); await f.ready(); const broken = [];
-    for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [667, 375], [1024, 768], [1280, 760], [1920, 1080]]) {
-      await f.page.setViewportSize({ width, height }); await f.page.waitForTimeout(300);
-      const got = await f.page.evaluate(() => { const h = document.getElementById('title'), l = [...h.querySelectorAll('.line')], lines = () => Math.round(h.offsetHeight / parseFloat(getComputedStyle(h).lineHeight)), was = lines(); h.style.setProperty('--squash', '0.8'); const now = lines(), right = Math.max(...l.map(x => { const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect().right; })); h.style.removeProperty('--squash'); return { was, now, over: Math.round(right - innerWidth) }; });
-      if (got.now !== got.was || got.over > 0) broken.push(`${width} by ${height}: ${got.was} lines, then ${got.now}, ${got.over} px past the edge`);
-    }
-    check('opening: the flat headline keeps its lines and stays on the screen', !broken.length, broken.join('; ') || 'seven sizes'); await f.browser.close();
-    const m = await open({ search: '', context: small, init: () => { window.high = []; document.addEventListener('coach', e => { if (e.detail.type === 'bar') high.push(e.detail.y); }); } }); await m.pen(false); await m.until(() => Number(document.getElementById('title').style.getPropertyValue('--squash')) > 0.3, null, 20000);
-    const first = await m.page.evaluate(() => high[0]); check('opening on a phone: the bar comes from above the screen', first < 0, `it starts at ${Math.round(first)} px`); await clean('opening on a phone', m); await m.browser.close();
+    // What's on the stage in every picture, from the first one on.
+    const watch = () => { window.film = []; (function look() { const s = window.fitform?.(), on = document.body?.dataset.drawn !== undefined; if (s && on) film.push({ at: performance.now(), risen: s.risen, points: s.dots.group.visible, lamps: s.stage.key.intensity, sign: s.stage.hall.words, held: s.weight.grip === 1, over: heard.some(e => e.type === 'open') }); requestAnimationFrame(look); })(); };
+    const start = more => open({ search: '?test', init: watch, ...more }), over = () => heard.some(e => e.type === 'open'), filmed = t => t.page.evaluate(() => film.map(f => ({ ...f, risen: Math.min(f.risen, 99) }))), picture = t => t.page.evaluate(() => [...document.querySelectorAll('#still img')].at(-1).currentSrc.split('/').pop());
+    const plays = async (name, t, dark) => {
+      const first = await picture(t); await t.pen(false); await t.until(() => film.length > 3); check(`${name}: you can already press everything`, await t.page.isVisible('#to-build') && await t.page.isEnabled('#to-build')); await t.until(over, null, 20000); await t.page.waitForTimeout(300); const film = await filmed(t), [begin] = film, end = film.at(-1), run = film.filter(f => !f.over);
+      check(`${name}: starts in a dark, empty arena, and so does the picture before it`, begin.risen < 0 && begin.lamps < 20 && begin.sign === '' && run.every(f => f.held) && first.startsWith(dark), JSON.stringify({ ...begin, first }));
+      const points = run.filter(f => f.points && f.risen < 0).length, back = run.filter((f, i) => i && f.risen < run[i - 1].risen).length, some = run.filter(f => f.risen > 0 && f.risen < 1.8).length; check(`${name}: the points come first, then he fills in from the feet up`, points > 5 && some > 5 && !back, `${points} pictures with only the points, ${some} of him filling in`);
+      check(`${name}: ends with him in the light, under a sign that says who he is`, end.risen === 99 && !end.points && end.lamps > 170 && end.sign === 'Your double', JSON.stringify(end)); const long = run.at(-1).at - begin.at; check(`${name}: takes two and a half seconds`, long > 2200 && long < 3300, `${Math.round(long)} ms`);
+    };
+    const t = await start(); await plays('opening', t, 'arena-dark');
+    await t.page.reload(); await t.until(() => film.length > 8); const again = await filmed(t); check('opening: plays once a visit, and after that he stands there from the first picture on', again.every(f => f.risen === 99 && f.lamps > 170 && f.held) && (await picture(t)).startsWith('arena-man-bar'), await picture(t));
+    const anew = async () => { await t.page.evaluate(() => sessionStorage.clear()); await t.page.reload(); await t.pen(false); await t.until(() => film.length > 3); return Date.now(); };
+    await anew(); await t.until(() => film.at(-1).points); await t.page.click('#to-build'); await t.page.waitForTimeout(400); const cut = (await filmed(t)).at(-1); check('opening: a button works in the middle of it, and the next screen shows the whole athlete in the light', cut.risen === 99 && cut.lamps > 170 && !cut.points && await t.page.isVisible('#next'), JSON.stringify(cut));
+    let from = await anew(); await t.page.keyboard.press('Escape'); await t.until(over, null, 5000); const skipped = Date.now() - from; from = await anew(); await t.page.mouse.move(400, 400); await t.page.mouse.wheel(0, 400); await t.until(over, null, 8000); const hurried = Date.now() - from, down = await t.page.evaluate(() => scrollY);
+    check('opening: Escape skips it, and scrolling hurries it', skipped < 1000 && hurried < 1500 && down > 300, `${skipped} and ${hurried} ms`); await clean('opening', t); await t.browser.close();
+    const m = await start({ context: small }); await plays('opening on a phone', m, 'arena-tall-dark'); await clean('opening on a phone', m); await m.browser.close();
+
+    // Nobody looks at an empty arena for long. The rest of the app comes late here.
+    const slow = { before: page => page.route(/\/assets\/app-[^/]*\.js/, async r => { await new Promise(done => setTimeout(done, 9000)); await r.continue().catch(() => {}); }) }, soon = 3000, late = 5600;
+    await Promise.all([
+      (async () => { const s = await start({ ...slow, init: `localStorage.setItem('athlete', 'woman'); (${watch})();` }); await s.page.waitForTimeout(soon); const before = await picture(s); await s.page.waitForTimeout(late - soon); const after = await picture(s), seen = await s.page.evaluate(() => getComputedStyle([...document.querySelectorAll('#still img')].at(-1)).opacity); check('opening: if the 3D takes longer than four seconds, the athlete comes without it', before.startsWith('arena-dark') && after.startsWith('arena-woman-bar') && seen === '1', `${before}, then ${after}`); await s.pen(false); await s.until(over, null, 30000); check('opening: and it stays away then', (await filmed(s)).every(f => f.risen === 99)); await clean('opening, slow', s); await s.browser.close(); })(),
+      (async () => { const f = await start({ args: ['--disable-3d-apis'], quiet: /WebGL/ }); await f.ready(); await f.page.waitForTimeout(1200); check('opening: without 3D the athlete is in the picture', (await picture(f)).startsWith('arena-man-bar'), await picture(f)); await clean('opening, no 3D', f); await f.browser.close(); })(),
+    ]);
+    // A tab in the background draws nothing, and the app isn't loaded before you come. This one is on its own, because it has to be quick then.
+    const away = () => { const draw = requestAnimationFrame.bind(window), later = []; let gone = true; window.requestAnimationFrame = f => (gone ? later.push(f) : draw(f)); Object.defineProperty(document, 'hidden', { get: () => gone }); window.come = () => { gone = false; for (const f of later.splice(0)) draw(f); document.dispatchEvent(new Event('visibilitychange')); }; };
+    const s = await start({ init: `(${away})(); (${watch})();` }); await s.page.waitForTimeout(late); const before = await picture(s); check('opening: a tab in the background waits for you with it', before.startsWith('arena-dark'), before);
+    await s.page.evaluate(() => come()); await s.pen(false); await s.until(over, null, 30000); const film = await filmed(s); check('opening: and plays it when you come', film[0].risen < 0 && film.filter(f => f.points && f.risen < 0).length > 5, JSON.stringify(film[0])); await s.browser.close();
   },
 
   async builder() {
@@ -948,7 +957,7 @@ const tests = {
 /** The demo workout from start to end. */
 async function workout(name, options, short = false, also) {
   const t = await open(options); await t.ready();
-  if (options.context?.reducedMotion) check(`${name}: goes straight to the first screen`, await t.page.evaluate(() => heard[0].type === 'open' && heard[0].at < 60000 && !document.getElementById('title').style.getPropertyValue('--squash')));
+  if (options.context?.reducedMotion) check(`${name}: goes straight to the first screen`, await t.page.evaluate(() => heard[0].type === 'open' && heard[0].at < 60000 && !ARENA.dark));
   await t.page.evaluate(() => { window.calls = []; document.addEventListener('coach', e => { if (e.detail.type === 'rep') setTimeout(() => calls.push([...document.querySelectorAll('#calls li')].map(l => (l.dataset.call ?? 'dark')).join(' ')), 40); }); });
   await t.page.click('#to-demo'); await also?.(t);
   await t.until(() => heard.some(e => e.type === 'rep' && e.faults.includes('shallow'))); await t.page.waitForTimeout(250);

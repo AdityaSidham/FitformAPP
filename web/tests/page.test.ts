@@ -33,15 +33,16 @@ describe('words', () => {
 describe('pictures', () => {
   const all = [...tags('img', html), ...tags('source', html)];
   test('exist', () => { const files = all.flatMap(a => (a.src ?? a.srcset ?? '').split(',').map(s => s.trim().split(' ')[0])).filter(Boolean); expect(files.length).toBeGreaterThan(30); expect(files.filter(f => !f.startsWith('/') || !existsSync(`${root}public${f}`))).toEqual([]); });
-  test('match the athlete who takes their place: man or woman, and with the bar unless the opening is about to bring it', () => {
-    const code = /<script>(try \{ const who[\s\S]*?)<\/script>/.exec(html)?.[1] ?? ''; expect(code).not.toBe('');
+  test('start with what the stage starts with: a dark arena if the opening is about to play, and otherwise the athlete, man or woman', () => {
+    const code = /<script>\s*(\/\/ The first visit[\s\S]*?)<\/script>/.exec(html)?.[1] ?? ''; expect(code).not.toBe('');
     const shown = (kept: Record<string, string>, session: Record<string, string>, calm = false, search = '') => {
       const box = (v: Record<string, string>) => ({ getItem: (k: string) => v[k] ?? null }), parts = [...tags('source', html), ...tags('img', html)].slice(0, 2).map(a => ({ a, hasAttribute: (k: string) => k in a, getAttribute: (k: string) => a[k], setAttribute: (k: string, v: string) => { a[k] = v; } }));
-      new Function('localStorage', 'sessionStorage', 'matchMedia', 'location', 'document', code)(box(kept), box(session), () => ({ matches: calm }), { search }, { querySelectorAll: () => parts }); return parts.map(p => p.a.srcset ?? p.a.src);
+      const window = { localStorage: box(kept), sessionStorage: box(session) } as { ARENA?: { dark: boolean } }; new Function('window', 'matchMedia', 'location', 'document', 'setTimeout', code)(window, () => ({ matches: calm }), { search }, { getElementById: () => ({ firstElementChild: { children: parts } }) }, () => 0);
+      return [window.ARENA?.dark, ...parts.map(p => p.a.srcset ?? p.a.src)];
     };
-    const files = [shown({}, {}), shown({ athlete: 'woman' }, {}), shown({}, { opened: '1' }), shown({ athlete: 'woman' }, { opened: '1' }), shown({}, {}, true), shown({}, {}, false, '?still&test')];
-    expect(files).toEqual([['tall-man', 'man'], ['tall-woman', 'woman'], ['tall-man-bar', 'man-bar'], ['tall-woman-bar', 'woman-bar'], ['tall-man-bar', 'man-bar'], ['tall-man-bar', 'man-bar']].map(l => l.map(n => `/home/arena-${n}.webp`)));
-    expect(files.flat().filter(f => !existsSync(`${root}public${f}`))).toEqual([]);
+    const seen = [shown({}, {}), shown({ athlete: 'woman' }, {}), shown({}, { opened: '1' }), shown({ athlete: 'woman' }, { opened: '1' }), shown({}, {}, true), shown({}, {}, false, '?still&test')];
+    expect(seen).toEqual([[true, 'tall-dark', 'dark'], [true, 'tall-dark', 'dark'], [false, 'tall-man-bar', 'man-bar'], [false, 'tall-woman-bar', 'woman-bar'], [false, 'tall-man-bar', 'man-bar'], [false, 'tall-man-bar', 'man-bar']].map(([dark, ...l]) => [dark, ...l.map(n => `/home/arena-${n}.webp`)]));
+    expect(seen.flatMap(([, ...files]) => files as string[]).filter(f => !existsSync(`${root}public${f}`))).toEqual([]);
   });
   test('are as big as the page says, so nothing jumps when they arrive', () => {
     const size = (file: string) => { const b = readFileSync(file), kind = b.toString('latin1', 12, 16); if (kind === 'VP8X') return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1]; if (kind === 'VP8L') { const v = b.readUInt32LE(21); return [(v & 0x3fff) + 1, ((v >> 14) & 0x3fff) + 1]; } return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]; };
