@@ -150,7 +150,7 @@ export class Show {
   /** Changes who's on stage, once the stage is ready for them. Whoever was asked for last comes. */
   async cast(build: Build, ready?: Promise<void>) {
     this.asked = build; if (this.hero?.build === build) return;
-    const next = await Athlete.make({ build, small: this.stage.quality === 'low' }); await (ready ?? this.stage.warm()); // their pictures go to the graphics card while the one before still stands there
+    const next = await Athlete.make({ build, small: this.stage.quality === 'low' }); next.plain = this.stage.tiny; await (ready ?? this.stage.warm()); // their pictures go to the graphics card while the one before still stands there
     if (this.asked !== build || this.hero?.build === build) return;
     if (this.hero) this.stage.floor.remove(this.hero.group);
     if (this.ghost) { this.stage.floor.remove(this.ghost.group); this.ghost = null; } this.guided = null; this.loading = null;
@@ -224,7 +224,7 @@ export class Show {
   private loading: Promise<void> | null = null;
   private summon(): Promise<void> {
     const { build } = this.hero;
-    return (this.loading ??= Athlete.make({ build, ghost: true }).then(g => { if (this.hero.build !== build) return; this.ghost = g; g.show = 0; this.stage.floor.add(g.group); }).catch(e => { this.loading = null; throw e; }));
+    return (this.loading ??= Athlete.make({ build, ghost: true }).then(g => { if (this.hero.build !== build) return; this.ghost = g; g.plain = this.stage.tiny; g.show = 0; this.stage.floor.add(g.group); }).catch(e => { this.loading = null; throw e; }));
   }
   /** Everything the blue body needs, ready before it's first shown. */
   async prepare() {
@@ -283,7 +283,7 @@ export class Show {
       this.dress(dt, copyPosture(this.now));
     }
     if (this.script && !this.script(dt)) this.script = null;
-    this.stage.draw(dt, took, quick);
+    this.hero.plain = this.stage.tiny; if (this.ghost) this.ghost.plain = this.stage.tiny; this.stage.draw(dt, took, quick);
   }
   /** The bar lies on the platform, waiting for somebody. */
   private vacate(dt: number) {

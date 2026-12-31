@@ -59,9 +59,11 @@ body[data-view='hello'][data-over='dark'] .top { background: var(--rubber); }
 [data-scrolls] .beat:not([data-beat='0']) .say { font-size: var(--say); line-height: 0.88; margin-top: 0; min-height: 0; display: block; }
 [data-scrolls] .beat:not([data-beat='0']) p { font-size: 24px; margin-top: 18px; } [data-scrolls] .beat:not([data-beat='0']) .note { font-size: 17px; }
 [data-scrolls] .beat:not([data-beat='0']) .go { font-size: 21px; padding: 19px 28px 20px; } [data-scrolls] .beat:not([data-beat='0']) .go-row { margin-top: 26px; }
-.say .line > span { display: inline-block; will-change: auto; }
-/* The two words that go down with the athlete come up out of the line, behind an edge with room for the tails of letters. */
-[data-scrolls] .mask { clip-path: inset(-0.4em -0.4em 0); font-size: var(--say); } [data-scrolls] .mask .say { padding-bottom: 0.1em; margin-bottom: -0.1em; } [data-scrolls] [data-enter='rise'] { transform: translateY(calc((1 - var(--k, 1)) * 112%)); }
+.say .line > span { display: inline-block; }
+/* Whatever moves with the scroll has a layer of its own. The browser then only puts it somewhere else, and doesn't paint it again for every picture. */
+[data-scrolls] :is(.beat, .levels) { will-change: opacity; } [data-scrolls] :is(.ride, .under, .to-go, .level, .track, .reps span, [data-enter='rise']) { will-change: transform; } [data-scrolls] .say .line > span { will-change: transform, opacity; }
+/* The two words that go down with the athlete come up out of the line, behind an edge with room for the letters and their shadow. That room is inside the box, because Safari cuts a layer there. */
+[data-scrolls] .mask { clip-path: inset(0); padding: 0.4em 0.4em 0; margin: -0.4em -0.4em 0; font-size: var(--say); } [data-scrolls] .mask .say { padding-bottom: 0.1em; margin-bottom: -0.1em; } [data-scrolls] [data-enter='rise'] { transform: translateY(calc((1 - var(--k, 1)) * 112%)); }
 [data-scrolls] [data-beat='5'] .lit { opacity: 0.16; transition: opacity 0.3s; } [data-scrolls] :is([data-lit='1'], [data-lit='2'], [data-lit='3']) .lit:nth-child(1), [data-scrolls] :is([data-lit='2'], [data-lit='3']) .line .lit:nth-child(2), [data-scrolls] [data-lit='3'] .lit { opacity: 1; }
 [data-scrolls] [data-beat='5'] .line.lit { opacity: 0.16; } [data-scrolls] [data-lit='3'] .line.lit { opacity: 1; }
 [data-scrolls] [data-beat='5'] :is(.go-row, .note) { opacity: 0; transition: opacity 0.4s 0.15s; } [data-scrolls] [data-lit='3'] :is(.go-row, .note) { opacity: 1; }

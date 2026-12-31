@@ -607,7 +607,7 @@ function rest() {
   tracking?.pause();
   const s = session!, set = shownSet, { exercise, sets } = s.current, next = s.set < sets ? `Set ${s.set + 1} of ${sets} is next` : `${EXERCISES[s.plan[s.block + 1]?.exercise ?? exercise].name} is next`, did = EXERCISES[exercise].timed ? `Held for ${set?.reps ?? 0} seconds` : set ? `${plural(set.reps, 'rep')} counted${set.notCounted ? `, ${set.notCounted} didn’t` : ''}` : 'No reps counted';
   body.dataset.phase = 'rest'; body.dataset.big = 'athlete'; wrong(null); fix = null; bid();
-  $('what').replaceChildren('Rest', Object.assign(document.createElement('small'), { textContent: `${set.timed ? `Held for ${set.reps} seconds` : `${plural(set.reps, 'rep')} counted${set.notCounted ? `, ${set.notCounted} didn’t` : ''}`}. ${next}.` }));
+  $('what').replaceChildren('Rest', Object.assign(document.createElement('small'), { textContent: `${did}. ${next}.` }));
   show?.stage.judge(null); $('check').hidden = true; raised.reset(); hint('Or hold one hand up for two seconds.'); heavier();
   const top = set && worth(set), has = set && top && again(set, top.rep); $('replay').hidden = !has; replayed = !!has && !!top!.why && isFault(top!.why); $('live-replay').append($('replay'));
   if (has) $('replay-title').replaceChildren(...(top!.why ? [`Rep ${top!.rep + 1} in slow motion: `, Object.assign(document.createElement('em'), { textContent: REASONS[top!.why][0].toLowerCase() })] : has.next !== null ? [`Rep ${top!.rep + 1}, next to your best in blue: rep\u00a0${has.next + 1}`] : [`Rep ${top!.rep + 1} in slow motion${top!.next === null ? ': your fullest one' : ''}`]));
@@ -780,13 +780,15 @@ coach(mode); been();
 /* Setting the stage */
 
 /** Runs all that moves, once a picture. */
-const play = (f: (dt: number, took: number, quick: boolean) => void, most = 0.1) => { let was = performance.now(); eachFrame(now => { const quick = body.dataset.view === 'hello' && home.moves && !!show?.stage.quick; if (!due(now - was, quick)) return; const took = (now - was) / 1000, dt = Math.min(most, took); was = now; feed?.(now); f(dt, took, quick); if ((session || free) && !body.dataset.held) numbers(Math.min(dt, 0.04), dt); if (panel()) see!.draw(now / 1000, calm); }); };
+const play = (f: (dt: number, took: number, quick: boolean) => void, most = 0.1) => { let was = performance.now(); eachFrame(now => { const quick = body.dataset.view === 'hello' && home.moves && !!show?.stage.quick, finger = quality === 'low' && !home.scrolls && scrolling(); if (!due(now - was, quick, finger)) return; const took = (now - was) / 1000, dt = Math.min(most, took); was = now; feed?.(now); f(dt, finger ? took / 2 : took, quick); if ((session || free) && !body.dataset.held) numbers(Math.min(dt, 0.04), dt); if (panel()) see!.draw(now / 1000, calm); }); };
+/** Whether somebody is scrolling the home page, or was just now. */
+const scrolling = () => body.dataset.view === 'hello' && performance.now() - scrolled < 300; let scrolled = -Infinity; addEventListener('scroll', () => { scrolled = performance.now(); }, { passive: true });
 /** Puts the athlete on the platform. Without 3D, everything else still works. */
 async function raise() {
   room('hall', true); builder.enter('hall');
   try { show = await Show.make(stageEl.querySelector('canvas')!, cast, calm, quality, params.has('sharp'), 'hall'); }
   catch (e) { console.warn('stage:', e); window.ARENA.light(); body.dataset.flat = ''; body.dataset.big = 'camera'; home.flat(); play(() => {}); return; }
-  show.onReplay = k => { scrub.value = String(Math.round(k * 1000)); track(k); }; follow = new Follow(show);
+  show.stage.busy = scrolling; show.onReplay = k => { scrub.value = String(Math.round(k * 1000)); track(k); }; follow = new Follow(show);
   show.room(body.dataset.room as Room, true); fit(); aim(true);
   if (body.dataset.view === 'hello') { show.perform('squat', SQUAT, LOW); show.weight.set(SQUAT, true); show.weight.grip = 1; /* it's on his back in the picture, too */ } else if (!running()) pose(); // somebody was quicker than the athlete
   home.drive(); play((dt, took, quick) => { readout?.drawn(performance.now()); if (filming) return; if (body.dataset.view === 'hello') onHome(dt, took, quick); else if (!(panel() && phone())) /* the panel is in front of him there */ show!.tick(dt, took); });
@@ -808,6 +810,6 @@ const idle = (f: () => void) => { if ('requestIdleCallback' in window) requestId
 const up = raise(); if (params.has('see')) void sees(true);
 void up.then(open).then(() => {
   tell({ type: 'open' });
-  idle(async () => { await show?.prepare(); for (const r of ['hall', 'studio'] as Room[]) await show?.stage.prepare(r); await keepIt(); }); // the blue body, then the other room, so nothing has to wait for them
+  idle(async () => { await show?.prepare(); for (const r of ['hall', 'studio'] as Room[]) await show?.stage.prepare(r); await keepIt(); }); // the blue body, who's in the middle of the page's story, and then the other room once nobody scrolls, so nothing has to wait for them
   if (params.has('demo')) void begin(params.get('demo') === 'free' ? 'free' : 'workout', true);
 });

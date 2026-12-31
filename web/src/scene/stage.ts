@@ -32,17 +32,18 @@ function canvas(size: number, draw: (x: CanvasRenderingContext2D, s: number) => 
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.minFilter = LinearFilter; t.generateMipmaps = false;
   return t;
 }
-/** Blurs a picture by drawing it over itself, a little moved each time. Safari has no blur of its own here. */
-function soften(x: CanvasRenderingContext2D, by: number) {
+/** Blurs a picture by drawing it over itself, a little moved each time. Safari has no blur of its own here. Each time takes a few milliseconds without a graphics card, so the page gets its turn after every fourth. */
+async function soften(x: CanvasRenderingContext2D, by: number, turn: () => Promise<void>) {
   const from = Object.assign(document.createElement('canvas'), { width: x.canvas.width, height: x.canvas.height }); from.getContext('2d')!.drawImage(x.canvas, 0, 0);
-  for (let i = 0; i < 28; i++) { const a = i * 2.4, r = by * Math.sqrt(i / 28); x.globalAlpha = 1 / (i + 1); x.drawImage(from, Math.cos(a) * r, Math.sin(a) * r); }
+  for (let i = 0; i < 28; i++) { if (i % 4 === 0) await turn(); const a = i * 2.4, r = by * Math.sqrt(i / 28); x.globalAlpha = 1 / (i + 1); x.drawImage(from, Math.cos(a) * r, Math.sin(a) * r); }
   x.globalAlpha = 1;
 }
-/** What the key light shines through: a soft round lamp in the hall, tall windows in the studio. */
-const GOBO = {
-  hall: () => canvas(256, (x, s) => { const g = x.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); g.addColorStop(0, '#fff'); g.addColorStop(0.42, '#eee'); g.addColorStop(0.75, '#555'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, s, s); }),
-  studio: () => canvas(1024, (x, s) => { x.fillStyle = '#000'; x.fillRect(0, 0, s, s); x.fillStyle = '#fff'; for (const pane of panes(beam)) { x.beginPath(); for (const [u, v] of pane) x.lineTo(u * s, (1 - v) * s); x.fill(); } soften(x, 6); }),
-};
+/** What the key light shines through: a soft round lamp in the hall, and tall windows in the studio. */
+const lamp = () => canvas(256, (x, s) => { const g = x.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); g.addColorStop(0, '#fff'); g.addColorStop(0.42, '#eee'); g.addColorStop(0.75, '#555'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, s, s); });
+async function windows(turn: () => Promise<void>) {
+  const t = canvas(1024, (x, s) => { x.fillStyle = '#000'; x.fillRect(0, 0, s, s); x.fillStyle = '#fff'; for (const pane of panes(beam)) { x.beginPath(); for (const [u, v] of pane) x.lineTo(u * s, (1 - v) * s); x.fill(); } });
+  await soften((t.image as HTMLCanvasElement).getContext('2d')!, 6, turn); fresh.push(t); return t;
+}
 
 export class Stage {
   readonly scene = new Scene();
@@ -62,10 +63,10 @@ export class Stage {
   private key = new SpotLight('#fff', 1, 0, 0.42, 0.6, 1.6);
   private rims = [new DirectionalLight(), new DirectionalLight()];
   private sky = new HemisphereLight('#f3f8ff', '#8d8a84', 1);
-  private gobo: Partial<Record<Room, Texture>> = {}; private env: Partial<Record<Room, Texture>> = {};
+  private gobo: Partial<Record<Room, Texture>> = { hall: lamp() }; private env: Partial<Record<Room, Texture>> = {};
   private dust: Points; private lamps: Mesh[] = []; private lit = false; private board = new Group();
   /** Pixels drawn for each point on the page. It moves up and down to keep the picture smooth. */
-  private ratio = 1; private pace = new Pace();
+  private ratio = 1; private pace = new Pace(); private known = remembered.get(); private told = 0;
   /** The most it can go up to here, and what the canvas needs room for. */
   private top = 1; private most = 1;
   /** The canvas's size in pixels, and what's drawn on. */
@@ -100,19 +101,27 @@ export class Stage {
   private arrive(room: Room, p: Place) {
     this.scene.add(p.group);
     this.arriving[room] = (async () => {
-      if (room === 'hall') { await frame(); this.env.hall = await this.reflections(); this.lamp = null; this.settle(); }
-      await p.ready; await this.warm(); if (room === 'studio') await this.look();
+      if (room === 'hall') { await this.rest(); this.env.hall = await this.reflections(); await this.rest(); this.lamp = null; this.settle(); }
+      await p.ready; if (room === 'studio') this.gobo.studio = await windows(this.turn); await this.warm(room === 'studio' ? this.turn : this.rest); if (room === 'studio') await this.look();
     })();
     return p;
   }
-  /** Gets a room ready, light and all, so that entering it never waits. */
-  async prepare(room: Room) { this.place(room); await this.arriving[room]; }
+  /** Gets a room ready, light and all, so that entering it never waits. The studio waits until nothing moves. */
+  async prepare(room: Room) { if (!this.places[room]) while (this.busy()) await frame(); this.place(room); await this.arriving[room]; }
+  /** Whether something moves on the page that more work would hold up. */
+  busy = () => false;
+  /** Whether something was prepared since the last picture. Then the time it took says nothing about the drawing. */
+  private worked = false;
+  /** After each bit of work: waits for the next picture. */
+  private rest = async () => { this.worked = true; await frame(); };
+  /** The same for what can wait: it goes on once nothing moves any more. */
+  private turn = async () => { await this.rest(); while (this.busy()) await frame(); };
   /** Takes in the studio from where the athlete stands, so they and the weight reflect the room they're in. */
   private async look() {
     const { renderer, scene, camera, mirror } = this, nowhere = new WebGLRenderTarget(1, 1); // a picture that isn't for the screen has shaders of its own
-    await this.inside(() => { renderer.setRenderTarget(nowhere); const ready = renderer.compileAsync(this.places.studio!.group, camera, scene); renderer.setRenderTarget(null); return ready; }); await this.ask();
-    for (const one of [...this.places.studio!.group.children]) { await frame(); this.inside(() => { this.unseen(one, nowhere); }); }
-    await this.through(); nowhere.dispose();
+    await this.inside(() => { renderer.setRenderTarget(nowhere); const ready = renderer.compileAsync(this.places.studio!.group, camera, scene); renderer.setRenderTarget(null); return ready; }); await this.ask(this.turn);
+    for (const one of [...this.places.studio!.group.children]) { await this.turn(); this.inside(() => { this.unseen(one, nowhere); }); }
+    await this.through(); await this.turn(); nowhere.dispose();
     this.env.studio = this.inside(() => mirror.fromScene(scene, 0, 0.1, 40, { position: new Vector3(0, 1.2, 0) }).texture); mirror.dispose();
   }
   /** Does something while there's only the studio, whatever is on screen. */
@@ -214,7 +223,7 @@ export class Stage {
   private light(room: Room, k: number) {
     const l = LIGHT[room], key = this.key;
     if (this.lamp !== room) {
-      this.lamp = room; this.gobo[room] ??= GOBO[room](); this.scene.environment = this.env[room] ?? this.env.hall ?? null; key.map = this.gobo[room]!; key.position.copy(l.from); key.target.position.copy(l.to); key.color.set(l.colour);
+      this.lamp = room; this.scene.environment = this.env[room] ?? this.env.hall ?? null; key.map = this.gobo[room]!; key.position.copy(l.from); key.target.position.copy(l.to); key.color.set(l.colour);
       key.angle = l.angle; key.penumbra = l.soft; key.decay = l.fade; key.shadow.radius = l.blur; key.shadow.camera.near = l.near; key.shadow.camera.far = l.far; key.shadow.camera.updateProjectionMatrix(); DEPTH.value = (l.near * l.far) / (l.far - l.near);
       this.rims.forEach(r => r.color.set(l.rimColour));
     }
@@ -230,8 +239,8 @@ export class Stage {
   /** Fits the picture to its place on the page. */
   resize(w: number, h: number) {
     if (this.page) { this.page = { x: w, y: h }; return; }
-    const moved = this.box.x !== w || this.box.y !== h; this.top = this.sharp ? devicePixelRatio : Math.min(devicePixelRatio, 2, Math.sqrt(MOST / (w * h))); this.box.set(w, h); this.camera.aspect = w / h;
-    this.ratio = this.most = this.sharp ? this.top : this.pace.fit(Math.min(this.top, Math.sqrt(FIRST / (w * h))), this.top);
+    const moved = this.box.x !== w || this.box.y !== h, { first, top } = startWith({ x: w, y: h }, devicePixelRatio, this.quality === 'low'); this.top = this.sharp ? devicePixelRatio : top; this.box.set(w, h); this.camera.aspect = w / h;
+    this.ratio = this.most = this.sharp ? this.top : this.pace.fit(first, top, this.known && Math.sqrt(this.known / (w * h)));
     if (!this.clock || this.sharp) this.grow(); else this.fit();
     if (this.clock && moved) this.draw(0);
     void this.refit();
@@ -261,25 +270,25 @@ export class Stage {
   /** Gives the canvas the size that's just right. */
   private grow() { const { x, y } = canvasFor(this.box, this.most); if (x !== this.has.x || y !== this.has.y) { this.has.set(x, y); this.renderer.setSize(x, y, false); } this.fit(); }
 
-  /** Gets everything ready to draw while the page stays responsive: the shaders beside the page, and the rest in small steps, a few milliseconds a frame. */
-  async warm() {
+  /** Gets everything ready to draw while the page stays responsive: the shaders beside the page, and the rest in small steps, a few milliseconds each time it's its `turn`. */
+  async warm(turn = this.rest) {
     const hidden: Object3D[] = []; this.scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } }); const ready = this.renderer.compileAsync(this.scene, this.camera); hidden.forEach(o => { o.visible = false; });
-    const pictures = async () => { for (let t; (t = fresh.shift()); ) { this.renderer.initTexture(t); await frame(); } };
-    await pictures(); await ready; await this.ask(); let from = performance.now(); const pause = async () => { if (performance.now() - from > 5) { await frame(); from = performance.now(); } };
+    const pictures = async () => { for (let t; (t = fresh.shift()); ) { this.renderer.initTexture(t); await this.through(); await turn(); } }; // one after the other: the page would have to wait if the one before weren't done
+    await turn(); await pictures(); await ready; await this.ask(turn); let from = performance.now(); const pause = async () => { if (performance.now() - from > 5) { await turn(); from = performance.now(); } };
     const things: Object3D[] = []; this.scene.traverse(o => { if (((o as Mesh).isMesh || (o as Points).isPoints) && !this.given.has(o)) { this.given.add(o); things.push(o); } });
     const nowhere = Object.assign(new WebGLRenderTarget(1, 1, { colorSpace: SRGBColorSpace }), { isXRRenderTarget: true }); // this makes it use the screen's own shaders
     for (const one of things) { await pictures(); this.unseen(one, nowhere); await pause(); }
     nowhere.dispose();
   }
   /** Asks the graphics card about every shader. The first question about one waits for everything given to the card before it, so it's not left for the middle of a drawing. */
-  private async ask() {
+  private async ask(turn = this.rest) {
     await this.through(); let from = performance.now();
-    for (const p of [...(this.renderer.info.programs ?? [])]) { p.getUniforms(); p.getAttributes(); if (performance.now() - from > 5) { await frame(); from = performance.now(); } }
+    for (const p of [...(this.renderer.info.programs ?? [])]) { p.getUniforms(); p.getAttributes(); if (performance.now() - from > 5) { await turn(); from = performance.now(); } }
   }
   /** Waits until the graphics card is through with what it was given. Asking it anything before that would hold up the page. Somebody waits for the first picture, so that one doesn't wait for long. */
   private async through(most = this.clock ? 2000 : 150) {
     const gl = this.renderer.getContext() as WebGL2RenderingContext, sign = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), until = performance.now() + most; gl.flush();
-    do await frame(); while (sign && performance.now() < until && gl.getSyncParameter(sign, gl.SYNC_STATUS) === gl.UNSIGNALED);
+    do await this.rest(); while (sign && performance.now() < until && gl.getSyncParameter(sign, gl.SYNC_STATUS) === gl.UNSIGNALED);
     gl.deleteSync(sign);
   }
   /** What the graphics card already has. */
@@ -319,9 +328,13 @@ export class Stage {
     this.pulled = spring(this.pulled, this.hung ? 0 : 1, 4, k); this.board.visible = this.lit && this.room === 'hall' && this.pulled < 0.9;
     this.board.position.set(-Math.sin(a) * BACK, HANG + this.pulled * 2.5, -Math.cos(a) * BACK); this.board.rotation.y = a;
     this.camera.near = closest(v.far); this.camera.setViewOffset(size.x, size.y, -v.aside * size.x, v.up * size.y, size.x, size.y);
-    const next = this.sharp || this.page ? null : this.pace.beat(took, quick); if (next !== null && Math.abs(next - this.ratio) > 0.01) { if (next > this.ratio) this.most = this.top; this.ratio = next; this.fit(); void this.refit(); }
+    const next = this.sharp || this.page ? null : this.pace.beat(this.worked ? 0 : took, quick); this.worked = false; if (this.pace.proven !== this.told) this.learn(); if (next !== null && Math.abs(next - this.ratio) > 0.01) { if (next > this.ratio) this.most = this.top; this.ratio = next; this.fit(); void this.refit(); }
     this.renderer.render(this.scene, this.camera);
   }
+  /** Remembers what this device can do. As sharp as this window gets is no limit, a bigger one may have shown more. */
+  private learn() { const at = (this.told = this.pace.proven), n = at * at * this.box.x * this.box.y; this.known = at < this.top ? n : Math.max(n, this.known ?? 0); remembered.set(this.known); }
+  /** Whether pictures are as small as on a phone. A video to share never is. */
+  get tiny() { return this.quality === 'low' && Math.min(this.box.x, this.box.y) <= 500; }
   /** How many pixels each picture has. */
   get pixels() { return this.part.wide * this.part.tall; }
 }
@@ -353,9 +366,14 @@ export const canvasFor = (box: Size, ratio: number): Size => ({ x: Math.round(bo
 
 /** How many pixels a picture starts with, and the most it can grow to. */
 const FIRST = 2.0e6, MOST = 4.2e6, LEAST = 0.6;
+/** Pixels for each point on the page: what the first picture has, and the most there can be. A phone's screen is so fine that it starts with fewer. */
+export function startWith({ x, y }: Size, dense: number, low: boolean) { const top = Math.min(dense, 2, Math.sqrt(MOST / (x * y))); return { top, first: Math.min(top, Math.sqrt(FIRST / (x * y)), low ? 1.5 : 2) }; }
+/** How many pixels this device drew smoothly the last time. */
+const remembered = { get: () => { try { return Number(localStorage.getItem('fitform.pixels')) || null; } catch { return null; } }, set: (n: number) => { try { localStorage.setItem('fitform.pixels', String(Math.round(n))); } catch { /* private window */ } } };
 
-/** Whether it's time for the next picture, `since` milliseconds after the last one. 60 a second are plenty, even on a fast screen. Only while the page moves under your hand, and so is `quick`, every picture the screen can show is worth it, up to about 190. */
-export const due = (since: number, quick: boolean) => since >= (quick ? 5.2 : 10.5);
+/** Whether it's time for the next picture, `since` milliseconds after the last one. 60 a second are plenty, even on a fast screen. Only while the page moves under your hand, and so is `quick`, every picture the screen can show is worth it, up to about 190.
+ *  On a phone he stands still while your `finger` scrolls past him, so there 30 will do, and the graphics card has time for the page. */
+export const due = (since: number, quick: boolean, finger = false) => since >= (quick ? 5.2 : finger ? 27 : 10.5);
 
 /** Keeps the picture smooth: fewer pixels when frames come late, more when there's time to spare. */
 export class Pace {
@@ -364,12 +382,14 @@ export class Pace {
   /** The size to draw at now, and the most it can be while the page moves. That's no limit until the first time it's too much. */
   private now = 0; private swift = Infinity; private first = 1; private run: number[] = []; private ran = 0; private running = false;
   private at = 0; private top = 1; private clock = 0; private n = 0; private late = 0; private skip = true;
+  /** The size at which everything was on time for five seconds in a row, or the best a slow device can do. The next visit starts with it. */
+  proven = 0;
   private good = 0; private held = 0; private stuck = 0; private wait = 30; private drops: { from: number; share: number; each: number }[] = []; private long = false;
-  /** Sets the range for a new size. What it learned about this device still holds. */
-  fit(first: number, top: number): number { this.top = top; this.first = first; this.at = this.at ? Math.min(this.at, top) : first; if (this.swift < Infinity) this.swift = first; return (this.now = this.at); }
-  /** Takes the time since the last picture, and whether they come one right after the other because the page moves. Gives the size to draw at when it changes, or null. */
+  /** Sets the range for a new size. What it learned about this device still holds, and so does what's `known` from another visit. */
+  fit(first: number, top: number, known?: number | null): number { this.top = top; this.first = first; this.at = Math.min(this.at || (known && Math.max(LEAST, known)) || first, top); if (this.swift < Infinity) this.swift = first; return (this.now = this.at); }
+  /** Takes the time since the last picture, or 0 if that says nothing, and whether they come one right after the other because the page moves. Gives the size to draw at when it changes, or null. */
   beat(dt: number, quick = false): number | null {
-    this.judge(dt); if (quick && this.running) this.hurry(dt); this.running = quick;
+    this.judge(dt); if (quick && this.running && dt > 0) this.hurry(dt); this.running = quick;
     const was = this.now; this.now = quick ? Math.min(this.at, this.swift) : this.at; return this.now === was ? null : this.now;
   }
   /** Looks at a second of pictures that came one right after the other. If too many had to wait, there'll be fewer pixels while the page moves. If that's not enough, it goes back to 60 a second. */
@@ -389,12 +409,13 @@ export class Pace {
       this.good = 0;
       const first = this.drops[0];
       // As few pixels as it goes, and still no better: something else is slow, or the browser holds back. A blurry picture won't help.
-      if (first && this.at <= LEAST) { if (share < first.share * 0.8 || each < first.each * 0.9) return; this.at = first.from; this.drops = []; this.stuck = this.held = this.wait; this.wait *= 20; this.skip = true; return; }
+      if (first && this.at <= LEAST) { if (share < first.share * 0.8 || each < first.each * 0.9) { this.proven = this.at; return; } this.at = first.from; this.drops = []; this.stuck = this.held = this.wait; this.wait *= 20; this.skip = true; return; }
       if (this.stuck) return;
       this.drops.push({ from: this.at, share, each }); this.at = Math.max(LEAST, this.at * 0.8);
     } else if (share < 0.03) {
       this.drops = [];
-      if (++this.good >= 5 && !this.held && this.at < this.top) { this.at = Math.min(this.top, this.at * 1.12); this.good = 0; }
+      if (++this.good >= 5) this.proven = this.at;
+      if (this.good >= 5 && !this.held && this.at < this.top) { this.at = Math.min(this.top, this.at * 1.12); this.good = 0; }
     } else { this.good = 0; this.drops = []; }
     if (this.at === was) return;
     if (this.at < was) this.held = 30; // don't try more again for a while

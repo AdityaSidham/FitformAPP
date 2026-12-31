@@ -72,7 +72,7 @@ export interface Look { build?: Build; ghost?: boolean; small?: boolean }
 export class Athlete {
   readonly group = new Group();
   readonly mesh: SkinnedMesh;
-  private bones: Bone[]; private simple: BufferGeometry;
+  private bones: Bone[]; private simple: BufferGeometry; private round: BufferGeometry;
   private rest: Record<BoneName, Vector3>;
   private u: Record<string, { value: unknown }>;
 
@@ -83,7 +83,7 @@ export class Athlete {
   }
 
   private constructor(source: SkinnedMesh, readonly build: Build, readonly ghost: boolean, paint?: Paint) {
-    this.rest = REST[build]; this.simple = source.userData.simple as BufferGeometry;
+    this.rest = REST[build]; this.simple = source.userData.simple as BufferGeometry; this.round = source.geometry;
     const mesh = (this.mesh = new SkinnedMesh(source.geometry));
     const order = source.skeleton.bones.map(b => b.name), bones = source.skeleton.bones.map(b => { const c = b.clone(false); c.matrixAutoUpdate = false; c.matrixWorldAutoUpdate = false; return c; });
     const skeleton = new (source.skeleton.constructor as new (b: Bone[], i: Matrix4[]) => ThreeSkeleton)(bones, source.skeleton.boneInverses);
@@ -112,6 +112,9 @@ export class Athlete {
       this.group.add(front);
     }
   }
+
+  /** With a quarter of the triangles. On a screen as small as a phone's nobody sees the difference. */
+  set plain(v: boolean) { const shape = v ? this.simple : this.round; if (this.mesh.geometry !== shape) for (const o of this.group.children) (o as SkinnedMesh).geometry = shape; }
 
   private surface(paint?: Paint) {
     const m = new MeshPhysicalMaterial(this.ghost
@@ -143,7 +146,7 @@ export class Athlete {
 
   /** The skin as numbers, for keeping weights outside it. */
   body(): Surface {
-    return new Surface(this.build, { ...outline(this.simple, this.mesh.geometry, this.u.uScale.value as number), names: this.mesh.skeleton.bones.map(b => b.name) });
+    return new Surface(this.build, { ...outline(this.simple, this.round, this.u.uScale.value as number), names: this.mesh.skeleton.bones.map(b => b.name) });
   }
 
   private m = new Matrix4(); private pull = new Matrix4(); private back = new Matrix4();

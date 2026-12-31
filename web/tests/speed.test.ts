@@ -1,18 +1,18 @@
 import { describe, expect, test } from 'vitest';
 import { Light } from '../src/light';
 import { pack, Recorder, unpack } from '../src/recorder';
-import { due, Pace } from '../src/scene/stage';
+import { due, Pace, startWith } from '../src/scene/stage';
 import { shoot } from '../src/engine/figure';
 
-/** Plays a device that needs `base` ms a picture plus `each` ms per million pixels, on a screen with `hz` pictures a second. */
-function device(base: (t: number) => number, each: number, hz = 60, seconds = 60) {
-  const area = 1512 * 860, pace = new Pace(), top = 2; let at = pace.fit(1.24, top), t = 0, changes = 0, late = 0, n = 0; const seen: number[] = [];
+/** Plays a device that needs `base` ms a picture plus `each` ms per million pixels, on a screen with `hz` pictures a second. `known` is what an earlier visit found out about it. */
+function device(base: (t: number) => number, each: number, hz = 60, seconds = 60, known?: number) {
+  const area = 1512 * 860, pace = new Pace(), top = 2; let at = pace.fit(1.24, top, known), t = 0, changes = 0, late = 0, n = 0, early = 0; const seen: number[] = [at];
   while (t < seconds) {
     const work = (base(t) + (each * area * at * at) / 1e6) / 1000, dt = Math.max(1, Math.ceil(work * hz - 1e-6)) / hz;
-    t += dt; if (t > seconds / 2) { n++; if (dt > 1 / 45) late++; }
+    t += dt; if (t > seconds / 2) { n++; if (dt > 1 / 45) late++; } if (t < 5 && dt > 1 / 45) early++;
     const next = pace.beat(dt); if (next !== null) { at = next; changes++; } seen.push(at);
   }
-  return { at, changes, late: late / n, lowest: Math.min(...seen) };
+  return { at, changes, late: late / n, early, lowest: Math.min(...seen), proven: pace.proven };
 }
 
 test('a fast device works its way up to full sharpness', () => { const d = device(() => 2, 1); expect(d.at).toBe(2); expect(d.late).toBe(0); });
@@ -23,6 +23,27 @@ test('a browser limited to 30 pictures a second keeps its sharpness', () => { co
 
 test('a very slow device gets as few pixels as it goes, and keeps them because they help', () => { const d = device(() => 60, 150); expect(d.at).toBe(0.6); expect(d.changes).toBeLessThan(6); }); // 360 ms a picture at first and 130 in the end: late both times, but not the same
 test('a tab that was hidden now and then keeps its sharpness', () => { const pace = new Pace(); let at = pace.fit(1.24, 2); for (let i = 1; i < 9000; i++) at = pace.beat(i % 150 ? 1 / 60 : 8) ?? at; expect(at).toBe(2); });
+
+describe('the next visit starts with what this one found out', () => {
+  test('a fast device is as sharp as it gets from the first picture', () => { const first = device(() => 2, 1), next = device(() => 2, 1, 60, 10, first.proven); expect(first.lowest).toBeCloseTo(1.24, 2); expect(next.lowest).toBe(2); });
+  test('a slow one doesn’t stutter all over again', () => { const first = device(() => 4, 9), next = device(() => 4, 9, 60, 60, first.proven); expect(first.early).toBeGreaterThan(60); expect(next.early).toBe(0); expect(next.late).toBeLessThan(0.1); expect(next.at).toBeCloseTo(first.at, 1); });
+  test('a stumble during a short visit teaches it nothing', () => { expect(device(t => (t > 2 && t < 3.5 ? 40 : 2), 1, 60, 6).proven).toBe(0); });
+  test('not even in a much bigger window does it start blurrier than it would ever get', () => { expect(new Pace().fit(1.24, 2, 0.3)).toBe(0.6); });
+  test('one that got faster still works its way up', () => { expect(device(() => 2, 1, 60, 60, 0.7).at).toBe(2); });
+  test('drawing fast while the page moves still falls back to the usual size, not to the remembered one', () => { const pace = new Pace(); pace.fit(1.24, 2, 2); let at = 2; for (let i = 0; i < 400; i++) at = pace.beat(i % 5 ? 1 / 120 : 1 / 40, true) ?? at; expect(at).toBeCloseTo(1.24, 2); });
+});
+
+describe('how sharp the first visit starts', () => {
+  const pixels = (w: number, h: number, dense: number, low: boolean) => { const { first, top } = startWith({ x: w, y: h }, dense, low); return { start: (w * h * first * first) / 1e6, first, top }; };
+  test('a phone starts with about half of what it can go up to', () => { for (const [w, h] of [[390, 844], [430, 932], [360, 740], [412, 915]]) { const p = pixels(w, h, 3, true); expect(p.first).toBe(1.5); expect(p.top).toBe(2); expect(p.start).toBeLessThan(0.91); } });
+  test('a computer starts with two million pixels, and a tablet does too', () => { expect(pixels(1512, 860, 2, false).start).toBeCloseTo(2, 5); expect(pixels(1180, 820, 2, true).start).toBeCloseTo(2, 5); });
+  test('nobody gets more than their screen shows', () => { expect(pixels(1280, 760, 1, false).first).toBe(1); expect(pixels(390, 600, 1, true).first).toBe(1); });
+});
+
+describe('while a finger scrolls a phone', () => {
+  test('every other picture is enough', () => { for (const [hz, rate] of [[60, 30], [90, 30], [120, 30]]) { let n = 0, was = 0; for (let i = 1; i <= hz * 2; i++) if (due(((i - was) * 1000) / hz, false, true)) { n++; was = i; } expect(n / 2).toBe(rate); } });
+  test('and nobody takes that for a slow phone', () => { const pace = new Pace(); let at = pace.fit(1.5, 2); for (let t = 0, i = 0; t < 60; i++) { const slow = t % 10 < 5, took = slow ? 1 / 30 : 1 / 60; t += took; at = pace.beat(slow ? took / 2 : took) ?? at; } expect(at).toBe(2); });
+});
 
 /** A page that's scrolled for two seconds out of every five. The graphics card needs `base` ms a picture plus `each` ms per million pixels, and once it's more than one picture behind, the browser waits for it. */
 function scrolled(base: number, each: number, { hz = 120, seconds = 60, stall = 0, moves = (t: number) => t % 5 < 2 } = {}) {
